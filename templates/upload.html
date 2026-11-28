@@ -107,8 +107,10 @@ if(user.user) user = user.user;
 let myProducts = [];
 // ===== 1 SYSTEM, 2 MODES - THIS IS THE ONLY DECISION! =====
 let _params = new URLSearchParams(location.search);
-let _agentShop = (_params.get('as_shop') || localStorage.getItem('sannlas_active_shop') || '').trim();
-let _isAgent = !!_agentShop; // ← IF as_shop EXISTS = AGENT! NO mode_agent NEEDED!
+// ONLY URL decides Agent Mode! NEVER localStorage - localStorage goes stale!
+let _agentShop = (_params.get('as_shop') || '').trim();
+let _isAgent = !!_agentShop;
+if(_isAgent) localStorage.setItem('sannlas_active_shop', _agentShop);
 let _agentPhone = _params.get('agent_phone') || localStorage.getItem('sannlas_agent_phone') || user.phone || '';
 let _agentEmail = _params.get('agent_email') || localStorage.getItem('sannlas_agent_email') || '';
 // user + myProducts ALREADY defined above - DO NOT redeclare!
@@ -124,8 +126,13 @@ if(_isAgent && _agentShop){
   let selLabel = document.querySelectorAll('label')[1];
   if(selLabel) selLabel.innerHTML = `🛍️ SELECT PRODUCT FROM <b>${_agentShop.toUpperCase()}'S SHOP</b> * <span class="badge">OWNER'S SHOP</span>`;
 }
+if(!_isAgent){
 document.getElementById('shopName').value = user.business_name || user.business || user.shop_name || '';
+} else {
+document.getElementById('shopName').value = _agentShop;
+}
 document.getElementById('location').value = user.location || 'Kampala';
+console.log('MODE:', _isAgent ? 'AGENT FOR '+_agentShop : 'OWNER', 'user=', user.email, 'shopName=', document.getElementById('shopName').value);
 function getShopSlug(){
   let slug = document.getElementById('shopSlug').value;
   if(slug) return slug;
