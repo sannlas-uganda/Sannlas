@@ -293,14 +293,23 @@ async function uploadReel(){
   btn.disabled = true; btn.innerText = '⏳ Uploading...';
   document.getElementById('uploadProgress').style.display = 'block';
   try{
-    let form = new FormData();
+      let form = new FormData();
+    // FIX: Get OWNER details from SELECTED PRODUCT - Not from Agent!
+    let selOpt = document.getElementById('productSelect').selectedOptions[0];
+    let ownerEmail = selOpt ? (selOpt.dataset.email || '') : '';
+    let ownerPhone = selOpt ? (selOpt.dataset.phone || '') : '';
+    let ownerName = selOpt ? (selOpt.dataset.business || selOpt.dataset.ownerName || shopName) : shopName;
+    // In AGENT mode: user_email / shop_name / phone = OWNER! Agent stays SEPARATE!
+    let finalEmail = _isAgent ? (ownerEmail || _agentEmail) : user.email;
+    let finalShopName = _isAgent ? ownerName : shopName;
+    let finalSlug = _isAgent ? _agentShop : getShopSlug();
     form.append('video', videoFile);
-    form.append('user_email', user.email);
-    form.append('user_name', shopName);
-    form.append('shop_name', shopName);
-    form.append('shop_slug', getShopSlug());
+    form.append('user_email', finalEmail);
+    form.append('user_name', finalShopName);
+    form.append('shop_name', finalShopName);
+    form.append('shop_slug', finalSlug);
     form.append('description', description);
-    form.append('caption', (description + '\\n' + caption).trim());
+    form.append('caption', (description + '\n' + caption).trim());
     form.append('location', location);
     form.append('price', price);
     form.append('product_id', productId);
@@ -308,11 +317,15 @@ async function uploadReel(){
     form.append('product_link', promoLink);
     form.append('hashtags', hashtags);
     form.append('category', category);
+    form.append('phone', ownerPhone || '');
+    form.append('seller_phone', ownerPhone || '');
+    form.append('owner_phone', ownerPhone || '');
+    form.append('owner_email', ownerEmail || '');
+    form.append('owner_name', ownerName || '');
     form.append('as_shop', _agentShop || '');
     form.append('agent_phone', _agentPhone || '');
     form.append('agent_email', _agentEmail || '');
     form.append('is_agent_upload', _isAgent ? '1' : '0');
-    if(_isAgent && _agentShop) form.append('shop_slug', _agentShop);
     let saveRes = await new Promise((resolve, reject) => {
       let xhr = new XMLHttpRequest();
       xhr.open('POST', '/api/sannlas/reels/upload');
@@ -324,7 +337,8 @@ async function uploadReel(){
           document.getElementById('progressText').innerText = 'Uploading... ' + pct + '% (' + (e.loaded/1024/1024).toFixed(1) + 'MB / ' + (e.total/1024/1024).toFixed(1) + 'MB)';
           document.getElementById('progressFill').style.width = pct + '%';
         }
-      };      xhr.onload = () => {
+      };
+      xhr.onload = () => {
         let txt = xhr.responseText || '';
         if(txt.trim().startsWith('<')){
           reject(new Error('Server returned HTML ('+xhr.status+'): ' + txt.replace(/<[^>]+>/g,' ').slice(0,300)));
