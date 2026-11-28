@@ -126,6 +126,20 @@ let videoFile = null;
 let user = JSON.parse(localStorage.getItem('sannlas_user')||localStorage.getItem('user')||'{}');
 if(user.user) user = user.user;
 let myProducts = [];
+let _ap = new URLSearchParams(location.search);
+let _agentShop = _ap.get('as_shop') || localStorage.getItem('sannlas_active_shop') || '';
+let _agentPhone = _ap.get('agent_phone') || localStorage.getItem('sannlas_agent_phone') || '';
+let _agentEmail = _ap.get('agent_email') || localStorage.getItem('sannlas_agent_email') || '';
+let _isAgent = _ap.get('mode_agent')==='agent' || localStorage.getItem('sannlas_agent_mode')==='agent_upload';
+if(_isAgent && _agentShop){
+  let banner = document.createElement('div');
+  banner.innerHTML = `🤝 <b>AGENT MODE:</b> Uploading REEL FOR shop: <b>${_agentShop}</b> | Agent: ${_agentPhone||_agentEmail}`;
+  banner.style.cssText = 'background:#000;color:#FFCC02;padding:12px;border-radius:12px;text-align:center;margin:10px 0;font-weight:900;border:2px solid #FFCC02';
+  document.querySelector('.container').prepend(banner);
+  document.getElementById('shopName').value = _agentShop;
+  let selLabel = document.querySelectorAll('label')[1];
+  if(selLabel) selLabel.innerHTML = `🛍️ SELECT PRODUCT FROM <b>${_agentShop.toUpperCase()}'S SHOP</b> * <span class="badge">OWNER'S SHOP</span>`;
+}
 document.getElementById('shopName').value = user.business_name || user.business || user.shop_name || '';
 document.getElementById('location').value = user.location || 'Kampala';
 function getShopSlug(){
@@ -146,6 +160,29 @@ function goToProduct(){
 }
 async function loadMyProducts(){
   try{
+    let sel = document.getElementById('productSelect');
+    let hint = document.getElementById('loadHint');
+    if(_isAgent && _agentShop){
+      hint.innerText = 'Loading OWNER products for: ' + _agentShop + ' ...';
+      let r = await fetch('/api/my-products?shop_slug=' + encodeURIComponent(_agentShop) + '&as_shop=' + encodeURIComponent(_agentShop) + '&t=' + Date.now());
+      let products = await r.json();
+      if(!products || products.length===0){
+        let r2 = await fetch('/api/shop/' + encodeURIComponent(_agentShop) + '/products');
+        let d2 = await r2.json();
+        products = d2.products || d2 || [];
+      }
+      myProducts = products;
+      if(!products.length){
+        sel.innerHTML = '<option value="">❌ No products in OWNER shop - Upload product first</option>';
+        hint.innerText = 'Found 0 for ' + _agentShop;
+        return;
+      }
+      sel.innerHTML = '<option value="">-- Select from OWNER shop (' + products.length + ') --</option>' + products.map(p=>{
+        return '<option value="' + p.id + '" data-price="' + (p.price||0) + '" data-name="' + (p.name||'Product').replace(/"/g,'') + '" data-shop="' + (p.shop_slug||_agentShop) + '" data-img="' + (p.image||'') + '" data-desc="' + (p.description||'').replace(/"/g,'') + '" data-business="' + (p.business||_agentShop).replace(/"/g,'') + '">' + (p.name||'Product') + ' - UGX ' + Number(p.price||0).toLocaleString() + '</option>';
+      }).join('');
+      hint.innerText = '✅ Found ' + products.length + ' - OWNER SHOP: ' + _agentShop;
+      return;
+    }
     let email = (user.email||'').toLowerCase();
     let phone = user.phone||'';
     let sel = document.getElementById('productSelect');
@@ -246,7 +283,8 @@ async function uploadReel(){
   if(!videoFile){ alert('Select video first Boss!'); return; }
   if(!productId){ alert('SELECT PRODUCT FROM YOUR SHOP FIRST!'); return; }
   if(!shopName){ alert('Shop name missing'); return; }
-  if(!user.email){ alert('Login first Boss!'); return; }
+  if(!user.email && !_isAgent){ alert('Login first Boss!'); return; }
+  if(_isAgent && !user.email){ user.email = _agentEmail || 'agent@sannlas.store'; }
   let btn = document.getElementById('postBtn');
   btn.disabled = true; btn.innerText = '⏳ Uploading...';
   document.getElementById('uploadProgress').style.display = 'block';
@@ -266,6 +304,11 @@ async function uploadReel(){
     form.append('product_link', promoLink);
     form.append('hashtags', hashtags);
     form.append('category', category);
+    form.append('as_shop', _agentShop || '');
+    form.append('agent_phone', _agentPhone || '');
+    form.append('agent_email', _agentEmail || '');
+    form.append('is_agent_upload', _isAgent ? '1' : '0');
+    if(_isAgent && _agentShop) form.append('shop_slug', _agentShop);
     let saveRes = await new Promise((resolve, reject) => {
       let xhr = new XMLHttpRequest();
       xhr.open('POST', '/api/sannlas/reels/upload');
@@ -313,7 +356,13 @@ def upload_page():
 def my_products():
     email = request.args.get('email','').lower().strip()
     phone = request.args.get('phone','').strip()
+    shop_slug = (request.args.get('shop_slug') or request.args.get('as_shop') or '').lower().strip()
     products = load_db('products.json', [])
+    # AGENT: Return OWNER'S products by shop_slug - NO email filter!
+    if shop_slug:
+        filtered = [p for p in products if str(p.get('shop_slug','')).lower().strip() == shop_slug]
+        filtered = sorted(filtered, key=lambda x: x.get('created',0) or x.get('id',0), reverse=True)
+        return jsonify(filtered)
     if not email and not phone: return jsonify([])
     filtered = []
     for p in products:
@@ -322,6 +371,13 @@ def my_products():
         if email and seller_email == email: filtered.append(p)
         elif phone and seller_phone == phone and not email: filtered.append(p)
     filtered = sorted(filtered, key=lambda x: x.get('created',0) or x.get('id',0), reverse=True)
+    return jsonify(filtered)
+
+@sannlas_upload_bp.route('/api/shop/<slug>/products')
+def shop_products(slug):
+    products = load_db('products.json', [])
+    slug = slug.lower().strip()
+    filtered = [p for p in products if str(p.get('shop_slug','')).lower().strip() == slug]
     return jsonify(filtered)
 
 # REELS ONLY -> YOTTA SRC via /api/sannlas/reels/upload in sannlas_reels.py
