@@ -5,13 +5,7 @@ import psycopg2
 from yottasrc_storage import save_reel_to_yottasrc
 
 reels_bp = Blueprint('reels_bp', __name__)
-
-# ✅ CACHE AT TOP
 _feed_cache = {'data': [], 'time': 0, 'followed': {}, 'liked': {}, 'key': ''}
-
-# ============================================================
-# 1. HELPERS
-# ============================================================
 
 def get_conn():
     DATABASE_URL = os.getenv('DATABASE_URL')
@@ -91,39 +85,13 @@ def load_shops_map():
 
 def ensure_reels_table():
     conn = get_conn(); cur = conn.cursor()
-    cur.execute("""CREATE TABLE IF NOT EXISTS sannlas_reels (
-      id BIGSERIAL PRIMARY KEY, 
-      user_email TEXT, user_name TEXT, shop_name TEXT, shop_slug TEXT,
-      caption TEXT, description TEXT, price TEXT, promo_link TEXT,
-      location TEXT, hashtags TEXT, video_url TEXT, 
-      product_link TEXT, product_id TEXT, likes INT DEFAULT 0, 
-      created TIMESTAMP DEFAULT NOW())""")
-    for col, dtype in [
-        ('views','INT DEFAULT 0'),
-        ('shares','INT DEFAULT 0'),
-        ('comments_count','INT DEFAULT 0'),
-        ('saves','INT DEFAULT 0'),
-        ('category','TEXT DEFAULT \'\''),
-        ('duration','FLOAT DEFAULT 0'),
-        ('score','FLOAT DEFAULT 0'),
-        ('agent_phone','TEXT DEFAULT \'\''),
-        ('agent_email','TEXT DEFAULT \'\''),
-        ('as_shop','TEXT DEFAULT \'\''),
-        ('is_agent_upload','INT DEFAULT 0'),
-    ]:
+    cur.execute("""CREATE TABLE IF NOT EXISTS sannlas_reels (id BIGSERIAL PRIMARY KEY, user_email TEXT, user_name TEXT, shop_name TEXT, shop_slug TEXT, caption TEXT, description TEXT, price TEXT, promo_link TEXT, location TEXT, hashtags TEXT, video_url TEXT, product_link TEXT, product_id TEXT, likes INT DEFAULT 0, created TIMESTAMP DEFAULT NOW())""")
+    for col, dtype in [('views','INT DEFAULT 0'),('shares','INT DEFAULT 0'),('comments_count','INT DEFAULT 0'),('saves','INT DEFAULT 0'),('category',"TEXT DEFAULT ''"),('duration','FLOAT DEFAULT 0'),('score','FLOAT DEFAULT 0'),('agent_phone',"TEXT DEFAULT ''"),('agent_email',"TEXT DEFAULT ''"),('as_shop',"TEXT DEFAULT ''"),('is_agent_upload','INT DEFAULT 0')]:
         try: cur.execute(f"ALTER TABLE sannlas_reels ADD COLUMN IF NOT EXISTS {col} {dtype}")
         except: pass
-    cur.execute("""CREATE TABLE IF NOT EXISTS sannlas_reel_interactions (
-        id BIGSERIAL PRIMARY KEY, reel_id BIGINT, user_email TEXT,
-        action TEXT, watch_time FLOAT DEFAULT 0, created TIMESTAMP DEFAULT NOW())""")
-    cur.execute("""CREATE TABLE IF NOT EXISTS sannlas_follows (
-        id BIGSERIAL PRIMARY KEY, follower_email TEXT, following_email TEXT,
-        created TIMESTAMP DEFAULT NOW(), UNIQUE(follower_email, following_email))""")
+    cur.execute("""CREATE TABLE IF NOT EXISTS sannlas_reel_interactions (id BIGSERIAL PRIMARY KEY, reel_id BIGINT, user_email TEXT, action TEXT, watch_time FLOAT DEFAULT 0, created TIMESTAMP DEFAULT NOW())""")
+    cur.execute("""CREATE TABLE IF NOT EXISTS sannlas_follows (id BIGSERIAL PRIMARY KEY, follower_email TEXT, following_email TEXT, created TIMESTAMP DEFAULT NOW(), UNIQUE(follower_email, following_email))""")
     conn.commit(); cur.close(); conn.close()
-
-# ============================================================
-# 2. 🧠 ALGORITHM - NEW = MAJOR!
-# ============================================================
 
 def calc_reel_score(reel, viewer_email='', followed_set=None, liked_categories=None):
     likes = int(reel.get('likes') or 0)
@@ -140,37 +108,24 @@ def calc_reel_score(reel, viewer_email='', followed_set=None, liked_categories=N
         hours = (datetime.now(timezone.utc) - created).total_seconds() / 3600 if created else 9999
     except:
         hours = 9999
-    if hours < 1:
-        fresh = 100000
-    elif hours < 6:
-        fresh = 50000
-    elif hours < 24:
-        fresh = 20000
-    elif hours < 72:
-        fresh = 5000
-    elif hours < 168:
-        fresh = 1000
-    else:
-        fresh = 0
+    if hours < 1: fresh = 100000
+    elif hours < 6: fresh = 50000
+    elif hours < 24: fresh = 20000
+    elif hours < 72: fresh = 5000
+    elif hours < 168: fresh = 1000
+    else: fresh = 0
     engagement = (likes*3) + (comments*5) + (shares*10) + (saves*8) + (views*0.5)
     engagement = min(engagement, 999)
     personal = 0
-    if followed_set and (reel.get('user_email') or '').lower() in followed_set:
-        personal += 50
+    if followed_set and (reel.get('user_email') or '').lower() in followed_set: personal += 50
     if liked_categories:
         cat = (reel.get('category') or '').lower()
-        if cat in liked_categories:
-            personal += 30
+        if cat in liked_categories: personal += 30
     new_seller = 0
-    if views < 20 and hours < 24:
-        new_seller = 20
+    if views < 20 and hours < 24: new_seller = 20
     score = fresh + engagement + personal + new_seller
     score += random.uniform(0, 5)
     return round(score, 2)
-
-# ============================================================
-# 3. PAGES
-# ============================================================
 
 @reels_bp.route('/reels')
 @reels_bp.route('/reels.html')
@@ -188,12 +143,7 @@ def reels_page():
 @reels_bp.route('/reels/user/<shop_slug>')
 @reels_bp.route('/user/<shop_slug>')
 def user_profile_page(shop_slug):
-    # ONE PROFILE ONLY - All old profile links go to SHOP!
     return redirect(f"/shop/{clean_slug(shop_slug)}", code=301)
-
-# ============================================================
-# 4. FEED
-# ============================================================
 
 @reels_bp.route('/api/sannlas/reels/feed')
 def reels_feed():
@@ -201,9 +151,6 @@ def reels_feed():
         viewer_email = (request.args.get('user_email') or request.args.get('email') or '').lower().strip()
         page = int(request.args.get('page') or 1)
         limit = int(request.args.get('limit') or 20)
-
-        # ⚡ FAST PATH - First 2 reels: NO scoring, NO 300 load, NO products.json
-        # This is what homepage shows first - must be INSTANT!
         if page == 1 and limit <= 2:
             conn = get_conn(); cur = conn.cursor()
             cur.execute("SELECT id, user_email, user_name, shop_name, shop_slug, caption, description, product_id, video_url, likes, views, shares, comments_count, saves, category, created FROM sannlas_reels ORDER BY id DESC LIMIT 2")
@@ -225,8 +172,6 @@ def reels_feed():
                 reel['buy_link'] = reel['product_link']
                 reel['promote_link'] = reel['product_link']
             return jsonify(data)
-
-        # ... KEEP YOUR OLD CODE BELOW THIS FOR PAGE 2+ ...
         products_map = load_products_json()
         shops_map = load_shops_map()
         viewer_email = (request.args.get('user_email') or request.args.get('email') or '').lower().strip()
@@ -246,10 +191,7 @@ def reels_feed():
                 try:
                     cur.execute("SELECT following_email FROM sannlas_follows WHERE follower_email=%s", (viewer_email,))
                     followed_set = set([r[0].lower() for r in cur.fetchall() if r[0]])
-                    cur.execute("""SELECT r.category FROM sannlas_reel_interactions i
-                                   JOIN sannlas_reels r ON r.id=i.reel_id
-                                   WHERE i.user_email=%s AND i.action IN ('like','save','share')
-                                   GROUP BY r.category ORDER BY COUNT(*) DESC LIMIT 3""", (viewer_email,))
+                    cur.execute("""SELECT r.category FROM sannlas_reel_interactions i JOIN sannlas_reels r ON r.id=i.reel_id WHERE i.user_email=%s AND i.action IN ('like','save','share') GROUP BY r.category ORDER BY COUNT(*) DESC LIMIT 3""", (viewer_email,))
                     liked_categories = set([r[0].lower() for r in cur.fetchall() if r[0]])
                 except: pass
             cur.execute("SELECT id, user_email, user_name, shop_name, shop_slug, caption, description, product_id, video_url, likes, views, shares, comments_count, saves, category, created FROM sannlas_reels ORDER BY id DESC LIMIT 100")
@@ -330,10 +272,6 @@ def reels_feed():
         traceback.print_exc()
         return jsonify([])
 
-# ============================================================
-# 5. USER REELS
-# ============================================================
-
 @reels_bp.route('/api/sannlas/reels/user/<shop_slug>')
 def get_user_reels(shop_slug):
     try:
@@ -375,10 +313,8 @@ def get_user_reels(shop_slug):
             if pid and pid in products_map:
                 pd = products_map[pid]
                 raw_coins = pd.get('promo_coins') or pd.get('promo_commission') or 3
-            try:
-                promo_coins = int(float(str(raw_coins).strip()))
-            except:
-                promo_coins = 3
+            try: promo_coins = int(float(str(raw_coins).strip()))
+            except: promo_coins = 3
             ugx = promo_coins * 599
             reel['promo_coins'] = promo_coins
             reel['earn_amount'] = ugx
@@ -390,39 +326,26 @@ def get_user_reels(shop_slug):
         print("USER REELS ERROR:", e)
         traceback.print_exc()
         return jsonify([])
-# ============================================================
-# 6. 🔥 REELS ONLY - FORCED TO YOTTA SRC - NO CLOUDINARY EVER!
-# ============================================================
 
 @reels_bp.route('/api/sannlas/reels/upload', methods=['POST'])
 def upload_reel_to_yotta():
     try:
         ensure_reels_table()
-        # ✅ FIXED: Server-side size check - 50MB MAX (frontend can be bypassed!)
         f = request.files.get('video') or request.files.get('file') or request.files.get('reel')
         if not f or not f.filename:
             return jsonify({'success': False, 'error': 'No video file sent!'}), 400
-
-        # ✅ Check file size BEFORE uploading to Yotta
         f.seek(0, os.SEEK_END)
         file_size = f.tell()
         f.seek(0)
-        print(f"📹 Upload size: {file_size/1024/1024:.1f} MB - {f.filename}")
+        print(f"Upload size: {file_size/1024/1024:.1f} MB - {f.filename}")
         if file_size > 50*1024*1024:
             return jsonify({'success': False, 'error': 'Too big! Max 50MB Boss! Compress with CapCut and try again.'}), 400
         if file_size == 0:
             return jsonify({'success': False, 'error': 'Empty file!'}), 400
-
-        # ✅ Check file type
         ext = (f.filename.rsplit('.',1)[-1] if '.' in f.filename else '').lower()
         if ext not in ['mp4','mov','webm','mkv','m4v']:
             return jsonify({'success': False, 'error': 'Only MP4 / MOV video allowed!'}), 400
-
-        # 2. FORCE to YottaSrc /public_html/reels - NOTHING ELSE!
-        # NOTE: save_reel_to_yottasrc MUST compress - see yottasrc_storage.py fix
         video_url = save_reel_to_yottasrc(f, "reel")
-
-               # 3. Get other fields - AGENT MODE: OWNER'S SHOP WINS!
         as_shop = (request.form.get('as_shop') or '').strip()
         agent_phone = (request.form.get('agent_phone') or '').strip()
         agent_email = (request.form.get('agent_email') or '').lower().strip()
@@ -430,12 +353,11 @@ def upload_reel_to_yotta():
         user_email = (request.form.get('user_email') or request.form.get('email') or '').lower().strip()
         if not user_email and not is_agent:
             return jsonify({'success': False, 'error': 'login first!'}), 400
-        if not user_email: user_email = agent_email or 'agent@sannlas.store'
-        # OWNER SHOP OVERRIDE - If agent, NEVER use agent's shop!
+        if not user_email:
+            user_email = agent_email or 'agent@sannlas.store'
         if is_agent and as_shop:
             shop_slug = clean_slug(as_shop)
-            shop_name = as_shop  # Will fix to real business name below
-            # Lookup OWNER'S real email + business name from products.json / shops.json
+            shop_name = as_shop
             try:
                 products_map = load_products_json()
                 owner_email = ''
@@ -444,18 +366,20 @@ def upload_reel_to_yotta():
                     if clean_slug(p.get('shop_slug') or '') == shop_slug:
                         owner_email = (p.get('seller_email') or p.get('email') or p.get('user_email') or '').lower().strip()
                         owner_business = p.get('business') or p.get('shop_name') or ''
-                        if owner_email: break
+                        if owner_email:
+                            break
                 if not owner_email:
                     shops_map = load_shops_map()
                     so = shops_map.get(shop_slug) or {}
                     owner_email = (so.get('email') or so.get('owner_email') or '').lower().strip()
                     owner_business = so.get('business_name') or so.get('name') or ''
                 if owner_email:
-                    user_email = owner_email  # REEL BELONGS TO OWNER!
+                    user_email = owner_email
                 if owner_business:
                     shop_name = owner_business
                 user_name = shop_name
-            except: pass
+            except:
+                pass
         else:
             user_name = request.form.get('user_name') or (user_email.split('@')[0] if user_email else 'SANNLAS USER')
             shop_name = request.form.get('shop_name') or user_name or 'SANNLAS SHOP'
@@ -467,8 +391,6 @@ def upload_reel_to_yotta():
         location = request.form.get('location') or ''
         price = str(request.form.get('price') or '')
         promo_link = request.form.get('promo_link') or ''
-
-        # 4. Save Yotta URL in Postgres DB (DB stays on Render - Option A)
         conn = get_conn()
         cur = conn.cursor()
         cur.execute("INSERT INTO sannlas_reels (user_email,user_name,shop_name,shop_slug,caption,description,product_id,video_url,likes,category,hashtags,location,price,promo_link,product_link,agent_phone,agent_email,as_shop,is_agent_upload) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,0,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING id", (user_email, user_name, shop_name, shop_slug, caption, caption, product_id, video_url, category, hashtags, location, price, promo_link, promo_link, agent_phone, agent_email, as_shop, (1 if is_agent else 0)))
@@ -492,17 +414,17 @@ def save_reel_url():
         video_url = (d.get('video_url') or d.get('url') or '').strip()
         if not video_url:
             return jsonify({'success': False, 'error': 'video_url missing'}), 400
-        # 🚫 BLOCK CLOUDINARY FOREVER - REELS ONLY TO YOTTA!
         if 'cloudinary' in video_url.lower() or 'res.cloudinary' in video_url.lower():
             return jsonify({'success': False, 'error': 'Cloudinary blocked! Use /api/sannlas/reels/upload - YottaSrc only!'}), 400
-                as_shop = (d.get('as_shop') or '').strip()
+        as_shop = (d.get('as_shop') or '').strip()
         agent_phone = (d.get('agent_phone') or '').strip()
         agent_email = (d.get('agent_email') or '').lower().strip()
         is_agent = (str(d.get('is_agent_upload')) == '1' or bool(as_shop))
         user_email = (d.get('user_email') or d.get('email') or '').lower().strip()
         if not user_email and not is_agent:
             return jsonify({'success': False, 'error': 'login first!'}), 400
-        if not user_email: user_email = agent_email or 'agent@sannlas.store'
+        if not user_email:
+            user_email = agent_email or 'agent@sannlas.store'
         if is_agent and as_shop:
             shop_slug = clean_slug(as_shop)
             shop_name = as_shop
@@ -511,10 +433,13 @@ def save_reel_url():
                 for p in products_map.values():
                     if clean_slug(p.get('shop_slug') or '') == shop_slug:
                         oe = (p.get('seller_email') or p.get('email') or '').lower().strip()
-                        if oe: user_email = oe
-                        if p.get('business'): shop_name = p.get('business')
+                        if oe:
+                            user_email = oe
+                        if p.get('business'):
+                            shop_name = p.get('business')
                         break
-            except: pass
+            except:
+                pass
             user_name = shop_name
         else:
             user_name = d.get('user_name') or (user_email.split('@')[0] if user_email else 'SANNLAS USER')
@@ -529,7 +454,8 @@ def save_reel_url():
         promo_link = d.get('promo_link') or ''
         conn = get_conn()
         cur = conn.cursor()
-        cur.execute("INSERT INTO sannlas_reels (user_email,user_name,shop_name,shop_slug,caption,description,product_id,video_url,likes,category,hashtags,location,price,promo_link,product_link,agent_phone,agent_email,as_shop,is_agent_upload) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,0,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING id", (user_email, user_name, shop_name, shop_slug, caption, caption, product_id, video_url, category, hashtags, location, price, promo_link, promo_link, agent_phone, agent_email, as_shop, (1 if is_agent else 0)))        new_id = cur.fetchone()[0]
+        cur.execute("INSERT INTO sannlas_reels (user_email,user_name,shop_name,shop_slug,caption,description,product_id,video_url,likes,category,hashtags,location,price,promo_link,product_link,agent_phone,agent_email,as_shop,is_agent_upload) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,0,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING id", (user_email, user_name, shop_name, shop_slug, caption, caption, product_id, video_url, category, hashtags, location, price, promo_link, promo_link, agent_phone, agent_email, as_shop, (1 if is_agent else 0)))
+        new_id = cur.fetchone()[0]
         conn.commit()
         cur.close()
         conn.close()
@@ -540,12 +466,6 @@ def save_reel_url():
         print("SAVE-URL ERROR:", e)
         traceback.print_exc()
         return jsonify({'success': False, 'error': str(e)}), 500
-
-# 🚫 OLD Cloudinary signature route DELETED - No more direct Cloudinary upload!
-
-# ============================================================
-# 7. INTERACTIONS
-# ============================================================
 
 @reels_bp.route('/api/sannlas/reels/like/<int:rid>', methods=['POST'])
 def like_reel(rid):
@@ -618,10 +538,6 @@ def follow_shop():
     except Exception as e:
         print("FOLLOW ERROR", e); return jsonify({'success':False})
 
-# ============================================================
-# 8. FIX OLD REELS EMAILS
-# ============================================================
-
 @reels_bp.route('/fix-old-reels-emails')
 def fix_old_reels():
     try:
@@ -632,7 +548,7 @@ def fix_old_reels():
         fixed = 0
         for r in rows:
             rid, shop_name, shop_slug, user_email = r
-            if user_email and '@' in str(user_email): 
+            if user_email and '@' in str(user_email):
                 continue
             slug = clean_slug(shop_slug or shop_name)
             shop_obj = shops_map.get(slug) or shops_map.get((shop_name or '').lower()) or {}
