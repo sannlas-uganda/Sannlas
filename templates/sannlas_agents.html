@@ -179,7 +179,7 @@ function uploadAsShop(slug){
   localStorage.setItem('sannlas_agent_phone', myPhone);
   localStorage.setItem('sannlas_agent_email', myEmail);
   localStorage.setItem('sannlas_agent_mode', 'agent_upload');
-  location.href = `/sell?mode=form&as_shop=${encodeURIComponent(slug)}&agent_phone=${encodeURIComponent(myPhone)}&agent_email=${encodeURIComponent(myEmail)}&mode_agent=agent`;
+  location.href = `/?open_upload=1&as_shop=${encodeURIComponent(slug)}&agent_phone=${encodeURIComponent(myPhone)}&agent_email=${encodeURIComponent(myEmail)}&mode_agent=agent`;
 }
 function goUpload(){
   if(!activeShop){alert('Select shop first!');return;}
@@ -187,7 +187,7 @@ function goUpload(){
   localStorage.setItem('sannlas_agent_phone', myPhone);
   localStorage.setItem('sannlas_agent_email', myEmail);
   localStorage.setItem('sannlas_agent_mode', 'agent_upload');
-  location.href = `/sell?mode=form&as_shop=${encodeURIComponent(activeShop)}&agent_phone=${encodeURIComponent(myPhone)}&agent_email=${encodeURIComponent(myEmail)}&mode_agent=agent`;
+  location.href = `/?open_upload=1&as_shop=${encodeURIComponent(activeShop)}&agent_phone=${encodeURIComponent(myPhone)}&agent_email=${encodeURIComponent(myEmail)}&mode_agent=agent`;
 }
 function goPromote(){if(!activeShop){alert('Select shop first!');return;} location.href=`/promote?as_shop=${activeShop}`;}
 async function withdraw(){let body={agent_phone:myPhone,amount:parseInt(document.getElementById('w_amount').value),momo_number:document.getElementById('w_momo').value}; let r=await fetch('/api/commission/withdraw',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}); let d=await r.json(); document.getElementById('w_msg').textContent=d.message; if(d.success) setTimeout(()=>location.reload(),1500);}
