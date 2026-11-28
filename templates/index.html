@@ -1716,13 +1716,13 @@ async function frontUploadAllProceed(){
   fd.append('email',currentUser?currentUser.email:'');
   fd.append('desc',document.getElementById('fdesc_0')?.value||'');
   fd.append('description',document.getElementById('fdesc_0')?.value||'');
-    // AGENT UPLOAD - Send shop to backend!
-  fd.append('as_shop', _agentShop || '');
-  fd.append('agent_phone', _agentPhone || '');
-  fd.append('agent_email', _agentEmail || '');
-  fd.append('is_agent_upload', _isAgentMode ? '1' : '0');
-  fd.append('shop_slug', _agentShop || '');
-
+     // AGENT UPLOAD - Safe: index.html has NO agent vars, don't crash!
+  // If you are Agent, open /agency page, NOT index Sell modal!
+  fd.append('as_shop', '');
+  fd.append('agent_phone', '');
+  fd.append('agent_email', '');
+  fd.append('is_agent_upload', '0');
+  // DO NOT send shop_slug here - Backend uses 'business' field!
   comp.forEach((file, idx)=>{ fd.append(`image_${idx}`, file); });
   fd.append('image_count', comp.length);
   fd.append('image', comp[0]); // main image
@@ -2815,11 +2815,12 @@ setInterval(updateSannlasBell, 15000); // Check every 15s
 <script>
 // ===== AGENT MODE FOR REAL #frontUpload =====
 let _agentParams = new URLSearchParams(location.search);
-let _agentShop = _agentParams.get('as_shop') || localStorage.getItem('sannlas_active_shop') || '';
+// SAME RULE AS upload.html - URL ONLY! NEVER stale localStorage!
+let _agentShop = (_agentParams.get('as_shop') || '').trim();
+let _isAgentMode = !!_agentShop;
+if(_isAgentMode) localStorage.setItem('sannlas_active_shop', _agentShop);
 let _agentPhone = _agentParams.get('agent_phone') || localStorage.getItem('sannlas_agent_phone') || '';
 let _agentEmail = _agentParams.get('agent_email') || localStorage.getItem('sannlas_agent_email') || '';
-let _isAgentMode = _agentParams.get('mode_agent')==='agent' || localStorage.getItem('sannlas_agent_mode')==='agent_upload';
-
 function showAgentBannerInFrontUpload(){
   if(!_isAgentMode || !_agentShop) return;
   let box = document.querySelector('#frontUpload > div');
