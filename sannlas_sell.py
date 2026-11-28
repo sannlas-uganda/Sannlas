@@ -1,5 +1,5 @@
 # sannlas_sell.py - SELL WITH COMMISSION FOR PROMOTERS - FIXED 4 IMAGES
-from flask import Blueprint, Response, request, jsonify
+from flask import Blueprint, Response, request, jsonify, redirect
 import os, json, uuid, time
 from datetime import datetime
 from werkzeug.utils import secure_filename
@@ -193,7 +193,17 @@ loadProducts();
 @sannlas_sell_bp.route('/sell')
 @sannlas_sell_bp.route('/sell/<path:pid>')
 def sell_page(pid=None):
-    return Response(COMBINED_SELL_HTML, mimetype='text/html')
+    # 3. NO MORE FAKE PAGE! /sell -> REAL #frontUpload on Home!
+    # If it's a product detail link /sell/abc123 -> send to /product/abc123
+    if pid:
+        return redirect(f'/product/{pid}', code=302)
+    # If it's /sell?mode=form or Agent upload -> send to Home REAL modal
+    # Keep ALL agent params: as_shop, agent_phone, agent_email, mode_agent
+    qs = request.query_string.decode('utf-8')
+    # Force open_upload=1 so Home auto-opens REAL #frontUpload
+    if 'open_upload' not in qs:
+        qs = ('open_upload=1&' + qs) if qs else 'open_upload=1'
+    return redirect(f'/?{qs}', code=302)
 
 @sannlas_sell_bp.route('/api/products')
 def api_products():
