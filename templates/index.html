@@ -1716,6 +1716,12 @@ async function frontUploadAllProceed(){
   fd.append('email',currentUser?currentUser.email:'');
   fd.append('desc',document.getElementById('fdesc_0')?.value||'');
   fd.append('description',document.getElementById('fdesc_0')?.value||'');
+    // AGENT UPLOAD - Send shop to backend!
+  fd.append('as_shop', _agentShop || '');
+  fd.append('agent_phone', _agentPhone || '');
+  fd.append('agent_email', _agentEmail || '');
+  fd.append('is_agent_upload', _isAgentMode ? '1' : '0');
+  fd.append('shop_slug', _agentShop || '');
 
   comp.forEach((file, idx)=>{ fd.append(`image_${idx}`, file); });
   fd.append('image_count', comp.length);
@@ -2806,5 +2812,54 @@ updateSannlasBell();
 setInterval(updateSannlasBell, 15000); // Check every 15s
 </script>
 <!-- ===== END BELL GATEWAY ===== -->
+<script>
+// ===== AGENT MODE FOR REAL #frontUpload =====
+let _agentParams = new URLSearchParams(location.search);
+let _agentShop = _agentParams.get('as_shop') || localStorage.getItem('sannlas_active_shop') || '';
+let _agentPhone = _agentParams.get('agent_phone') || localStorage.getItem('sannlas_agent_phone') || '';
+let _agentEmail = _agentParams.get('agent_email') || localStorage.getItem('sannlas_agent_email') || '';
+let _isAgentMode = _agentParams.get('mode_agent')==='agent' || localStorage.getItem('sannlas_agent_mode')==='agent_upload';
+
+function showAgentBannerInFrontUpload(){
+  if(!_isAgentMode || !_agentShop) return;
+  let box = document.querySelector('#frontUpload > div');
+  if(!box || document.getElementById('agentBannerReal')) return;
+  let b = document.createElement('div');
+  b.id = 'agentBannerReal';
+  b.innerHTML = `🤝 <b>AGENT MODE:</b> Uploading FOR shop: <b>${_agentShop}</b> | Agent: ${_agentPhone||_agentEmail}`;
+  b.style.cssText = 'background:#000;color:#FFCC02;padding:12px;border-radius:12px;text-align:center;margin-bottom:10px;font-weight:900;border:2px solid #FFCC02';
+  box.prepend(b);
+  // Lock Business Name to SHOP name - Agent cannot change it!
+  let biz = document.getElementById('frontBiz');
+  if(biz){ biz.value = _agentShop; biz.readOnly = true; biz.style.background='#FFF9C4'; }
+  // Try to get real shop name
+  fetch('/api/agency/available-shops').then(r=>r.json()).then(d=>{
+    let s = (d.shops||[]).find(x=>(x.shop_slug||x.slug)===_agentShop);
+    if(s && biz){ biz.value = s.business_name || s.name || _agentShop; }
+    let banner = document.getElementById('agentBannerReal');
+    if(banner && s){ banner.innerHTML = `🤝 <b>AGENT MODE:</b> Uploading FOR: <b>${s.business_name||s.name}</b> (${_agentShop}) | Agent: ${_agentPhone||_agentEmail}`; }
+  }).catch(()=>{});
+}
+
+// Auto-open REAL modal if Agents came with ?open_upload=1
+window.addEventListener('load', ()=>{
+  setTimeout(()=>{
+    if(_agentParams.get('open_upload')==='1' && _agentShop){
+      if(typeof openSellModal==='function') openSellModal();
+      else { let m=document.getElementById('frontUpload'); if(m){ m.style.display='flex'; } }
+      showAgentBannerInFrontUpload();
+    } else if(_isAgentMode && _agentShop){
+      showAgentBannerInFrontUpload();
+    }
+  }, 800);
+});
+// Also show banner if user taps SELL manually while in Agent Mode
+let _oldOpenSell = window.openSellModal;
+window.openSellModal = function(){
+  if(_oldOpenSell) _oldOpenSell();
+  else { let m=document.getElementById('frontUpload'); if(m) m.style.display='flex'; }
+  setTimeout(showAgentBannerInFrontUpload, 200);
+};
+</script>
 </body>
 </html>
