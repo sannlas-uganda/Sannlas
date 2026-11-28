@@ -361,11 +361,24 @@ def my_products():
     phone = request.args.get('phone','').strip()
     shop_slug = (request.args.get('shop_slug') or request.args.get('as_shop') or '').lower().strip()
     products = load_db('products.json', [])
-    # AGENT: Return OWNER'S products by shop_slug OR business name - NO email filter!
     if shop_slug:
-        def _slugify(v):
-            return str(v or '').lower().strip().replace(' ', '-').replace('_', '-')
-        filtered = [p for p in products if _slugify(p.get('shop_slug')) == shop_slug or _slugify(p.get('business')) == shop_slug or _slugify(p.get('business_name')) == shop_slug or _slugify(p.get('shop_name')) == shop_slug]
+        import re
+        def _norm(v):
+            v = str(v or '').lower().strip()
+            v = v.replace("'", "").replace("’", "")  # Aminah's -> aminahs
+            v = re.sub(r'-\d+$', '', v)  # aminahs-collections-6966 -> aminahs-collections
+            v = re.sub(r'[^a-z0-9]+', '-', v).strip('-')
+            return v
+        target = _norm(shop_slug)
+        # First word = aminahs - match if product contains it
+        first = target.split('-')[0] if target else ''
+        filtered = []
+        for p in products:
+            for f in [p.get('shop_slug'), p.get('business'), p.get('business_name'), p.get('shop_name')]:
+                n = _norm(f)
+                if n == target or n.startswith(target) or target.startswith(n) or (first and first in n and len(first) >= 4):
+                    filtered.append(p)
+                    break
         filtered = sorted(filtered, key=lambda x: x.get('created',0) or x.get('id',0), reverse=True)
         return jsonify(filtered)
     if not email and not phone: return jsonify([])
@@ -381,10 +394,22 @@ def my_products():
 @sannlas_upload_bp.route('/api/shop/<slug>/products')
 def shop_products(slug):
     products = load_db('products.json', [])
-    slug = slug.lower().strip()
-    def _slugify(v):
-        return str(v or '').lower().strip().replace(' ', '-').replace('_', '-')
-    filtered = [p for p in products if _slugify(p.get('shop_slug')) == slug or _slugify(p.get('business')) == slug or _slugify(p.get('business_name')) == slug or _slugify(p.get('shop_name')) == slug]
+    import re
+    def _norm(v):
+        v = str(v or '').lower().strip()
+        v = v.replace("'", "").replace("’", "")
+        v = re.sub(r'-\d+$', '', v)
+        v = re.sub(r'[^a-z0-9]+', '-', v).strip('-')
+        return v
+    target = _norm(slug)
+    first = target.split('-')[0] if target else ''
+    filtered = []
+    for p in products:
+        for f in [p.get('shop_slug'), p.get('business'), p.get('business_name'), p.get('shop_name')]:
+            n = _norm(f)
+            if n == target or (first and first in n and len(first) >= 4):
+                filtered.append(p)
+                break
     return jsonify(filtered)
 
 # REELS ONLY -> YOTTA SRC via /api/sannlas/reels/upload in sannlas_reels.py
