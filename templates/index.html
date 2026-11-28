@@ -1716,12 +1716,20 @@ async function frontUploadAllProceed(){
   fd.append('email',currentUser?currentUser.email:'');
   fd.append('desc',document.getElementById('fdesc_0')?.value||'');
   fd.append('description',document.getElementById('fdesc_0')?.value||'');
-     // AGENT UPLOAD - Safe: index.html has NO agent vars, don't crash!
-  // If you are Agent, open /agency page, NOT index Sell modal!
-  fd.append('as_shop', '');
-  fd.append('agent_phone', '');
-  fd.append('agent_email', '');
-  fd.append('is_agent_upload', '0');
+       // FIX: AGENT MODE - Product belongs to OWNER, NOT agent!
+  let _up = new URLSearchParams(location.search);
+  let _agentShop2 = (_up.get('as_shop') || localStorage.getItem('sannlas_agent_shop') || '').trim().toLowerCase();
+  let _agentPhone2 = (_up.get('agent_phone') || '').trim();
+  let _agentEmail2 = (_up.get('agent_email') || '').trim();
+  let _isAgent2 = !!_agentShop2;
+  fd.append('as_shop', _agentShop2);
+  fd.append('agent_phone', _agentPhone2);
+  fd.append('agent_email', _agentEmail2);
+  fd.append('is_agent_upload', _isAgent2 ? '1' : '0');
+  if(_isAgent2){
+    fd.append('shop_slug', _agentShop2);
+    fd.append('owner_shop', _agentShop2);
+  }
   // DO NOT send shop_slug here - Backend uses 'business' field!
   comp.forEach((file, idx)=>{ fd.append(`image_${idx}`, file); });
   fd.append('image_count', comp.length);
@@ -2110,7 +2118,46 @@ function openSellModal(){
   if(modal){
     modal.style.display='flex';
     window.scrollTo(0,0);
-    setTimeout(autoFillFrontBiz, 100); // <-- ADD THIS LINE ONLY!
+    // FIX: Check Agent Mode FIRST - Don't auto-fill agent phone!
+    let _up2 = new URLSearchParams(location.search);
+    let _agShop = (_up2.get('as_shop') || localStorage.getItem('sannlas_agent_shop') || '').trim().toLowerCase();
+    if(_agShop){
+      // AGENT MODE - Fill OWNER details, NOT agent!
+      let bizEl = document.getElementById('frontBiz');
+      let phoneEl = document.getElementById('frontPhoneReal');
+      if(!document.getElementById('agentBannerProduct')){
+        let b = document.createElement('div');
+        b.id = 'agentBannerProduct';
+        b.innerHTML = '🤝 <b>AGENT MODE:</b> Uploading PRODUCT FOR: <b>' + _agShop + '</b> - Phone below must be OWNER phone, NOT yours!';
+        b.style.cssText = 'background:#000;color:#FFCC02;padding:12px;border-radius:12px;text-align:center;margin:10px 0;font-weight:900;border:2px solid #FFCC02';
+        let h = modal.querySelector('h2');
+        if(h) h.after(b);
+      }
+      if(phoneEl){ phoneEl.value = ''; phoneEl.placeholder = 'Loading OWNER phone...'; }
+      if(bizEl) bizEl.value = _agShop;
+      // Fetch OWNER phone - Try 3 endpoints!
+      fetch('/api/shop/' + encodeURIComponent(_agShop))
+        .then(r => r.json()).then(s => {
+          let op = s.phone || s.seller_phone || s.owner_phone || s.shop_phone || s.user_phone || '';
+          let ob = s.business || s.business_name || s.shop_name || s.name || '';
+          if(op && phoneEl) phoneEl.value = op;
+          if(ob && bizEl) bizEl.value = ob;
+        }).catch(()=>{});
+      fetch('/api/my-products?shop_slug=' + encodeURIComponent(_agShop))
+        .then(r => r.json()).then(d => {
+          if(d && d.length > 0){
+            let p = d[0];
+            let op = p.phone || p.seller_phone || '';
+            let ob = p.business || p.business_name || p.shop_name || '';
+            if(op && phoneEl) phoneEl.value = op;
+            if(ob && bizEl) bizEl.value = ob;
+            if(phoneEl) phoneEl.placeholder = 'Owner Phone';
+          }
+        }).catch(()=>{});
+    } else {
+      // NORMAL MODE - Keep your original auto-fill!
+      setTimeout(autoFillFrontBiz, 100);
+    }
   } else {
     alert('Upload modal not found!');
   }
@@ -2120,18 +2167,53 @@ function closeSellModal(){
   let modal = document.getElementById('frontUpload');
   if(modal) modal.style.display='none';
 }
-// === AUTO-FILL BUSINESS NAME + PHONE - FIXED FOR YOUR CODE ===
+// === AUTO-FILL BUSINESS NAME + PHONE - FIXED FOR AGENT MODE ===
 function autoFillFrontBiz(){
-  let u = {};
-  try{ u = JSON.parse(localStorage.getItem('sannlas_user')||'{}'); }catch(e){}
-  // YOUR REAL KEY IS u.business - from gateDoRegister!
-  let biz = u.business || u.business_name || u.businessName || u.shop_name || u.name || u.username || '';
-  let phone = u.phone || u.phone_number || '';
-  let loc = u.location || '';
-
+  // FIX: AGENT MODE - Do NOT use agent's u.business / u.phone!
+  let _up2 = new URLSearchParams(location.search);
+  let _agShop = (_up2.get('as_shop') || localStorage.getItem('sannlas_agent_shop') || '').trim().toLowerCase();
   let bizInput = document.getElementById('frontBiz');
   let phoneInput = document.getElementById('frontPhoneReal');
   let locInput = document.getElementById('frontLocation');
+
+  if(_agShop){
+    // AGENT MODE - Fill OWNER, unlock fields first!
+    if(bizInput){ bizInput.value = _agShop; bizInput.readOnly = true; bizInput.style.background = '#FFF9C4'; bizInput.style.fontWeight = '900'; }
+    if(phoneInput){ phoneInput.value = ''; phoneInput.readOnly = false; phoneInput.placeholder = 'Loading OWNER phone...'; phoneInput.style.background = '#fff'; }
+    // Fetch OWNER phone - Try shop endpoint first!
+    fetch('/api/shop/' + encodeURIComponent(_agShop))
+      .then(r => r.json()).then(s => {
+        let op = s.phone || s.seller_phone || s.owner_phone || s.shop_phone || s.user_phone || '';
+        let ob = s.business || s.business_name || s.shop_name || s.name || '';
+        let ol = s.location || '';
+        if(op && phoneInput){ phoneInput.value = op; phoneInput.readOnly = true; }
+        if(ob && bizInput) bizInput.value = ob;
+        if(ol && locInput) locInput.value = ol;
+      }).catch(()=>{});
+    // Fallback: Get owner phone from owner's products!
+    fetch('/api/my-products?shop_slug=' + encodeURIComponent(_agShop))
+      .then(r => r.json()).then(d => {
+        if(d && d.length > 0){
+          let p = d[0];
+          let op = p.phone || p.seller_phone || '';
+          let ob = p.business || p.business_name || p.shop_name || '';
+          if(op && phoneInput){ phoneInput.value = op; phoneInput.readOnly = true; }
+          if(ob && bizInput) bizInput.value = ob;
+        }
+        if(phoneInput && !phoneInput.value){
+          phoneInput.placeholder = 'Owner phone not found - Ask owner!';
+          phoneInput.readOnly = false;
+        }
+      }).catch(()=>{});
+    return; // STOP - Don't run agent's own fill below!
+  }
+
+  // NORMAL MODE - Your original code, unchanged!
+  let u = {};
+  try{ u = JSON.parse(localStorage.getItem('sannlas_user')||'{}'); }catch(e){}
+  let biz = u.business || u.business_name || u.businessName || u.shop_name || u.name || u.username || '';
+  let phone = u.phone || u.phone_number || '';
+  let loc = u.location || '';
 
   if(bizInput && biz){ bizInput.value = biz; bizInput.readOnly = true; bizInput.style.background = '#FFF9C4'; bizInput.style.fontWeight = '900'; }
   if(phoneInput && phone){ phoneInput.value = phone; phoneInput.readOnly = true; }
