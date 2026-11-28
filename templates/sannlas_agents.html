@@ -62,6 +62,7 @@ input,select{width:100%;padding:12px;border:1px solid #ddd;border-radius:10px;ma
 <button class="btn btn-yellow" onclick="createShopForClient()">🏪 CREATE SHOP FOR CLIENT →</button><p id="c_msg" style="text-align:center"></p></div>
 <div class="box"><h3>🔀 Active Shop Context</h3><select id="shopSwitch" onchange="switchShop()"><option>Loading...</option></select><div id="contextInfo" style="font-size:12px;color:#666"></div>
 <button class="btn" onclick="goUpload()">➕ Upload Product For Selected Shop</button><button class="btn" onclick="goPromote()">🚀 Promote Product For Selected Shop</button></div>
+<button onclick="goReelUpload()" style="width:100%;background:#000;color:#FFCC02;border:2px solid #FFCC02;padding:16px;border-radius:14px;font-weight:900;font-size:14px;cursor:pointer;margin-top:10px;text-align:left">🎬 Upload Reel For Selected Shop</button> 
 <div class="box"><h3>🏪 My Shops - Earnings Per Shop</h3><div id="myShops">Loading...</div></div>
 <div class="box"><h3>🔗 My Referral Links - Earn 15%</h3><div id="linkList">Loading...</div></div>
 <div class="box"><h3>🏦 Withdraw (Min 5000 UGX)</h3><input id="w_amount" type="number" placeholder="Amount UGX"><input id="w_momo" placeholder="MoMo Number 077..."><button class="btn btn-green" onclick="withdraw()">Request Withdraw</button><p id="w_msg"></p></div>
@@ -180,6 +181,14 @@ function goUpload(){
   localStorage.setItem('sannlas_agent_mode', 'agent_upload');
   location.href = `/?open_upload=1&as_shop=${encodeURIComponent(activeShop)}&agent_phone=${encodeURIComponent(myPhone)}&agent_email=${encodeURIComponent(myEmail)}&mode_agent=agent`;
 }
+function goReelUpload(){
+  if(!activeShop){alert('Select shop first!');return;}
+  localStorage.setItem('sannlas_active_shop', activeShop);
+  localStorage.setItem('sannlas_agent_phone', myPhone);
+  localStorage.setItem('sannlas_agent_email', myEmail);
+  localStorage.setItem('sannlas_agent_mode', 'agent_upload');
+  location.href = `/upload?as_shop=${encodeURIComponent(activeShop)}&agent_phone=${encodeURIComponent(myPhone)}&agent_email=${encodeURIComponent(myEmail)}&mode_agent=agent`;
+} 
 function uploadAsShop(slug){
   activeShop = slug;
   localStorage.setItem('sannlas_active_shop', slug);
