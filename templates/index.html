@@ -2816,11 +2816,17 @@ setInterval(updateSannlasBell, 15000); // Check every 15s
 // ===== AGENT MODE FOR REAL #frontUpload =====
 let _agentParams = new URLSearchParams(location.search);
 // SAME RULE AS upload.html - URL ONLY! NEVER stale localStorage!
-let _agentShop = (_agentParams.get('as_shop') || '').trim();
+let _agentShop = (_agentParams.get('as_shop') || '').trim().toLowerCase();
 let _isAgentMode = !!_agentShop;
-if(_isAgentMode) localStorage.setItem('sannlas_active_shop', _agentShop);
-let _agentPhone = _agentParams.get('agent_phone') || localStorage.getItem('sannlas_agent_phone') || '';
-let _agentEmail = _agentParams.get('agent_email') || localStorage.getItem('sannlas_agent_email') || '';
+// FIX: URL ONLY - No localStorage for agent at all!
+let _agentPhone = (_agentParams.get('agent_phone') || '').trim();
+let _agentEmail = (_agentParams.get('agent_email') || '').trim();
+// Clear stale - so next normal visit is clean!
+localStorage.removeItem('sannlas_active_shop');
+localStorage.removeItem('sannlas_agent_phone');
+localStorage.removeItem('sannlas_agent_email');
+localStorage.removeItem('sannlas_agent_mode');
+
 function showAgentBannerInFrontUpload(){
   if(!_isAgentMode || !_agentShop) return;
   let box = document.querySelector('#frontUpload > div');
@@ -2833,12 +2839,27 @@ function showAgentBannerInFrontUpload(){
   // Lock Business Name to SHOP name - Agent cannot change it!
   let biz = document.getElementById('frontBiz');
   if(biz){ biz.value = _agentShop; biz.readOnly = true; biz.style.background='#FFF9C4'; }
-  // Try to get real shop name
+  // FIX: Fetch OWNER details - Phone + Email MUST be OWNER'S, not Agent's!
   fetch('/api/agency/available-shops').then(r=>r.json()).then(d=>{
-    let s = (d.shops||[]).find(x=>(x.shop_slug||x.slug)===_agentShop);
-    if(s && biz){ biz.value = s.business_name || s.name || _agentShop; }
+    let s = (d.shops||[]).find(x=>((x.shop_slug||x.slug||'').toLowerCase())===_agentShop);
+    if(!s) return;
+    let ownerName = s.business_name || s.name || _agentShop;
+    let ownerPhone = s.phone || s.seller_phone || s.owner_phone || s.telephone || '';
+    let ownerEmail = s.email || s.seller_email || s.owner_email || '';
+    if(biz){ biz.value = ownerName; }
     let banner = document.getElementById('agentBannerReal');
-    if(banner && s){ banner.innerHTML = `🤝 <b>AGENT MODE:</b> Uploading FOR: <b>${s.business_name||s.name}</b> (${_agentShop}) | Agent: ${_agentPhone||_agentEmail}`; }
+    if(banner){ banner.innerHTML = `🤝 <b>AGENT MODE:</b> Uploading FOR: <b>${ownerName}</b> (${_agentShop}) | Agent: ${_agentPhone||_agentEmail}`; }
+    // OWNER PHONE -> VISIBLE product phone field (customers call OWNER!)
+    // Try all possible phone input IDs in frontUpload!
+    let phoneEl = document.getElementById('frontPhone') || document.getElementById('frontSellerPhone') || document.getElementById('frontContact') || document.querySelector('#frontUpload input[type="tel"]');
+    if(phoneEl && ownerPhone){ phoneEl.value = ownerPhone; phoneEl.readOnly = true; phoneEl.style.background='#FFF9C4'; phoneEl.placeholder = 'Owner: ' + ownerPhone; }
+    // OWNER EMAIL -> VISIBLE email field
+    let emailEl = document.getElementById('frontEmail') || document.getElementById('frontSellerEmail') || document.querySelector('#frontUpload input[type="email"]');
+    if(emailEl && ownerEmail){ emailEl.value = ownerEmail; emailEl.readOnly = true; emailEl.style.background='#FFF9C4'; }
+    // Store OWNER details for fd.append - Agent phone stays SEPARATE!
+    window._ownerPhoneForUpload = ownerPhone;
+    window._ownerEmailForUpload = ownerEmail;
+    window._ownerNameForUpload = ownerName;
   }).catch(()=>{});
 }
 
