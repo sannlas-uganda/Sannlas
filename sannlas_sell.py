@@ -28,7 +28,8 @@ COMBINED_SELL_HTML = """<!DOCTYPE html>
 <div class="navbar"><div><a href="/" style="color:#FFCC02;text-decoration:none;font-weight:bold">SANNLAS</a> | SELL</div><div><button onclick="showView('list')" style="background:#FFCC02;border:none;padding:6px 10px;border-radius:10px;font-weight:bold">Shop</button> <button onclick="showView('form')" style="background:#00FF00;border:none;padding:6px 10px;border-radius:10px;font-weight:bold">+ Sell</button></div></div>
 <div id="listView"><div class="search-bar"><input id="q" placeholder="Search..." oninput="loadProducts()"><select id="cat" onchange="loadProducts()"><option value="">All</option><option>Electronics</option><option>Fashion</option><option>Home</option><option>Vehicles</option></select><select id="sort" onchange="loadProducts()"><option value="newest">Newest</option><option value="price_low">Low</option><option value="price_high">High</option></select></div><div style="background:#000;color:#FFCC02;padding:8px;text-align:center">MARKETPLACE - <span id="totalProducts">0</span> products</div><div id="productsGrid" class="grid"><p style="color:white;text-align:center;grid-column:1/-1;padding:30px">Loading...</p></div></div>
 
-<div id="formView" class="hidden"><div class="sell-form"><h2 style="text-align:center">Sell Product (FREE)</h2>
+<div id="formView" class="hidden"><div class="sell-form"><h2 style="text-align:center">Upload Product - FREE</h2>
+<p style="text-align:center;background:#000;color:#FFCC02;padding:8px;border-radius:10px;font-weight:900;margin:8px 0">📸 UPLOAD 4 PRODUCTS LIVE - 4 PHOTOS = MORE SALES!</p>
 <input id="pName" placeholder="Product Name *">
 <input id="pBiz" placeholder="Business Name *" style="background:#FFF9C4;font-weight:900;border:2px solid #FFCC02">
 <textarea id="pDesc" placeholder="Description..." rows="3"></textarea>
@@ -36,10 +37,30 @@ COMBINED_SELL_HTML = """<!DOCTYPE html>
 <input id="pQty" type="number" value="1">
 <select id="pCategory"><option>Electronics</option><option>Fashion</option><option>Home & Living</option><option>Vehicles</option><option>Property</option><option>Other</option></select>
 <input id="pLocation" placeholder="Location">
-<label style="font-weight:900;font-size:13px">📸 Product Photos (Up to 4 - First is MAIN)</label>
-<input id="pImage" type="file" accept="image/*" multiple onchange="previewImages(this)">
-<div id="previewBox" style="display:flex;gap:8px;flex-wrap:wrap;margin:6px 0"></div>
-<small id="imgCount" style="color:#666">No photos selected</small>
+<label style="font-weight:900;font-size:13px">📸 Product Photos (4 Photos = More Sales!)</label>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:8px 0">
+  <div onclick="document.getElementById('imgFront').click()" style="border:2px dashed #FFCC02;border-radius:12px;padding:10px;text-align:center;cursor:pointer;background:#FFF9C4">
+    <img id="prevFront" style="width:100%;height:90px;object-fit:cover;border-radius:8px;display:none">
+    <div id="txtFront">📷<br><b>Front</b><br><small>Tap to add</small></div>
+    <input id="imgFront" type="file" accept="image/*" style="display:none" onchange="showOne(this,'prevFront','txtFront')">
+  </div>
+  <div onclick="document.getElementById('imgSide').click()" style="border:2px dashed #FFCC02;border-radius:12px;padding:10px;text-align:center;cursor:pointer;background:#FFF9C4">
+    <img id="prevSide" style="width:100%;height:90px;object-fit:cover;border-radius:8px;display:none">
+    <div id="txtSide">📷<br><b>Side</b><br><small>Tap to add</small></div>
+    <input id="imgSide" type="file" accept="image/*" style="display:none" onchange="showOne(this,'prevSide','txtSide')">
+  </div>
+  <div onclick="document.getElementById('imgSole').click()" style="border:2px dashed #FFCC02;border-radius:12px;padding:10px;text-align:center;cursor:pointer;background:#FFF9C4">
+    <img id="prevSole" style="width:100%;height:90px;object-fit:cover;border-radius:8px;display:none">
+    <div id="txtSole">📷<br><b>Sole / Back</b><br><small>Tap to add</small></div>
+    <input id="imgSole" type="file" accept="image/*" style="display:none" onchange="showOne(this,'prevSole','txtSole')">
+  </div>
+  <div onclick="document.getElementById('imgTexture').click()" style="border:2px dashed #FFCC02;border-radius:12px;padding:10px;text-align:center;cursor:pointer;background:#FFF9C4">
+    <img id="prevTexture" style="width:100%;height:90px;object-fit:cover;border-radius:8px;display:none">
+    <div id="txtTexture">📷<br><b>Texture / Detail</b><br><small>Tap to add</small></div>
+    <input id="imgTexture" type="file" accept="image/*" style="display:none" onchange="showOne(this,'prevTexture','txtTexture')">
+  </div>
+</div>
+<small id="imgCount" style="color:#666">Tap each box to add photo - 4 photos = More Sales!</small>
 
 <div style="background:#000;color:#FFCC02;padding:12px;border-radius:12px;margin:12px 0;border:2px solid #FFCC02">
   <b>💰 Commission for Promoters</b><br>
@@ -56,7 +77,7 @@ COMBINED_SELL_HTML = """<!DOCTYPE html>
   <div style="margin-top:6px;font-size:11px;color:#aaa">This creates PROMOTE button on reels automatically!</div>
 </div>
 
-<button class="btn btn-yellow" onclick="createProduct()" style="margin-top:10px;padding:15px;font-size:16px">🚀 Post Product</button>
+<button class="btn btn-yellow" onclick="createProduct()" style="margin-top:10px;padding:15px;font-size:16px">🚀 UPLOAD PRODUCT</button>
 <p id="status" style="text-align:center;margin-top:8px;font-weight:bold"></p></div></div>
 
 <div id="detailView" class="hidden"><div style="background:#000;padding:8px"><a href="javascript:showView('list')" style="color:#FFCC02;text-decoration:none">← Back</a></div><div id="productBox" style="background:#fff;border-radius:12px;margin:10px;overflow:hidden">Loading...</div></div>
@@ -151,9 +172,10 @@ async function createProduct(){
   fd.append('promo_coins',promoCoins);
   fd.append('promo_commission',promoCoins);
   fd.append('commission_percent',(promoCoins*1.2).toFixed(1)+'%');
-  let files=document.getElementById('pImage').files;
-  if(files.length==0){ alert('Please add at least 1 photo!'); return; }
-  for(let i=0;i<Math.min(files.length,4);i++){ fd.append('images', files[i]); }
+  let ids=['imgFront','imgSide','imgSole','imgTexture'];
+  let has=0;
+  ids.forEach(id=>{ let f=document.getElementById(id).files[0]; if(f){ fd.append('images', f); has++; } });
+  if(has==0){ alert('Please add at least 1 photo! Tap Front box!'); return; }
   let r=await fetch('/api/products/create',{method:'POST',body:fd});
   let d=await r.json();
   document.getElementById('status').innerText=d.message;
