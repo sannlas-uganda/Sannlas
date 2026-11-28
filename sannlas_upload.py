@@ -127,10 +127,11 @@ let user = JSON.parse(localStorage.getItem('sannlas_user')||localStorage.getItem
 if(user.user) user = user.user;
 let myProducts = [];
 let _ap = new URLSearchParams(location.search);
-let _agentShop = _ap.get('as_shop') || localStorage.getItem('sannlas_active_shop') || '';
-let _agentPhone = _ap.get('agent_phone') || localStorage.getItem('sannlas_agent_phone') || '';
-let _agentEmail = _ap.get('agent_email') || localStorage.getItem('sannlas_agent_email') || '';
-let _isAgent = _ap.get('mode_agent')==='agent' || localStorage.getItem('sannlas_agent_mode')==='agent_upload';
+// FIX 3: URL ONLY - Never read stale localStorage!
+let _agentShop = (_ap.get('as_shop') || '').trim().toLowerCase();
+let _agentPhone = (_ap.get('agent_phone') || '').trim();
+let _agentEmail = (_ap.get('agent_email') || '').trim();
+let _isAgent = !!_agentShop;
 if(_isAgent && _agentShop){
   let banner = document.createElement('div');
   banner.innerHTML = `🤝 <b>AGENT MODE:</b> Uploading REEL FOR shop: <b>${_agentShop}</b> | Agent: ${_agentPhone||_agentEmail}`;
@@ -140,7 +141,10 @@ if(_isAgent && _agentShop){
   let selLabel = document.querySelectorAll('label')[1];
   if(selLabel) selLabel.innerHTML = `🛍️ SELECT PRODUCT FROM <b>${_agentShop.toUpperCase()}'S SHOP</b> * <span class="badge">OWNER'S SHOP</span>`;
 }
-document.getElementById('shopName').value = user.business_name || user.business || user.shop_name || '';
+// FIX 2: Don't overwrite Agent shop name!
+if(!_isAgent){
+  document.getElementById('shopName').value = user.business_name || user.business || user.shop_name || '';
+}
 document.getElementById('location').value = user.location || 'Kampala';
 function getShopSlug(){
   let slug = document.getElementById('shopSlug').value;
@@ -160,6 +164,7 @@ function goToProduct(){
 }
 async function loadMyProducts(){
   try{
+    // FIX 1: Declare sel + hint ONCE at top!
     let sel = document.getElementById('productSelect');
     let hint = document.getElementById('loadHint');
     if(_isAgent && _agentShop){
@@ -185,8 +190,7 @@ async function loadMyProducts(){
     }
     let email = (user.email||'').toLowerCase();
     let phone = user.phone||'';
-    let sel = document.getElementById('productSelect');
-    let hint = document.getElementById('loadHint');
+    // FIX 1: NO re-declare of sel/hint here! Reuse top ones!
     if(!email && !phone){
       sel.innerHTML = '<option value="">❌ Not logged in! Login again</option>';
       return;
@@ -322,7 +326,6 @@ async function uploadReel(){
         }
       };      xhr.onload = () => {
         let txt = xhr.responseText || '';
-        // ✅ If server sent HTML, show it - don't try to JSON.parse it!
         if(txt.trim().startsWith('<')){
           reject(new Error('Server returned HTML ('+xhr.status+'): ' + txt.replace(/<[^>]+>/g,' ').slice(0,300)));
           return;
@@ -358,9 +361,11 @@ def my_products():
     phone = request.args.get('phone','').strip()
     shop_slug = (request.args.get('shop_slug') or request.args.get('as_shop') or '').lower().strip()
     products = load_db('products.json', [])
-    # AGENT: Return OWNER'S products by shop_slug - NO email filter!
+    # AGENT: Return OWNER'S products by shop_slug OR business name - NO email filter!
     if shop_slug:
-        filtered = [p for p in products if str(p.get('shop_slug','')).lower().strip() == shop_slug]
+        def _slugify(v):
+            return str(v or '').lower().strip().replace(' ', '-').replace('_', '-')
+        filtered = [p for p in products if _slugify(p.get('shop_slug')) == shop_slug or _slugify(p.get('business')) == shop_slug or _slugify(p.get('business_name')) == shop_slug or _slugify(p.get('shop_name')) == shop_slug]
         filtered = sorted(filtered, key=lambda x: x.get('created',0) or x.get('id',0), reverse=True)
         return jsonify(filtered)
     if not email and not phone: return jsonify([])
@@ -377,7 +382,9 @@ def my_products():
 def shop_products(slug):
     products = load_db('products.json', [])
     slug = slug.lower().strip()
-    filtered = [p for p in products if str(p.get('shop_slug','')).lower().strip() == slug]
+    def _slugify(v):
+        return str(v or '').lower().strip().replace(' ', '-').replace('_', '-')
+    filtered = [p for p in products if _slugify(p.get('shop_slug')) == slug or _slugify(p.get('business')) == slug or _slugify(p.get('business_name')) == slug or _slugify(p.get('shop_name')) == slug]
     return jsonify(filtered)
 
 # REELS ONLY -> YOTTA SRC via /api/sannlas/reels/upload in sannlas_reels.py
