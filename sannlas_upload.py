@@ -127,7 +127,6 @@ let user = JSON.parse(localStorage.getItem('sannlas_user')||localStorage.getItem
 if(user.user) user = user.user;
 let myProducts = [];
 let _ap = new URLSearchParams(location.search);
-// FIX 3: URL ONLY - Never read stale localStorage!
 let _agentShop = (_ap.get('as_shop') || '').trim().toLowerCase();
 let _agentPhone = (_ap.get('agent_phone') || '').trim();
 let _agentEmail = (_ap.get('agent_email') || '').trim();
@@ -141,7 +140,6 @@ if(_isAgent && _agentShop){
   let selLabel = document.querySelectorAll('label')[1];
   if(selLabel) selLabel.innerHTML = `🛍️ SELECT PRODUCT FROM <b>${_agentShop.toUpperCase()}'S SHOP</b> * <span class="badge">OWNER'S SHOP</span>`;
 }
-// FIX 2: Don't overwrite Agent shop name!
 if(!_isAgent){
   document.getElementById('shopName').value = user.business_name || user.business || user.shop_name || '';
 }
@@ -164,7 +162,6 @@ function goToProduct(){
 }
 async function loadMyProducts(){
   try{
-    // FIX 1: Declare sel + hint ONCE at top!
     let sel = document.getElementById('productSelect');
     let hint = document.getElementById('loadHint');
     if(_isAgent && _agentShop){
@@ -182,15 +179,27 @@ async function loadMyProducts(){
         hint.innerText = 'Found 0 for ' + _agentShop;
         return;
       }
-      sel.innerHTML = '<option value="">-- Select from OWNER shop (' + products.length + ') --</option>' + products.map(p=>{
-        return '<option value="' + p.id + '" data-price="' + (p.price||0) + '" data-name="' + (p.name||'Product').replace(/"/g,'') + '" data-shop="' + (p.shop_slug||_agentShop) + '" data-img="' + (p.image||'') + '" data-desc="' + (p.description||'').replace(/"/g,'') + '" data-business="' + (p.business||_agentShop).replace(/"/g,'') + '">' + (p.name||'Product') + ' - UGX ' + Number(p.price||0).toLocaleString() + '</option>';
-      }).join('');
+      sel.innerHTML = '<option value="">-- Select from OWNER shop (' + products.length + ') --</option>';
+      products.forEach(p => {
+        let o = document.createElement('option');
+        o.value = p.id;
+        o.textContent = (p.name||'Product') + ' - UGX ' + Number(p.price||0).toLocaleString();
+        o.dataset.price = p.price||0;
+        o.dataset.name = p.name||'Product';
+        o.dataset.shop = p.shop_slug||_agentShop;
+        o.dataset.img = p.image||'';
+        o.dataset.desc = p.description||'';
+        o.dataset.business = p.business||p.business_name||p.shop_name||_agentShop;
+        o.dataset.ownerName = p.business||p.business_name||p.shop_name||_agentShop;
+        o.dataset.email = p.seller_email||p.email||p.user_email||'';
+        o.dataset.phone = p.phone||p.seller_phone||'';
+        sel.appendChild(o);
+      });
       hint.innerText = '✅ Found ' + products.length + ' - OWNER SHOP: ' + _agentShop;
       return;
     }
     let email = (user.email||'').toLowerCase();
     let phone = user.phone||'';
-    // FIX 1: NO re-declare of sel/hint here! Reuse top ones!
     if(!email && !phone){
       sel.innerHTML = '<option value="">❌ Not logged in! Login again</option>';
       return;
@@ -208,13 +217,22 @@ async function loadMyProducts(){
       hint.innerText = 'Found 0 for ' + email;
       return;
     }
-    sel.innerHTML = '<option value="">-- Select from YOUR shop (' + products.length + ') --</option>' + products.map(p=>{
-      let pid = p.id;
-      let name = (p.name||'Product').replace(/"/g,'');
-      let price = p.price||0;
-      let img = p.image||'';
-      return '<option value="' + pid + '" data-price="' + price + '" data-name="' + name + '" data-shop="' + (p.shop_slug||'') + '" data-img="' + img + '" data-desc="' + (p.description||'').replace(/"/g,'') + '" data-business="' + (p.business||'').replace(/"/g,'') + '">' + name + ' - UGX ' + Number(price).toLocaleString() + '</option>';
-    }).join('');
+    sel.innerHTML = '<option value="">-- Select from YOUR shop (' + products.length + ') --</option>';
+    products.forEach(p => {
+      let o = document.createElement('option');
+      o.value = p.id;
+      o.textContent = (p.name||'Product') + ' - UGX ' + Number(p.price||0).toLocaleString();
+      o.dataset.price = p.price||0;
+      o.dataset.name = p.name||'Product';
+      o.dataset.shop = p.shop_slug||'';
+      o.dataset.img = p.image||'';
+      o.dataset.desc = p.description||'';
+      o.dataset.business = p.business||p.business_name||p.shop_name||'';
+      o.dataset.ownerName = p.business||p.business_name||p.shop_name||'';
+      o.dataset.email = p.seller_email||p.email||p.user_email||'';
+      o.dataset.phone = p.phone||p.seller_phone||'';
+      sel.appendChild(o);
+    });
     hint.innerText = '✅ Found ' + products.length + ' - ONLY YOUR SHOP - Tap card to go to My Shop!';
   }catch(e){
     document.getElementById('productSelect').innerHTML = '<option>Error: ' + e.message + '</option>';
@@ -294,12 +312,10 @@ async function uploadReel(){
   document.getElementById('uploadProgress').style.display = 'block';
   try{
       let form = new FormData();
-    // FIX: Get OWNER details from SELECTED PRODUCT - Not from Agent!
     let selOpt = document.getElementById('productSelect').selectedOptions[0];
     let ownerEmail = selOpt ? (selOpt.dataset.email || '') : '';
     let ownerPhone = selOpt ? (selOpt.dataset.phone || '') : '';
     let ownerName = selOpt ? (selOpt.dataset.business || selOpt.dataset.ownerName || shopName) : shopName;
-    // In AGENT mode: user_email / shop_name / phone = OWNER! Agent stays SEPARATE!
     let finalEmail = _isAgent ? (ownerEmail || _agentEmail) : user.email;
     let finalShopName = _isAgent ? ownerName : shopName;
     let finalSlug = _isAgent ? _agentShop : getShopSlug();
@@ -309,7 +325,7 @@ async function uploadReel(){
     form.append('shop_name', finalShopName);
     form.append('shop_slug', finalSlug);
     form.append('description', description);
-    form.append('caption', (description + '\n' + caption).trim());
+    form.append('caption', (description + '\\n' + caption).trim());
     form.append('location', location);
     form.append('price', price);
     form.append('product_id', productId);
@@ -369,50 +385,68 @@ async function uploadReel(){
 def upload_page():
     return Response(UPLOAD_HTML, mimetype='text/html')
 
+# FIXED: Load products from DB FIRST, fallback to file!
+def _load_products_all():
+    try:
+        conn = get_conn()
+        cur = conn.cursor()
+        cur.execute("SELECT * FROM products ORDER BY created DESC")
+        cols = [d[0] for d in cur.description]
+        rows = cur.fetchall()
+        cur.close(); conn.close()
+        out = []
+        for r in rows:
+            d = dict(zip(cols, r))
+            d['seller_email'] = d.get('seller_email') or d.get('email') or d.get('user_email') or ''
+            d['phone'] = d.get('phone') or d.get('seller_phone') or ''
+            d['business'] = d.get('business') or d.get('business_name') or d.get('shop_name') or ''
+            d['shop_slug'] = d.get('shop_slug') or d.get('slug') or ''
+            out.append(d)
+        if out: return out
+    except Exception as e:
+        print("DB products failed, fallback to file:", e)
+    return load_db('products.json', [])
+
 @sannlas_upload_bp.route('/api/my-products')
 def my_products():
     email = request.args.get('email','').lower().strip()
     phone = request.args.get('phone','').strip()
     shop_slug = (request.args.get('shop_slug') or request.args.get('as_shop') or '').lower().strip()
-    products = load_db('products.json', [])
+    products = _load_products_all()
+    import re
+    def _norm(v):
+        v = str(v or '').lower().strip()
+        v = v.replace("'", "").replace("’", "")
+        v = re.sub(r'-\\d+$', '', v)
+        v = re.sub(r'[^a-z0-9]+', '-', v).strip('-')
+        return v
     if shop_slug:
-        import re
-        def _norm(v):
-            v = str(v or '').lower().strip()
-            v = v.replace("'", "").replace("’", "")  # Aminah's -> aminahs
-            v = re.sub(r'-\d+$', '', v)  # aminahs-collections-6966 -> aminahs-collections
-            v = re.sub(r'[^a-z0-9]+', '-', v).strip('-')
-            return v
         target = _norm(shop_slug)
-        # First word = aminahs - match if product contains it
         first = target.split('-')[0] if target else ''
         filtered = []
         for p in products:
             for f in [p.get('shop_slug'), p.get('business'), p.get('business_name'), p.get('shop_name')]:
                 n = _norm(f)
                 if n == target or n.startswith(target) or target.startswith(n) or (first and first in n and len(first) >= 4):
-                    filtered.append(p)
-                    break
-        filtered = sorted(filtered, key=lambda x: x.get('created',0) or x.get('id',0), reverse=True)
-        return jsonify(filtered)
+                    filtered.append(p); break
+        return jsonify(sorted(filtered, key=lambda x: x.get('created',0) or x.get('id',0), reverse=True))
     if not email and not phone: return jsonify([])
     filtered = []
     for p in products:
-        seller_email = str(p.get('seller_email','') or p.get('email','') or p.get('user_email','')).lower().strip()
-        seller_phone = str(p.get('phone','') or p.get('seller_phone','') or '').strip()
-        if email and seller_email == email: filtered.append(p)
-        elif phone and seller_phone == phone and not email: filtered.append(p)
-    filtered = sorted(filtered, key=lambda x: x.get('created',0) or x.get('id',0), reverse=True)
-    return jsonify(filtered)
+        se = str(p.get('seller_email','') or p.get('email','') or p.get('user_email','')).lower().strip()
+        sp = str(p.get('phone','') or p.get('seller_phone','') or '').strip()
+        if email and se == email: filtered.append(p)
+        elif phone and sp == phone and not email: filtered.append(p)
+    return jsonify(sorted(filtered, key=lambda x: x.get('created',0) or x.get('id',0), reverse=True))
 
 @sannlas_upload_bp.route('/api/shop/<slug>/products')
 def shop_products(slug):
-    products = load_db('products.json', [])
+    products = _load_products_all()
     import re
     def _norm(v):
         v = str(v or '').lower().strip()
         v = v.replace("'", "").replace("’", "")
-        v = re.sub(r'-\d+$', '', v)
+        v = re.sub(r'-\\d+$', '', v)
         v = re.sub(r'[^a-z0-9]+', '-', v).strip('-')
         return v
     target = _norm(slug)
@@ -422,8 +456,7 @@ def shop_products(slug):
         for f in [p.get('shop_slug'), p.get('business'), p.get('business_name'), p.get('shop_name')]:
             n = _norm(f)
             if n == target or (first and first in n and len(first) >= 4):
-                filtered.append(p)
-                break
+                filtered.append(p); break
     return jsonify(filtered)
 
 # REELS ONLY -> YOTTA SRC via /api/sannlas/reels/upload in sannlas_reels.py
