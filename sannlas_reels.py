@@ -106,6 +106,10 @@ def ensure_reels_table():
         ('category','TEXT DEFAULT \'\''),
         ('duration','FLOAT DEFAULT 0'),
         ('score','FLOAT DEFAULT 0'),
+        ('agent_phone','TEXT DEFAULT \'\''),
+        ('agent_email','TEXT DEFAULT \'\''),
+        ('as_shop','TEXT DEFAULT \'\''),
+        ('is_agent_upload','INT DEFAULT 0'),
     ]:
         try: cur.execute(f"ALTER TABLE sannlas_reels ADD COLUMN IF NOT EXISTS {col} {dtype}")
         except: pass
@@ -418,13 +422,44 @@ def upload_reel_to_yotta():
         # NOTE: save_reel_to_yottasrc MUST compress - see yottasrc_storage.py fix
         video_url = save_reel_to_yottasrc(f, "reel")
 
-        # 3. Get other fields from form
+               # 3. Get other fields - AGENT MODE: OWNER'S SHOP WINS!
+        as_shop = (request.form.get('as_shop') or '').strip()
+        agent_phone = (request.form.get('agent_phone') or '').strip()
+        agent_email = (request.form.get('agent_email') or '').lower().strip()
+        is_agent = (request.form.get('is_agent_upload') == '1' or bool(as_shop))
         user_email = (request.form.get('user_email') or request.form.get('email') or '').lower().strip()
-        if not user_email:
+        if not user_email and not is_agent:
             return jsonify({'success': False, 'error': 'login first!'}), 400
-        user_name = request.form.get('user_name') or (user_email.split('@')[0] if user_email else 'SANNLAS USER')
-        shop_name = request.form.get('shop_name') or user_name or 'SANNLAS SHOP'
-        shop_slug = clean_slug(request.form.get('shop_slug') or shop_name)
+        if not user_email: user_email = agent_email or 'agent@sannlas.store'
+        # OWNER SHOP OVERRIDE - If agent, NEVER use agent's shop!
+        if is_agent and as_shop:
+            shop_slug = clean_slug(as_shop)
+            shop_name = as_shop  # Will fix to real business name below
+            # Lookup OWNER'S real email + business name from products.json / shops.json
+            try:
+                products_map = load_products_json()
+                owner_email = ''
+                owner_business = ''
+                for p in products_map.values():
+                    if clean_slug(p.get('shop_slug') or '') == shop_slug:
+                        owner_email = (p.get('seller_email') or p.get('email') or p.get('user_email') or '').lower().strip()
+                        owner_business = p.get('business') or p.get('shop_name') or ''
+                        if owner_email: break
+                if not owner_email:
+                    shops_map = load_shops_map()
+                    so = shops_map.get(shop_slug) or {}
+                    owner_email = (so.get('email') or so.get('owner_email') or '').lower().strip()
+                    owner_business = so.get('business_name') or so.get('name') or ''
+                if owner_email:
+                    user_email = owner_email  # REEL BELONGS TO OWNER!
+                if owner_business:
+                    shop_name = owner_business
+                user_name = shop_name
+            except: pass
+        else:
+            user_name = request.form.get('user_name') or (user_email.split('@')[0] if user_email else 'SANNLAS USER')
+            shop_name = request.form.get('shop_name') or user_name or 'SANNLAS SHOP'
+            shop_slug = clean_slug(request.form.get('shop_slug') or shop_name)
         caption = request.form.get('caption') or request.form.get('product_name') or 'New Reel 🔥'
         product_id = request.form.get('product_id') or ''
         category = request.form.get('category') or ''
@@ -436,8 +471,7 @@ def upload_reel_to_yotta():
         # 4. Save Yotta URL in Postgres DB (DB stays on Render - Option A)
         conn = get_conn()
         cur = conn.cursor()
-        cur.execute("INSERT INTO sannlas_reels (user_email, user_name, shop_name, shop_slug, caption, description, product_id, video_url, likes, category, hashtags, location, price, promo_link, product_link) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,0,%s,%s,%s,%s,%s,%s) RETURNING id", (user_email, user_name, shop_name, shop_slug, caption, caption, product_id, video_url, category, hashtags, location, price, promo_link, promo_link))
-        new_id = cur.fetchone()[0]
+        cur.execute("INSERT INTO sannlas_reels (user_email, user_name, shop_name, shop_slug, caption, description, product_id, video_url, likes, category, hashtags, location, price, promo_link, product_link, agent_phone, agent_email, as_shop, is_agent_upload) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,0,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING id", (user_email, user_name, shop_name, shop_slug, caption, caption, product_id, video_url, category, hashtags, location, price, promo_link, promo_link, agent_phone, agent_email, as_shop, 1 if is_agent else 0))        new_id = cur.fetchone()[0]
         conn.commit()
         cur.close()
         conn.close()
@@ -460,12 +494,31 @@ def save_reel_url():
         # 🚫 BLOCK CLOUDINARY FOREVER - REELS ONLY TO YOTTA!
         if 'cloudinary' in video_url.lower() or 'res.cloudinary' in video_url.lower():
             return jsonify({'success': False, 'error': 'Cloudinary blocked! Use /api/sannlas/reels/upload - YottaSrc only!'}), 400
+                as_shop = (d.get('as_shop') or '').strip()
+        agent_phone = (d.get('agent_phone') or '').strip()
+        agent_email = (d.get('agent_email') or '').lower().strip()
+        is_agent = (str(d.get('is_agent_upload')) == '1' or bool(as_shop))
         user_email = (d.get('user_email') or d.get('email') or '').lower().strip()
-        if not user_email:
+        if not user_email and not is_agent:
             return jsonify({'success': False, 'error': 'login first!'}), 400
-        user_name = d.get('user_name') or (user_email.split('@')[0] if user_email else 'SANNLAS USER')
-        shop_name = d.get('shop_name') or user_name or 'SANNLAS SHOP'
-        shop_slug = clean_slug(d.get('shop_slug') or shop_name)
+        if not user_email: user_email = agent_email or 'agent@sannlas.store'
+        if is_agent and as_shop:
+            shop_slug = clean_slug(as_shop)
+            shop_name = as_shop
+            try:
+                products_map = load_products_json()
+                for p in products_map.values():
+                    if clean_slug(p.get('shop_slug') or '') == shop_slug:
+                        oe = (p.get('seller_email') or p.get('email') or '').lower().strip()
+                        if oe: user_email = oe
+                        if p.get('business'): shop_name = p.get('business')
+                        break
+            except: pass
+            user_name = shop_name
+        else:
+            user_name = d.get('user_name') or (user_email.split('@')[0] if user_email else 'SANNLAS USER')
+            shop_name = d.get('shop_name') or user_name or 'SANNLAS SHOP'
+            shop_slug = clean_slug(d.get('shop_slug') or shop_name)
         caption = d.get('caption') or d.get('product_name') or 'New Reel 🔥'
         product_id = d.get('product_id') or ''
         category = d.get('category') or ''
