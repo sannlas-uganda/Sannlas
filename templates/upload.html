@@ -105,12 +105,13 @@ let videoFile = null;
 let user = JSON.parse(localStorage.getItem('sannlas_user')||localStorage.getItem('user')||'{}');
 if(user.user) user = user.user;
 let myProducts = [];
-// ===== AGENT MODE =====
-let _ap = new URLSearchParams(location.search);
-let _agentShop = _ap.get('as_shop') || localStorage.getItem('sannlas_active_shop') || '';
-let _agentPhone = _ap.get('agent_phone') || localStorage.getItem('sannlas_agent_phone') || '';
-let _agentEmail = _ap.get('agent_email') || localStorage.getItem('sannlas_agent_email') || '';
-let _isAgent = _ap.get('mode_agent')==='agent' || localStorage.getItem('sannlas_agent_mode')==='agent_upload';
+// ===== 1 SYSTEM, 2 MODES - THIS IS THE ONLY DECISION! =====
+let _params = new URLSearchParams(location.search);
+let _agentShop = (_params.get('as_shop') || localStorage.getItem('sannlas_active_shop') || '').trim();
+let _isAgent = !!_agentShop; // ← IF as_shop EXISTS = AGENT! NO mode_agent NEEDED!
+let _agentPhone = _params.get('agent_phone') || localStorage.getItem('sannlas_agent_phone') || user.phone || '';
+let _agentEmail = _params.get('agent_email') || localStorage.getItem('sannlas_agent_email') || '';
+// user + myProducts ALREADY defined above - DO NOT redeclare!
 if(_isAgent && _agentShop){
   // Banner + Lock Shop Name
   let banner = document.createElement('div');
@@ -297,8 +298,7 @@ async function uploadReel(){
     form.append('user_email', user.email);
     form.append('user_name', shopName);
     form.append('shop_name', shopName);
-    form.append('shop_slug', getShopSlug());
-    form.append('description', description);
+    form.append('shop_slug', (_isAgent && _agentShop) ? _agentShop : getShopSlug());    form.append('description', description);
     form.append('caption', (description + '\n' + caption).trim());
     form.append('location', location);
     form.append('price', price);
@@ -311,8 +311,7 @@ async function uploadReel(){
     form.append('as_shop', _agentShop || '');
     form.append('agent_phone', _agentPhone || '');
     form.append('agent_email', _agentEmail || '');
-    form.append('is_agent_upload', _isAgent ? '1' : '0');
-    if(_isAgent && _agentShop) form.append('shop_slug', _agentShop);
+    form.append('is_agent_upload', _isAgent ? '1' : '0')
     let saveRes = await new Promise((resolve, reject) => {
       let xhr = new XMLHttpRequest();
       xhr.open('POST', '/api/sannlas/reels/upload');
