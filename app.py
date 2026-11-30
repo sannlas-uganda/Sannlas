@@ -1019,7 +1019,7 @@ def kassag_join():
         # ===== END SECURITY =====
         try:
             photo_url = save_image_to_yottasrc(f, "images/kassag/members")
-        except::
+        except:
             filename = f"{int(time.time())}_{secure_filename(f.filename)}"
             path = os.path.join(app.config['UPLOAD_FOLDER'], filename)
             f.save(path)
