@@ -11,9 +11,7 @@ from flask_cors import CORS
 from functools import wraps
 from flask import request
 from flask_compress import Compress
-import cloudinary
-import cloudinary.uploader
-import cloudinary_config
+from yottasrc_storage import save_image_to_yottasrc
 from seo import register_seo
 from push import save_sub, send_to_all, send_to_email
 
@@ -1020,9 +1018,8 @@ def kassag_join():
             return jsonify({'success':False,'message':msg}),400
         # ===== END SECURITY =====
         try:
-            res = cloudinary.uploader.upload(f, folder="kassag/members")
-            photo_url = res['secure_url']
-        except:
+            photo_url = save_image_to_yottasrc(f, "images/kassag/members")
+        except::
             filename = f"{int(time.time())}_{secure_filename(f.filename)}"
             path = os.path.join(app.config['UPLOAD_FOLDER'], filename)
             f.save(path)
@@ -1092,8 +1089,7 @@ def kassag_submit_saving():
             return jsonify({'success':False,'message':msg}),400
         # ===== END SECURITY =====
         try:
-            res = cloudinary.uploader.upload(f, folder="kassag/proofs")
-            screenshot_url = res['secure_url']
+            screenshot_url = save_image_to_yottasrc(f, "images/kassag/proofs")
         except:
             filename = f"proof_{int(time.time())}_{secure_filename(f.filename)}"
             path = os.path.join(app.config['UPLOAD_FOLDER'], filename)
