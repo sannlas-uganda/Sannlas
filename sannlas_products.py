@@ -1,8 +1,7 @@
 from flask import Blueprint, request, jsonify, render_template, Response, make_response
 import os, json, time, re, uuid, random
 from datetime import datetime
-import cloudinary
-import cloudinary.uploader
+from yottasrc_storage import save_image_to_yottasrc
 
 products_bp = Blueprint('products_bp', __name__)
 
@@ -401,14 +400,12 @@ def sell():
             key = f'image_{i}'
             f = request.files.get(key)
             if f and f.filename:
-                result = cloudinary.uploader.upload(f, folder="sannlas/products", transformation=[{'width': 800, 'quality': 'auto'}])
-                images.append(result['secure_url'])
+                images.append(save_image_to_yottasrc(f, "images/products"))
     if not images:
         for key in request.files:
             f=request.files[key]
             if f and f.filename:
-                result = cloudinary.uploader.upload(f, folder="sannlas/products", transformation=[{'width': 800, 'quality': 'auto'}])
-                images.append(result['secure_url'])
+                images.append(save_image_to_yottasrc(f, "images/products"))
     if not images: images=['https://via.placeholder.com/300']
     images = images[:4]
     shop_id=None; shop_slug=None
