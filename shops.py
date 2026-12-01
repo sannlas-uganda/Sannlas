@@ -106,7 +106,7 @@ def load_db(file, default):
 def clean_slug_fix(s):
     return re.sub(r'[^a-z0-9]+', '-', str(s or 'shop').lower().replace('%20','-').replace('%2520','-')).strip('-') or 'shop'
 
-def get_shop_fast(cleaned, raw=""):
+def get_shop_fast(cleaned, raw="", owner_email=""):
     try:
         conn = get_conn()
         cur = conn.cursor()
@@ -121,6 +121,16 @@ def get_shop_fast(cleaned, raw=""):
             except: shops = []
         if not isinstance(shops, list):
             return None
+
+        # ✅ FIX 1: If we know owner email, OWNER WINS - ignore agent shops!
+        owner_email = (owner_email or "").lower().strip()
+        if owner_email:
+            for s in shops:
+                s_email = str(s.get('owner_email','') or s.get('email','')).lower().strip()
+                s_slug = clean_slug_fix(s.get('shop_slug','') or s.get('business_name',''))
+                if s_email == owner_email and s_slug == cleaned:
+                    return s  # <-- YOUR shop, not agent shop!
+
         # COLLECT ALL matches - don't return first!
         matches = []
         for s in shops:
@@ -130,38 +140,14 @@ def get_shop_fast(cleaned, raw=""):
                     matches.append(s)
                     break
         if not matches:
-            for s in shops:
-                if cleaned in clean_slug_fix(s.get('shop_slug','')) or cleaned in clean_slug_fix(s.get('business_name','')):
-                    matches.append(s)
-        if not matches:
             return None
         if len(matches) == 1:
             return matches[0]
-        # ✅ MULTIPLE shops same name -> Pick REAL one = most products!
-        # Score: products count wins, then logo/banner/description
-        best = None
-        best_score = -1
-        try:
-            conn2 = get_conn()
-            cur2 = conn2.cursor()
-            for s in matches:
-                biz = s.get('business_name','')
-                email = s.get('owner_email','') or s.get('email','')
-                slug2 = clean_slug_fix(s.get('shop_slug','') or biz)
-                try:
-                    cur2.execute("SELECT COUNT(*) FROM products WHERE data->>'shop_slug' = %s OR data->>'business' = %s OR data->>'seller_email' = %s", (slug2, biz, email))
-                    cnt = cur2.fetchone()[0] or 0
-                except: cnt = 0
-                score = cnt * 100
-                if s.get('logo'): score += 10
-                if s.get('banner'): score += 10
-                if s.get('description'): score += 5
-                if score > best_score:
-                    best_score = score
-                    best = s
-            cur2.close(); conn2.close()
-        except: pass
-        return best or matches[-1]  # Fallback: LAST one = newest = real
+
+        # ✅ FIX 2: Multiple shops same slug - DO NOT pick most products!
+        # Pick the one whose owner_email matches logged-in user if possible,
+        # else pick NEWEST (LAST), not most products (agent shop)
+        return matches[-1]
     except Exception as e:
         print("get_shop_fast err", e)
         return None
@@ -309,7 +295,9 @@ def shop_stats(slug):
             return jsonify({'shop_slug': cleaned,'business_name': shop.get('business_name',''),'logo': shop.get('logo',''),'followers': counts['followers'],'following': counts['following'],'total_likes': total_likes,'total_views': total_views,'total_products': total_products})
         shop = None
         try:
-            shop = get_shop_fast(cleaned)
+        # Pass logged-in user so OWN shop wins over AGENT shop
+               owner_email = request.args.get('email','') or request.headers.get('X-User-Email','')
+               shop = get_shop_fast(cleaned, owner_email=owner_email)
         except Exception as e:
             print("get_shop_fast fail:", e)
         if not isinstance(shop, dict): shop = {}
@@ -505,7 +493,9 @@ async function loadShop(){
  let raw=decodeURIComponent(location.pathname.split('/shop/')[1].split('?')[0].split('/')[0]);
  let slug=cleanSlug(raw);
  try{
-   let instant = JSON.parse(sessionStorage.getItem('sannlas_instant_shop')||'null') || JSON.parse(localStorage.getItem('sannlas_last_shop_'+slug)||'null');
+   // ✅ FIX: Don't show cached AGENT shop - only if owner matches
+let instant = null; // Disabled - always load fresh from server
+localStorage.removeItem('sannlas_last_shop_'+slug); || JSON.parse(localStorage.getItem('sannlas_last_shop_'+slug)||'null');
    if(instant && cleanSlug(instant.shop_slug||instant.shop_name||'')===slug){
      document.getElementById('loading').style.display='none';
      document.getElementById('shop-header').style.display='block';
