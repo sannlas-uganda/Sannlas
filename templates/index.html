@@ -1177,8 +1177,8 @@ async function saveHomeReel(id, btn){
 
 function openReelProduct(productId){
   if(!productId) return;
-  if(window.viewProduct) viewProduct(productId);
-  else location.href = '/product/' + productId;
+  // SAME TikTok interface as Products page!
+  location.href = '/products?open=' + productId;
 }
 function showForgot(){
   // Hide all gate steps, show forgot
