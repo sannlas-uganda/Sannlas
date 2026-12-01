@@ -103,13 +103,39 @@ let bgColors=[
 ];
 async function load(){
   try {
-    const r = await fetch('/api/products?limit=20');
+    // 1. Check if we came from Reels BUY NOW ?open=ID
+    const openId = new URLSearchParams(location.search).get('open');
+    const r = await fetch('/api/products?limit=200');
     allProducts = await r.json();
+    if(!Array.isArray(allProducts)) allProducts = allProducts.products || [];
+
+    // 2. If Reel product not in list, fetch it alone!
+    if(openId && !allProducts.find(x=>String(x.id)===String(openId))){
+      try{
+        const r2 = await fetch('/api/products/' + openId);
+        const single = await r2.json();
+        const prod = single.product || single;
+        if(prod && prod.id) allProducts.unshift(prod);
+      }catch(e){
+        try{
+          const r3 = await fetch('/api/product/' + openId);
+          const single2 = await r3.json();
+          const prod2 = single2.product || single2;
+          if(prod2 && prod2.id) allProducts.unshift(prod2);
+        }catch(e2){}
+      }
+    }
+
     if(!allProducts.length) {
       document.getElementById('products').innerHTML = '<p style="text-align:center;padding:20px">No products yet Boss - Be the first to sell!</p>';
       return;
     }
     render(allProducts);
+
+    // 3. AUTO-OPEN the Reel product in TikTok interface!
+    if(openId){
+      setTimeout(()=> openProduct(openId), 600);
+    }
   } catch(e) {
     document.getElementById('products').innerHTML = '<p style="text-align:center;padding:20px">❌ Network error - Pull to refresh!</p>';
   }
