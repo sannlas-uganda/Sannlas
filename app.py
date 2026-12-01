@@ -1336,7 +1336,7 @@ try:
 except: pass
 
 # ===== DELETE ALL CLOUDINARY - ONE TIME USE - PASTE BEFORE if __name__ =====
-@app.route('/api/admin/delete-all-cloudinary', methods=['POST'])
+@app.route('/api/admin/delete-all-cloudinary', methods=['GET','POST'])
 def delete_all_cloudinary():
     try:
         # 1. LOAD ALL PRODUCTS - YOUR SYSTEM!
