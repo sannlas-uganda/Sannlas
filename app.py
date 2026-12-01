@@ -1334,6 +1334,117 @@ try:
     ensure_tables()
     print("Tables ready")
 except: pass
+
+# ===== DELETE ALL CLOUDINARY - ONE TIME USE - PASTE BEFORE if __name__ =====
+@app.route('/api/admin/delete-all-cloudinary', methods=['POST'])
+def delete_all_cloudinary():
+    try:
+        # 1. LOAD ALL PRODUCTS - YOUR SYSTEM!
+        products = load_db('products.json', [])
+        print(f"TOTAL PRODUCTS BEFORE: {len(products)}")
+
+        # 2. FIND CLOUDINARY ONES
+        def is_cloudinary(p):
+            # Check all possible image fields
+            img = str(p.get('image') or '')
+            img_url = str(p.get('image_url') or '')
+            imgs = p.get('images') or []
+            if isinstance(imgs, str):
+                imgs_str = imgs
+            elif isinstance(imgs, list):
+                imgs_str = ' '.join([str(x) for x in imgs])
+            else:
+                imgs_str = ''
+            all_text = (img + ' ' + img_url + ' ' + imgs_str).lower()
+            return 'cloudinary' in all_text or 'res.cloudinary' in all_text
+
+        to_delete = [p for p in products if is_cloudinary(p)]
+        keep = [p for p in products if not is_cloudinary(p)]
+        deleted_ids = set([str(p.get('id')) for p in to_delete])
+
+        print(f"FOUND CLOUDINARY: {len(to_delete)} - KEEPING: {len(keep)}")
+
+        # 3. DELETE FROM CLOUDINARY STORAGE (optional - frees space)
+        deleted_cloud = 0
+        try:
+            import cloudinary
+            import cloudinary.uploader
+            # Uses env vars if you set them, else skip
+            # cloudinary.config(cloud_name=os.getenv("CLOUDINARY_CLOUD_NAME"), api_key=os.getenv("CLOUDINARY_API_KEY"), api_secret=os.getenv("CLOUDINARY_API_SECRET"))
+            def get_pid(url):
+                try:
+                    if 'cloudinary' not in str(url): return None
+                    after = str(url).split('/upload/')[1].split('/')
+                    after.pop(0) # remove v123
+                    last = after.pop().split('.')[0]
+                    after.append(last)
+                    return '/'.join(after)
+                except: return None
+
+            for p in to_delete:
+                urls = []
+                if p.get('image'): urls.append(p['image'])
+                if p.get('image_url'): urls.append(p['image_url'])
+                imgs = p.get('images') or []
+                if isinstance(imgs, str):
+                    try:
+                        import json as _js
+                        arr = _js.loads(imgs)
+                        if isinstance(arr, list): urls += arr
+                        else: urls.append(imgs)
+                    except: urls.append(imgs)
+                elif isinstance(imgs, list):
+                    urls += imgs
+                for u in urls:
+                    pid = get_pid(u)
+                    if pid:
+                        try:
+                            cloudinary.uploader.destroy(pid)
+                            deleted_cloud += 1
+                        except Exception as e:
+                            print("Cloudinary destroy fail", pid, e)
+        except Exception as e:
+            print("Cloudinary skip:", e)
+
+        # 4. SAVE ONLY NON-CLOUDINARY BACK - THIS DELETES FROM ENTIRE SYSTEM!
+        save_db('products.json', keep)
+        # Clear cache so homepage updates instantly!
+        PRODUCTS_CACHE["data"] = None
+        PRODUCTS_CACHE["time"] = 0
+
+        # 5. CLEAN REELS - Remove reels pointing to deleted products
+        try:
+            reels = load_db('reels.json', [])
+            if isinstance(reels, list) and reels:
+                new_reels = [r for r in reels if str(r.get('product_id') or r.get('productId') or '') not in deleted_ids]
+                # Also remove reels whose image is cloudinary
+                new_reels = [r for r in new_reels if 'cloudinary' not in str(r.get('video_url') or r.get('video') or r.get('image') or '').lower()]
+                if len(new_reels) != len(reels):
+                    save_db('reels.json', new_reels)
+                    print(f"REELS CLEANED: {len(reels)} -> {len(new_reels)}")
+        except Exception as e:
+            print("Reels clean skip:", e)
+
+        # 6. CLEAN CART
+        try:
+            carts = load_db('cart.json', [])
+            if isinstance(carts, list) and carts:
+                new_carts = [c for c in carts if str(c.get('product_id') or '') not in deleted_ids and 'cloudinary' not in str(c.get('image') or '').lower()]
+                if len(new_carts) != len(carts):
+                    save_db('cart.json', new_carts)
+        except: pass
+
+        return jsonify({
+            "success": True,
+            "message": f"Deleted {len(to_delete)} Cloudinary products!",
+            "deletedProducts": len(to_delete),
+            "remaining": len(keep),
+            "deletedFromCloudinary": deleted_cloud,
+            "deletedIds": list(deleted_ids)[:10]
+        })
+    except Exception as e:
+        import traceback; traceback.print_exc()
+        return jsonify({"success": False, "error": str(e)})
 if __name__=='__main__':
     port = int(os.environ.get('PORT', 10000))
     app.run(debug=False, host='0.0.0.0', port=port)
