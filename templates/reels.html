@@ -94,7 +94,15 @@ function prefetchShop(slug){
     let img = new Image(); img.src = reel.shop_logo;
   }
 }
-
+function openProductFromReel(productId, slug, shopName){
+  if(productId){
+    // SAME as Products page - Open Product Interface!
+    location.href = '/product/' + productId;
+    return;
+  }
+  // Fallback - No product linked, go to Shop
+  openShopInstant(null, slug, shopName);
+}
 function openShopInstant(e, slug, shopName){
   if(e) e.stopPropagation();
   if(!slug) slug = 'shop';
@@ -161,8 +169,9 @@ async function loadReels(){
    const followStyle = reel.is_following ? "background:#fff;color:#00CC00;border-color:#00CC00" : "";
    const shopNameSafe = (reel.shop_name||'SHOP').replace(/'/g,"");
    const realPrice = Number(reel.price || reel.product_price || 0);
+   const reelProductId = reel.product_id || reel.productId || '';
    const priceBtn = realPrice > 0
-     ? `<button class="shop-btn" onclick="openShopInstant(event, '${slug}', '${shopNameSafe}')">UGX ${realPrice.toLocaleString()} - BUY NOW</button>`
+     ? `<button class="shop-btn" onclick="event.stopPropagation(); openProductFromReel('${reelProductId}', '${slug}', '${shopNameSafe}')">UGX ${realPrice.toLocaleString()} - BUY NOW</button>`
      : `<button class="shop-btn" onclick="openShopInstant(event, '${slug}', '${shopNameSafe}')">🏪 VIEW SHOP</button>`;
    const profileHtml = `
      <div class="profile-btn-wrap">
