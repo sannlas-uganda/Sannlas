@@ -1120,7 +1120,7 @@ function renderReels(reels, isFirst=true){
           <div style="color:#fff;font-weight:800;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${productName}</div>
           <div style="color:#ccc;font-size:11px;margin:4px 0">${desc.slice(0,70)}</div>
           <div style="color:#FFCC02;font-size:10px;margin:2px 0">👁️ ${reel.views||0} views • ${reel.category||''} • ${reel.hashtags||''}</div>
-          <div style="background:rgba(0,0,0,0.6);border:1px solid #00FF88;color:#00FF88;padding:4px 10px;border-radius:20px;display:inline-block;font-weight:900;font-size:12px">${price}</div>
+          <button onclick="event.stopPropagation(); openReelProduct('${productId}')" style="background:rgba(0,0,0,0.6);border:1px solid #00FF88;color:#00FF88;padding:6px 14px;border-radius:20px;display:inline-block;font-weight:900;font-size:12px;cursor:pointer">${price}</button>
         </div>
       </div>`;
        }).join('');
