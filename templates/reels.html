@@ -160,6 +160,10 @@ async function loadReels(){
    const isFollowing = reel.is_following ? '✓' : '+';
    const followStyle = reel.is_following ? "background:#fff;color:#00CC00;border-color:#00CC00" : "";
    const shopNameSafe = (reel.shop_name||'SHOP').replace(/'/g,"");
+   const realPrice = Number(reel.price || reel.product_price || 0);
+   const priceBtn = realPrice > 0
+     ? `<button class="shop-btn" onclick="openShopInstant(event, '${slug}', '${shopNameSafe}')">UGX ${realPrice.toLocaleString()} - BUY NOW</button>`
+     : `<button class="shop-btn" onclick="openShopInstant(event, '${slug}', '${shopNameSafe}')">🏪 VIEW SHOP</button>`;
    const profileHtml = `
      <div class="profile-btn-wrap">
        <div class="profile-avatar" onclick="openShopInstant(event, '${slug}', '${shopNameSafe}')">
@@ -188,7 +192,7 @@ async function loadReels(){
      <div style="font-size:11px;color:#aaa;margin:4px 0">👁️ ${reel.views||0} views • ${reel.category||''}</div>
      <div class="action-col">
        <a href="javascript:void(0)" onclick="openShopInstant(event, '${slug}', '${shopNameSafe}')" class="promote-btn">🏪 VIEW SHOP - @${(reel.shop_name||'SHOP').toUpperCase()}</a>
-       <button class="shop-btn" onclick="openShopInstant(event, '${slug}', '${shopNameSafe}')">UGX ${Number(reel.price||24000).toLocaleString()} - VIEW SHOP</button>
+       ${priceBtn}
        <button onclick="openSannlasAI('${slug}')" style="background:linear-gradient(135deg,#000,#1a1a1a);color:#FFCC02;padding:12px 20px;border-radius:25px;font-weight:900;border:2px solid #FFCC02;font-size:14px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;box-shadow:0 2px 10px rgba(255,204,2,0.3)">🧠 SANNLAS AI - ASK ANYTHING</button>
      </div>
      <div style="font-size:10px;opacity:0.8;margin-top:8px;color:#FFCC02"><a style="color:#FFCC02;text-decoration:none" href="javascript:void(0)" onclick="openShopInstant(event, '${slug}', '${shopNameSafe}')">@${slug} • ${reel.location||'Uganda'} ➔ Tap to View Shop</a></div>
