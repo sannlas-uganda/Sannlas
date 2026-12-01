@@ -390,13 +390,17 @@ def _load_products_all():
     try:
         conn = get_conn()
         cur = conn.cursor()
-        cur.execute("SELECT * FROM products ORDER BY created DESC")
-        cols = [d[0] for d in cur.description]
+        cur.execute("SELECT data FROM products ORDER BY id DESC")
         rows = cur.fetchall()
         cur.close(); conn.close()
         out = []
         for r in rows:
-            d = dict(zip(cols, r))
+            d = r[0]
+            if isinstance(d, str):
+                try: d = json.loads(d)
+                except: continue
+            if not isinstance(d, dict): continue
+            # Normalize fields
             d['seller_email'] = d.get('seller_email') or d.get('email') or d.get('user_email') or ''
             d['phone'] = d.get('phone') or d.get('seller_phone') or ''
             d['business'] = d.get('business') or d.get('business_name') or d.get('shop_name') or ''
