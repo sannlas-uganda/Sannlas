@@ -1458,7 +1458,11 @@ function closePop(id){let el=document.getElementById(id);if(el)el.style.display=
 function openPopup(id){let el=document.getElementById(id);if(el)el.style.display='flex';}
 function switchGate(step){document.querySelectorAll('.gate-step').forEach(s=>s.classList.remove('active'));let el=document.getElementById('gate'+step.charAt(0).toUpperCase()+step.slice(1));if(el)el.classList.add('active');}
 function showGate(){document.getElementById('authGate').classList.add('show-gate');}
-function hideGate(){document.getElementById('authGate').classList.remove('show-gate');}
+function hideGate(){
+  const g = document.getElementById('authGate');
+  if(!g) return;
+  g.classList.remove('show-gate');
+}
 function updateLoginUI(){
   let u = null;
   try{ u = JSON.parse(localStorage.getItem('sannlas_user')||'{}'); }catch(e){}
@@ -1522,11 +1526,12 @@ for(let cat in CATEGORY_KEYWORDS_FULL){
 
 function showSuggestions(val){
   let box=document.getElementById('searchSuggestions');
+  if(!box) return; // <-- FIX! If no box on this page, stop quietly, no error!
   if(!val || val.length<1){ box.style.display='none'; return; }
   let q=val.toLowerCase();
   let matches = SANNLAS_ALL_KEYWORDS.filter(k=>k.toLowerCase().includes(q)).slice(0,12);
   if(typeof allProducts!=='undefined'){
-    let prodMatches = allProducts.filter(p=>p.name.toLowerCase().includes(q)).map(p=>p.name).slice(0,4);
+    let prodMatches = allProducts.filter(p=>p.name && p.name.toLowerCase().includes(q)).map(p=>p.name).slice(0,4);
     matches = [...new Set([...prodMatches,...matches])].slice(0,12);
   }
   if(matches.length==0){ box.style.display='none'; return; }
@@ -1539,7 +1544,6 @@ function showSuggestions(val){
   }).join('');
   box.style.display='block';
 }
-
 function selectSuggestion(word){
   document.getElementById('searchInput').value=word;
   document.getElementById('searchSuggestions').style.display='none';
