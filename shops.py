@@ -494,8 +494,7 @@ async function loadShop(){
  let slug=cleanSlug(raw);
  try{
    // ✅ FIX: Don't show cached AGENT shop - only if owner matches
-let instant = null; // Disabled - always load fresh from server
-localStorage.removeItem('sannlas_last_shop_'+slug); || JSON.parse(localStorage.getItem('sannlas_last_shop_'+slug)||'null');
+ let instant = null;
    if(instant && cleanSlug(instant.shop_slug||instant.shop_name||'')===slug){
      document.getElementById('loading').style.display='none';
      document.getElementById('shop-header').style.display='block';
@@ -1012,11 +1011,15 @@ def get_shop_by_slug(slug):
         cached = _SHOP_CACHE.get(cleaned)
         if cached and time.time() - cached['time'] < _CACHE_TTL:
             return jsonify(cached['data'])
-        shop = get_shop_fast(cleaned, raw)
+        owner_email = request.args.get('email','') or request.headers.get('X-User-Email','')
+        shop = get_shop_fast(cleaned, raw, owner_email=owner_email)  # ✅ NOW owner wins!
         if not shop:
             try:
                 conn = get_conn(); cur = conn.cursor()
                 cur.execute("SELECT data FROM products WHERE data->>'business' ILIKE %s LIMIT 1", ('%'+raw+'%',))
+                # ✅ Don't use fallback if it doesn't match exactly
+        if shop and clean_slug_fix(shop.get('business_name','')) != cleaned:
+        shop = None
                 row = cur.fetchone(); cur.close(); conn.close()
                 if row:
                     p = row[0]
