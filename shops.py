@@ -1017,9 +1017,6 @@ def get_shop_by_slug(slug):
             try:
                 conn = get_conn(); cur = conn.cursor()
                 cur.execute("SELECT data FROM products WHERE data->>'business' ILIKE %s LIMIT 1", ('%'+raw+'%',))
-                # ✅ Don't use fallback if it doesn't match exactly
-        if shop and clean_slug_fix(shop.get('business_name','')) != cleaned:
-        shop = None
                 row = cur.fetchone(); cur.close(); conn.close()
                 if row:
                     p = row[0]
