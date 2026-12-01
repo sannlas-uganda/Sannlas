@@ -153,7 +153,7 @@ def reels_feed():
         limit = int(request.args.get('limit') or 20)
         if page == 1 and limit <= 2:
             conn = get_conn(); cur = conn.cursor()
-            cur.execute("SELECT id, user_email, user_name, shop_name, shop_slug, caption, description, product_id, video_url, likes, views, shares, comments_count, saves, category, created FROM sannlas_reels ORDER BY id DESC LIMIT 2")
+            cur.execute("SELECT id, user_email, user_name, shop_name, shop_slug, caption, description, product_id, video_url, likes, views, shares, comments_count, saves, category, price, created FROM sannlas_reels ORDER BY id DESC LIMIT 2")
             rows = cur.fetchall()
             cols = [d[0] for d in cur.description]
             cur.close(); conn.close()
@@ -194,7 +194,7 @@ def reels_feed():
                     cur.execute("""SELECT r.category FROM sannlas_reel_interactions i JOIN sannlas_reels r ON r.id=i.reel_id WHERE i.user_email=%s AND i.action IN ('like','save','share') GROUP BY r.category ORDER BY COUNT(*) DESC LIMIT 3""", (viewer_email,))
                     liked_categories = set([r[0].lower() for r in cur.fetchall() if r[0]])
                 except: pass
-            cur.execute("SELECT id, user_email, user_name, shop_name, shop_slug, caption, description, product_id, video_url, likes, views, shares, comments_count, saves, category, created FROM sannlas_reels ORDER BY id DESC LIMIT 100")
+            cur.execute("SELECT id, user_email, user_name, shop_name, shop_slug, caption, description, product_id, video_url, likes, views, shares, comments_count, saves, category, price, created FROM sannlas_reels ORDER BY id DESC LIMIT 100")
             rows = cur.fetchall()
             cols = [d[0] for d in cur.description]
             data = [dict(zip(cols, r)) for r in rows]
@@ -244,7 +244,20 @@ def reels_feed():
                 reel['views'] = int(reel.get('views') or 0)
                 reel['shares'] = int(reel.get('shares') or 0)
                 reel['comments_count'] = int(reel.get('comments_count') or 0)
-                product_data = products_map.get(pid) if pid else None
+                product_data = products_map.get(pid) if pid else None      
+                real_price = 0
+                if product_data:
+                    try: real_price = int(float(product_data.get('discount_price') or product_data.get('price') or 0))
+                    except: real_price = 0
+                if not real_price:
+                    try: real_price = int(float(reel.get('price') or 0))
+                    except: real_price = 0
+
+                reel['price'] = real_price
+                reel['product_price'] = real_price
+
+                if product_data:
+                    raw_coins = product_data.get('promo_coins') or product_data.get('promo_commission') or 3
                 if product_data:
                     raw_coins = product_data.get('promo_coins') or product_data.get('promo_commission') or 3
                     try: promo_coins = int(float(str(raw_coins).strip()))
