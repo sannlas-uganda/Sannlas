@@ -796,7 +796,55 @@ def login():
     return jsonify({'success':True,'user':safe})
           
 @app.route('/api/contact', methods=['POST'])
-def contact_owner(): data=request.json; contacts=load_db('contacts.json', []); contacts.append({**data,'time':time.time(),'id':int(time.time())}); save_db('contacts.json', contacts); return jsonify({'success':True})
+def contact_owner():
+    data = request.get_json() or {}
+    # Save first - so you never lose it
+    contacts = load_db('contacts.json', [])
+    contacts.append({**data, 'time': time.time(), 'id': int(time.time())})
+    save_db('contacts.json', contacts)
+
+    # ✅ NOW SEND EMAIL TO YOU - sannlasug@gmail.com - USING RESEND (same as forgot password!)
+    try:
+        import requests, os
+        RESEND_KEY = os.environ.get('RESEND_API_KEY','').strip()
+        name = data.get('name','Guest')
+        phone = data.get('phone','N/A')
+        type_ = data.get('type','Other')
+        message = data.get('message','')
+
+        html_content = f"""
+        <div style="font-family:Arial;max-width:500px;margin:auto;border:2px solid #FFCC02;border-radius:16px;overflow:hidden">
+          <div style="background:#000;color:#FFCC02;padding:16px;text-align:center"><h2>📞 NEW CONTACT - SANNLAS</h2></div>
+          <div style="padding:20px">
+            <p><b>👤 Name:</b> {name}</p>
+            <p><b>📞 Phone:</b> {phone} - <a href="tel:{phone}">Call back</a></p>
+            <p><b>📌 Type:</b> {type_}</p>
+            <p><b>📝 Message:</b></p>
+            <div style="background:#f8f9fb;padding:12px;border-radius:10px">{message}</div>
+            <p style="margin-top:15px"><a href="https://wa.me/{phone}" style="background:#25D366;color:#fff;padding:10px 16px;border-radius:20px;text-decoration:none;font-weight:900">💬 Reply on WhatsApp</a></p>
+          </div>
+        </div>
+        """
+        payload = {
+            "from": "Sannlas <noreply@sannlas.store>",
+            "to": ["sannlasug@gmail.com"],
+            "subject": f"🚨 Sannlas Issue: {type_} - from {name}",
+            "html": html_content
+        }
+        headers = {"Authorization": f"Bearer {RESEND_KEY}", "Content-Type": "application/json"}
+        for url in ["https://api.eu.resend.com/emails", "https://api.resend.com/emails"]:
+            try:
+                r = requests.post(url, headers=headers, json=payload, timeout=15)
+                print(f"Contact email {url}: {r.status_code} - {r.text[:200]}")
+                if r.status_code in (200, 201):
+                    break
+            except Exception as e:
+                print(f"Contact email error {url}: {e}")
+                continue
+    except Exception as e:
+        print("Contact email failed:", e)
+
+    return jsonify({'success': True})
     
 @app.route('/llms.txt')
 def llms_txt():
