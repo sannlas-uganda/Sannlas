@@ -7,24 +7,40 @@ from sannlas_brain import get_live_products, get_live_shops, BRAIN_KNOWLEDGE, ge
 seo_auto_bp = Blueprint('seo_auto', __name__)
 
 # ===== 1. AUTO SITEMAP - Google checks this every day =====
+# ===== 1. AUTO SITEMAP - THE ONLY SITEMAP - Google checks this every day =====
 @seo_auto_bp.route('/sitemap.xml')
 def auto_sitemap():
-    products = get_live_products(limit=1000)
-    shops = get_live_shops(limit=500)
+    from datetime import datetime
+    today = datetime.now().strftime("%Y-%m-%d")
+    products = get_live_products(limit=2000)
+    shops = get_live_shops(limit=1000)
     xml = ['<?xml version="1.0" encoding="UTF-8"?>', '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">']
-    # Static pages
-    for url in ["", "/about", "/faq"]:
-        xml.append(f"<url><loc>https://sannlas.store{url}</loc><changefreq>daily</changefreq><priority>0.9</priority></url>")
+
+    # Static pages - ALL YOUR REAL PAGES!
+    real_pages = [
+        "", "/wants", "/invite", "/agency", "/about", "/faq", "/terms", "/privacy",
+        "/shops", "/reels", "/sell", "/upload", "/transport", "/manufacturers",
+        "/live", "/delivery", "/seller/broadcast", "/auto-faq"
+    ]
+    for url in real_pages:
+        xml.append(f"<url><loc>https://sannlas.store{url}</loc><lastmod>{today}</lastmod><changefreq>daily</changefreq><priority>0.9</priority></url>")
+
+    # Categories - 9 more pages!
+    for cat in ["phones", "shoes", "watches", "bags", "laptops", "furniture", "hair", "groceries", "clothes"]:
+        xml.append(f"<url><loc>https://sannlas.store/buy-{cat}-in-kampala</loc><lastmod>{today}</lastmod><changefreq>daily</changefreq><priority>0.8</priority></url>")
+
     # AUTO: Every product = 1 Google page!
     for p in products:
         pid = p.get("id") or p.get("product_id") or ""
         if pid:
-            xml.append(f"<url><loc>https://sannlas.store/product/{pid}</loc><changefreq>daily</changefreq><priority>0.8</priority></url>")
+            xml.append(f"<url><loc>https://sannlas.store/product/{pid}</loc><lastmod>{today}</lastmod><changefreq>daily</changefreq><priority>0.8</priority></url>")
+
     # AUTO: Every shop = 1 Google page!
     for s in shops:
         sid = s.get("id") or s.get("shop_id") or ""
         if sid:
-            xml.append(f"<url><loc>https://sannlas.store/shop/{sid}</loc><changefreq>daily</changefreq><priority>0.7</priority></url>")
+            xml.append(f"<url><loc>https://sannlas.store/shop/{sid}</loc><lastmod>{today}</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>")
+
     xml.append('</urlset>')
     return Response("\n".join(xml), mimetype='application/xml')
 
