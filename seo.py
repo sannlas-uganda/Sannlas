@@ -70,7 +70,10 @@ def register_seo(app):
         today = datetime.now().strftime("%Y-%m-%d")
         xml = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
         # ONLY pages that EXIST - use your real routes list
-        real_pages = ["/", "/wants", "/invite", "/agency", "/about", "/faq", "/terms", "/privacy"]
+        real_pages = ["/", "/wants", "/invite", "/agency", "/about", "/faq", "/terms", "/privacy",
+            "/shops", "/reels", "/sell", "/upload", "/transport", "/manufacturers",
+            "/live", "/delivery", "/seller/broadcast","/products"
+        ]
         for path in real_pages:
             seo = SEO_PAGES.get(path, SEO_PAGES["/"])
             loc = f"https://sannlas.store{path}" if path != "/" else "https://sannlas.store/"
