@@ -845,6 +845,28 @@ def contact_owner():
         print("Contact email failed:", e)
 
     return jsonify({'success': True})
+
+@app.route('/api/support', methods=['POST'])
+def support_sannlas():
+    data = request.get_json() or {}
+    supports = load_db('support_ideas.json', [])
+    supports.append({**data, 'time': time.time(), 'id': int(time.time())})
+    save_db('support_ideas.json', supports)
+    # Email you
+    try:
+        import requests, os
+        RESEND_KEY = os.environ.get('RESEND_API_KEY','').strip()
+        html_content = f"<div style='font-family:Arial;max-width:500px;margin:auto;border:2px solid #FFCC02;border-radius:16px;overflow:hidden'><div style='background:#000;color:#FFCC02;padding:16px;text-align:center'><h2>❤️ NEW SUPPORT - SANNLAS</h2></div><div style='padding:20px'><p><b>📌 Type:</b> {data.get('type')}</p><p><b>👤 Name:</b> {data.get('name')}</p><p><b>📞 Phone:</b> {data.get('phone')}</p><p><b>💰 Amount:</b> {data.get('amount','N/A')}</p><p><b>💡 Idea:</b></p><div style='background:#f8f9fb;padding:12px;border-radius:10px'>{data.get('message')}</div></div></div>"
+        payload = {"from": "Sannlas <noreply@sannlas.store>", "to": ["sannlasug@gmail.com"], "subject": f"❤️ Support: {data.get('type')} - from {data.get('name','Guest')}", "html": html_content}
+        headers = {"Authorization": f"Bearer {RESEND_KEY}", "Content-Type": "application/json"}
+        for url in ["https://api.eu.resend.com/emails", "https://api.resend.com/emails"]:
+            try:
+                r = requests.post(url, headers=headers, json=payload, timeout=15)
+                if r.status_code in (200,201): break
+            except: continue
+    except Exception as e:
+        print("Support email failed:", e)
+    return jsonify({'success': True})
     
 @app.route('/llms.txt')
 def llms_txt():
