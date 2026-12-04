@@ -872,10 +872,6 @@ def support_sannlas():
 def llms_txt():
     return send_from_directory('.', 'llms.txt', mimetype='text/markdown')
 
-@app.route('/robots.txt')
-def robots_txt():
-    return send_from_directory('.', 'robots.txt', mimetype='text/plain')
-
 def send_reset_email(to_email, otp, user_name="Boss"):
     try:
         import os, requests
