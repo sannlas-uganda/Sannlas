@@ -1289,6 +1289,40 @@ window.toggleSideMenu = function(){
     <button onclick="closeSideMenu();openSecurity()" style="background:#fff;color:#000;border:1px solid #ddd;padding:14px;border-radius:12px;font-weight:700;text-align:left">🔒 Security</button>
     <button onclick="closeSideMenu();location.href='/invite'" style="background:#00FF00;color:#000;padding:14px;border:none;border-radius:12px;font-weight:900;text-align:left">👥 Invite & Earn Coins</button>
     <button id="agencySideBtn" onclick="location.href='/agency'" style="background:#000;color:#FFCC02;border:2px solid #FFCC02;padding:14px;border-radius:14px;font-weight:900;text-align:left;display:none">🧠 Agency Dashboard <span id="agencySideCount"></span></button>
+        <!-- ✅ CONTACT SANNLAS - CALL / REPORT ISSUE -->
+    <div style="margin-top:20px; background:#000; border-radius:16px; padding:14px; border:2px solid #FFCC02;">
+      <div style="color:#FFCC02; font-weight:900; font-size:14px; text-align:center;">📞 CONTACT SANNLAS</div>
+      <div style="color:#aaa; font-size:11px; text-align:center; margin:4px 0 10px;">Have an issue? Talk to owners directly!</div>
+
+      <!-- CALL + WHATSAPP BUTTONS -->
+      <div style="display:flex; gap:8px; margin-bottom:10px;">
+        <a href="tel:+256795712326" style="flex:1; background:#00FF00; color:#000; text-align:center; padding:12px 5px; border-radius:12px; font-weight:900; font-size:12px; text-decoration:none;">📞 CALL NOW</a>
+        <a href="https://wa.me/256795712326?text=Hi%20Sannlas%2C%20I%20have%20an%20issue" target="_blank" style="flex:1; background:#25D366; color:#fff; text-align:center; padding:12px 5px; border-radius:12px; font-weight:900; font-size:12px; text-decoration:none;">💬 WHATSAPP</a>
+      </div>
+      <div style="color:#fff; font-size:11px; text-align:center; margin-bottom:6px;">📞 0795712326</div>
+      <a href="mailto:sannlasug@gmail.com?subject=Issue from Sannlas App" style="display:block; background:#fff; color:#000; text-align:center; padding:11px; border-radius:12px; font-weight:800; font-size:12px; text-decoration:none; margin-bottom:12px;">📧 sannlasug@gmail.com</a>
+
+      <!-- REPORT ISSUE FORM -->
+      <div style="background:#111; border-radius:12px; padding:10px;">
+        <div style="color:#fff; font-weight:800; font-size:12px; margin-bottom:8px;">📝 Send Issue to Owners:</div>
+        <input id="contactName" placeholder="Your Name" style="width:100%; padding:11px; margin-bottom:8px; border-radius:10px; border:none; background:#222; color:#fff; font-size:13px;">
+        <input id="contactPhone" placeholder="Your Phone e.g. 0755..." style="width:100%; padding:11px; margin-bottom:8px; border-radius:10px; border:none; background:#222; color:#fff; font-size:13px;">
+        <select id="contactType" style="width:100%; padding:11px; margin-bottom:8px; border-radius:10px; border:none; background:#222; color:#fff; font-size:13px;">
+          <option value="Order Issue">📦 Order Issue</option>
+          <option value="Payment Issue">💰 Payment Issue</option>
+          <option value="Reel / Upload Issue">🎬 Reel / Upload Issue</option>
+          <option value="Account / Login Issue">👤 Account / Login Issue</option>
+          <option value="Scam / Report User">🚨 Scam / Report User</option>
+          <option value="Suggestion">💡 Suggestion</option>
+          <option value="Other">📝 Other</option>
+        </select>
+        <textarea id="contactMsg" rows="3" placeholder="Describe your issue here Boss..." style="width:100%; padding:11px; margin-bottom:8px; border-radius:10px; border:none; background:#222; color:#fff; font-size:13px;"></textarea>
+        <button onclick="submitContactIssue()" id="contactBtn" style="width:100%; background:#FFCC02; color:#000; padding:13px; border:none; border-radius:12px; font-weight:900; font-size:13px; cursor:pointer;">🚀 SEND TO SANNLAS OWNERS</button>
+        <div id="contactStatus" style="color:#00FF00; font-size:11px; text-align:center; margin-top:6px;"></div>
+      </div>
+    </div>
+
+    <!-- ✅ @sannlas.store 2026 - BOTTOM OF SIDE MENU -->
     <div style="margin-top:20px; padding:16px 10px 10px; text-align:center; border-top:1px solid #eee;">
       <div style="font-weight:900; font-size:13px; color:#111;">@sannlas.store</div>
       <div style="font-size:11px; color:#888; margin-top:3px;">© 2026 SANNLAS • All Rights Reserved</div>
@@ -1459,6 +1493,38 @@ async function uploadReel(file){
 }
 function openBalancePage(){ location.href='/balance'; }
 function closeSideMenu(){document.getElementById('sideMenu').classList.remove('open');document.getElementById('sideOverlay').style.display='none';}
+// ✅ CONTACT SANNLAS - PASTE HERE 👇
+async function submitContactIssue(){
+  let name = document.getElementById('contactName').value.trim();
+  let phone = document.getElementById('contactPhone').value.trim();
+  let type = document.getElementById('contactType').value;
+  let msg = document.getElementById('contactMsg').value.trim();
+  if(!msg){ alert('Write your issue first Boss!'); return; }
+  try{
+    let u = JSON.parse(localStorage.getItem('sannlas_user')||'{}');
+    if(!name && u.business) name = u.business;
+    if(!phone && u.phone) phone = u.phone;
+    if(!name && u.email) name = u.email;
+  }catch(e){}
+  let btn = document.getElementById('contactBtn');
+  btn.innerText = '⏳ Sending...'; btn.disabled = true;
+  try{
+    let r = await fetch('/api/contact', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({name, phone, type, message: msg})});
+    let d = await r.json();
+    if(d.success){
+      document.getElementById('contactStatus').innerText = '✅ Sent! Owners will reply soon!';
+      document.getElementById('contactMsg').value = '';
+      btn.innerText = '🚀 SEND TO SANNLAS OWNERS'; btn.disabled = false;
+      alert('✅ Issue sent to Sannlas owners! They will contact you soon.');
+      return;
+    }
+  }catch(e){}
+  // Fallback - Open WhatsApp to 0795712326 with the issue
+  let text = `Hi Sannlas Owners!%0A%0A👤 Name: ${encodeURIComponent(name||'Guest')}%0A📞 Phone: ${encodeURIComponent(phone||'N/A')}%0A📌 Type: ${encodeURIComponent(type)}%0A📝 Issue: ${encodeURIComponent(msg)}`;
+  window.open('https://wa.me/256795712326?text=' + text, '_blank');
+  document.getElementById('contactStatus').innerText = '✅ Opened WhatsApp - Tap Send!';
+  btn.innerText = '🚀 SEND TO SANNLAS OWNERS'; btn.disabled = false;
+}
 function closePop(id){let el=document.getElementById(id);if(el)el.style.display='none';}
 function openPopup(id){let el=document.getElementById(id);if(el)el.style.display='flex';}
 function switchGate(step){document.querySelectorAll('.gate-step').forEach(s=>s.classList.remove('active'));let el=document.getElementById('gate'+step.charAt(0).toUpperCase()+step.slice(1));if(el)el.classList.add('active');}
