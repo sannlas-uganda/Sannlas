@@ -85,6 +85,8 @@ def add_speed_headers(response):
         response.headers['Cache-Control'] = 'public, max-age=15'
     response.headers['X-Content-Type-Options'] = 'nosniff'
     response.headers['Connection'] = 'keep-alive'
+    response.headers['Permissions-Policy'] = 'camera=(self), microphone=(self), display-capture=(self)'
+    response.headers['Feature-Policy'] = "camera 'self'; microphone 'self'"
     return response
 # ===== TIKTOK LOGIN CONFIG =====
 CLIENT_KEY = os.environ.get("TIKTOK_CLIENT_KEY")
@@ -279,7 +281,7 @@ os.makedirs(app.config['UPLOAD_FOLDER'], exist_ok=True)
 os.makedirs('data', exist_ok=True)
 os.makedirs('static/billboards', exist_ok=True)
 
-Talisman(app, content_security_policy=None, force_https=False)
+Talisman(app, content_security_policy=None, force_https=False, feature_policy={'camera': "'self'", 'microphone': "'self'", 'geolocation': "'self'"})
 limiter = Limiter(get_remote_address, app=app, default_limits=["200 per 15 minutes"], storage_uri="memory://",)
 CORS(app, origins=["https://sannlas.store"])
 app.config['SEND_FILE_MAX_AGE_DEFAULT'] = 0
