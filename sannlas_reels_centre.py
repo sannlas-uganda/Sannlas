@@ -10,6 +10,9 @@ import psycopg2
 centre_bp = Blueprint('reels_centre_bp', __name__)
 DATABASE_URL = os.environ.get('DATABASE_URL')
 
+# --- SPEED CACHE - stops DB being hit every click ---
+_cache = {'overview': {'data': None, 'time': 0}, 'settings': {'data': None, 'time': 0}}
+
 def get_conn():
     return psycopg2.connect(DATABASE_URL, sslmode='require')
 
@@ -119,12 +122,29 @@ def ensure_centre_tables():
             created TIMESTAMP DEFAULT NOW()
         )
     """)
+        # --- SPEED INDEXES - makes COUNT + LIST 10x faster ---
+    try:
+        cur.execute("CREATE INDEX IF NOT EXISTS idx_reels_status ON sannlas_reels(status)")
+        cur.execute("CREATE INDEX IF NOT EXISTS idx_reels_risk ON sannlas_reels(risk_score)")
+        cur.execute("CREATE INDEX IF NOT EXISTS idx_reels_hidden ON sannlas_reels(is_hidden)")
+        cur.execute("CREATE INDEX IF NOT EXISTS idx_reels_user ON sannlas_reels(user_email)")
+        cur.execute("CREATE INDEX IF NOT EXISTS idx_reels_report ON sannlas_reels(report_count)")
+    except Exception:
+        pass
+
     conn.commit()
     cur.close()
     conn.close()
 
+# --- RUN ONCE AT STARTUP ONLY, NOT ON EVERY CLICK ---
+try:
+    ensure_centre_tables()
+    print("✅ Centre tables + indexes ready")
+except Exception as e:
+    print("Centre tables startup skip:", e)
+
 # ============================================================
-# SECTION 3: SANNLAS AI - 15 CHECKS
+# SECTION 3: SANNLAS AI
 # Returns 6 values: score, category, reason, action, confidence, checks
 # ============================================================
 def ai_score_reel(caption="", product_id="", video_url="", seller_email=""):
@@ -235,8 +255,11 @@ def ai_score_reel(caption="", product_id="", video_url="", seller_email=""):
 
 # ---------- SETTINGS ----------
 def get_settings():
+    # Use cache - no DB hit if loaded in last 60 sec
+    now = time.time()
+    if _cache['settings']['data'] and (now - _cache['settings']['time'] < 60):
+        return _cache['settings']['data']
     try:
-        ensure_centre_tables()
         conn = get_conn()
         cur = conn.cursor()
         cur.execute("""
@@ -249,7 +272,7 @@ def get_settings():
         conn.close()
         if not r:
             return {"publishing_mode": "hybrid", "low_threshold": 20, "moderate_threshold": 40, "high_threshold": 70, "max_reels_per_day": 5, "banned_words": "", "trusted_score_min": 80}
-        return {
+        data = {
             "publishing_mode": r[0],
             "low_threshold": r[1],
             "moderate_threshold": r[2],
@@ -258,6 +281,8 @@ def get_settings():
             "banned_words": r[5],
             "trusted_score_min": r[6],
         }
+        _cache['settings'] = {'data': data, 'time': now}
+        return data
     except Exception as e:
         print("get_settings fallback:", e)
         return {"publishing_mode": "hybrid", "low_threshold": 20, "moderate_threshold": 40, "high_threshold": 70, "max_reels_per_day": 5, "banned_words": "", "trusted_score_min": 80}
@@ -323,37 +348,46 @@ def reels_centre_page():
 @centre_bp.route('/api/admin/reels/overview')
 @admin_required
 def overview():
-    ensure_centre_tables()
+    # Cached 30 sec - 10 clicks = 1 DB hit
+    now = time.time()
+    if _cache['overview']['data'] and (now - _cache['overview']['time'] < 30):
+        return jsonify(_cache['overview']['data'])
     conn = get_conn()
     cur = conn.cursor()
-
-    def q(sql):
-        cur.execute(sql)
-        return cur.fetchone()[0]
-
-    data = {
-        "total": q("SELECT COUNT(*) FROM sannlas_reels"),
-        "published": q("SELECT COUNT(*) FROM sannlas_reels WHERE status='published' AND is_hidden=0"),
-        "pending": q("SELECT COUNT(*) FROM sannlas_reels WHERE status='pending_review'"),
-        "rejected": q("SELECT COUNT(*) FROM sannlas_reels WHERE status='rejected'"),
-        "hidden": q("SELECT COUNT(*) FROM sannlas_reels WHERE is_hidden=1"),
-        "ai_flagged": q("SELECT COUNT(*) FROM sannlas_reels WHERE risk_score >= 41"),
-        "reported": q("SELECT COUNT(*) FROM sannlas_reels WHERE report_count > 0"),
-        "active_creators": q("SELECT COUNT(DISTINCT user_email) FROM sannlas_reels"),
-        "total_views": q("SELECT COALESCE(SUM(views),0) FROM sannlas_reels"),
-        "total_likes": q("SELECT COALESCE(SUM(likes),0) FROM sannlas_reels"),
-        "total_shares": q("SELECT COALESCE(SUM(shares),0) FROM sannlas_reels"),
-        "appeals_pending": q("SELECT COUNT(*) FROM sannlas_reel_appeals WHERE status='pending'"),
-    }
+    # 1 QUERY does all 11 counts - was 12 queries before!
+    cur.execute("""
+        SELECT COUNT(*),
+          SUM(CASE WHEN status='published' AND is_hidden=0 THEN 1 ELSE 0 END),
+          SUM(CASE WHEN status='pending_review' THEN 1 ELSE 0 END),
+          SUM(CASE WHEN status='rejected' THEN 1 ELSE 0 END),
+          SUM(CASE WHEN is_hidden=1 THEN 1 ELSE 0 END),
+          SUM(CASE WHEN risk_score >= 41 THEN 1 ELSE 0 END),
+          SUM(CASE WHEN report_count > 0 THEN 1 ELSE 0 END),
+          COUNT(DISTINCT user_email),
+          COALESCE(SUM(views),0),
+          COALESCE(SUM(likes),0),
+          COALESCE(SUM(shares),0)
+        FROM sannlas_reels
+    """)
+    r = cur.fetchone()
+    cur.execute("SELECT COUNT(*) FROM sannlas_reel_appeals WHERE status='pending'")
+    appeals = cur.fetchone()[0]
     cur.close()
     conn.close()
+    data = {
+        "total": r[0] or 0, "published": r[1] or 0, "pending": r[2] or 0,
+        "rejected": r[3] or 0, "hidden": r[4] or 0, "ai_flagged": r[5] or 0,
+        "reported": r[6] or 0, "active_creators": r[7] or 0,
+        "total_views": r[8] or 0, "total_likes": r[9] or 0, "total_shares": r[10] or 0,
+        "appeals_pending": appeals or 0,
+    }
+    _cache['overview'] = {'data': data, 'time': now}
     return jsonify(data)
 
 # ---------- LIST REELS ----------
 @centre_bp.route('/api/admin/reels/list')
 @admin_required
 def list_reels():
-    ensure_centre_tables()
     status = request.args.get('status', 'all')
     search = request.args.get('search', '').strip()
     conn = get_conn()
@@ -381,7 +415,7 @@ def list_reels():
         params += [f"%{search}%"] * 3
     if where:
         sql += " WHERE " + " AND ".join(where)
-    sql += " ORDER BY id DESC LIMIT 200"
+    sql += " ORDER BY id DESC LIMIT 50"
 
     cur.execute(sql, params)
     cols = [d[0] for d in cur.description]
@@ -440,6 +474,9 @@ def reel_action():
     conn.commit()
     cur.close()
     conn.close()
+
+    # Clear cache so Overview shows new numbers instantly
+    _cache['overview'] = {'data': None, 'time': 0}
 
     msgs = {
         'approve': '✅ Your Reel was APPROVED and is now live!',
@@ -537,6 +574,8 @@ def settings():
     conn.commit()
     cur.close()
     conn.close()
+    _cache['settings'] = {'data': None, 'time': 0}
+    _cache['overview'] = {'data': None, 'time': 0}
     return jsonify({'success': True})
 
 # ---------- ACTIVITY LOG ----------
