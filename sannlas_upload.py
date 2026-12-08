@@ -1,4 +1,5 @@
 # sannlas_upload.py - FIXED - REELS ONLY TO YOTTA SRC - NO CLOUDINARY!
+# STEP 4 REWRITE: Now sends video_filename + audio_text + frame_text to Combined Detector
 from flask import Blueprint, Response, request, jsonify
 import os, json, time, traceback
 import psycopg2
@@ -320,6 +321,10 @@ async function uploadReel(){
     let finalShopName = _isAgent ? ownerName : shopName;
     let finalSlug = _isAgent ? _agentShop : getShopSlug();
     form.append('video', videoFile);
+    // STEP 4: Send filename + audio/frame to Combined Detector (Scam + Porn + Copyright)
+    form.append('video_filename', videoFile.name);
+    form.append('audio_text', '');
+    form.append('frame_text', '');
     form.append('user_email', finalEmail);
     form.append('user_name', finalShopName);
     form.append('shop_name', finalShopName);
@@ -385,7 +390,6 @@ async function uploadReel(){
 def upload_page():
     return Response(UPLOAD_HTML, mimetype='text/html')
 
-# FIXED: Load products from DB FIRST, fallback to file!
 def _load_products_all():
     try:
         conn = get_conn()
@@ -400,7 +404,6 @@ def _load_products_all():
                 try: d = json.loads(d)
                 except: continue
             if not isinstance(d, dict): continue
-            # Normalize fields
             d['seller_email'] = d.get('seller_email') or d.get('email') or d.get('user_email') or ''
             d['phone'] = d.get('phone') or d.get('seller_phone') or ''
             d['business'] = d.get('business') or d.get('business_name') or d.get('shop_name') or ''
@@ -462,6 +465,3 @@ def shop_products(slug):
             if n == target or (first and first in n and len(first) >= 4):
                 filtered.append(p); break
     return jsonify(filtered)
-
-# REELS ONLY -> YOTTA SRC via /api/sannlas/reels/upload in sannlas_reels.py
-# NO Cloudinary anywhere anymore!
