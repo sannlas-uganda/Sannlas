@@ -379,42 +379,57 @@ let curFilter=''; let curLive=null; let room=null; let localTrack=null; let camO
 function switchTab(t){document.getElementById('watch-view').classList.toggle('hidden',t!=='watch');document.getElementById('go-view').classList.toggle('hidden',t!=='go');document.getElementById('btn-watch').className=t==='watch'?'flex-1 py-4 font-bold text-sm tab-active':'flex-1 py-4 font-bold text-sm text-zinc-400';document.getElementById('btn-go').className=t==='go'?'flex-1 py-4 font-bold text-sm tab-active':'flex-1 py-4 font-bold text-sm text-zinc-400';if(t==='watch')loadLives();else loadMyLives();}
 function filterType(t){curFilter=t;loadLives();}
 async function loadLives(){try{let r=await fetch('/api/live/active?type='+curFilter);let d=await r.json();let lives=d.lives||[];document.getElementById('cnt').innerText=lives.length+' LIVE';if(!lives.length){document.getElementById('live-grid').innerHTML='<p class="col-span-2 text-center text-zinc-500 py-10">No live now. Be first!</p>';return;}document.getElementById('live-grid').innerHTML=lives.map(l=>`<div class="bg-zinc-900 rounded-2xl overflow-hidden border border-white/10"><div class="relative h-48 bg-zinc-800 flex items-center justify-center"><span class="absolute top-2 left-2 bg-red-600 text-white text-[10px] px-2 py-1 rounded-full font-black">🔴 LIVE • ${l.viewers||0}</span><span class="absolute bottom-2 left-2 bg-black/70 text-[10px] px-2 py-1 rounded-full">${l.category||''} • ${l.type||'shopping'}</span><span class="text-4xl">📹</span></div><div class="p-2"><p class="text-xs font-bold truncate">${l.title}</p><p class="text-[10px] text-zinc-400">${l.owner_name||'Seller'} • ❤️ ${l.likes||0}</p><button onclick="joinViewer('${l.id}')" class="w-full bg-[#ff0000] text-[10px] py-2 rounded-full mt-2 font-bold">JOIN LIVE</button></div></div>`).join('');}catch(e){}}
-// ===== NEW: 1-TAP AUTO CAMERA - WITH BYTECAST FIX =====
+// ===== AUTO OPEN CAMERA + MIC ON GO LIVE =====
 let pendingStream = null;
+let sannlasLiveStream = null;
 
-async function startLiveCamera() {
-    const video = document.getElementById("my-video");
-    if (pendingStream) {
-        pendingStream.getTracks().forEach(t => t.stop());
-    }
+async function startSannlasLive() {
     try {
-        const stream = await navigator.mediaDevices.getUserMedia({
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+            alert("Your browser does not support camera. Please use Chrome or Edge.");
+            return null;
+        }
+        if (sannlasLiveStream) {
+            sannlasLiveStream.getTracks().forEach(t => t.stop());
+        }
+        sannlasLiveStream = await navigator.mediaDevices.getUserMedia({
             video: { facingMode: "user", width: { ideal: 1280 }, height: { ideal: 720 } },
             audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
         });
-        pendingStream = stream;
-        video.srcObject = stream;
+        const video = document.getElementById("my-video");
+        video.srcObject = sannlasLiveStream;
         await video.play();
-        return stream;
+        pendingStream = sannlasLiveStream;
+        return sannlasLiveStream;
     } catch (error) {
-        if (error.name === "NotAllowedError") {
-            alert("Camera BLOCKED - Go to edge settings camera and Allow sannlas.store");
+        if (error.name === "NotAllowedError" || error.name === "PermissionDeniedError") {
+            alert("Camera and microphone are blocked. Allow both in browser settings then tap GO LIVE again.");
         } else if (error.name === "NotFoundError") {
-            alert("❌ No camera found! Check Device Manager - Is HP Webcam Enabled?");
+            alert("Camera or microphone not found on this device.");
         } else if (error.name === "NotReadableError") {
-            alert("Camera IN USE - Close Zoom Teams and Disable ByteCast in Device Manager");
+            alert("Camera or microphone is being used by another app. Close Zoom Teams and Disable ByteCast.");
         } else {
-            alert("Camera error: " + error.name + " - " + error.message);
+            alert("Unable to open camera and microphone. Please try again.");
         }
         return null;
     }
 }
 
+function stopSannlasLive() {
+    if (sannlasLiveStream) {
+        sannlasLiveStream.getTracks().forEach(t => t.stop());
+        sannlasLiveStream = null;
+        pendingStream = null;
+    }
+    let v = document.getElementById("my-video");
+    if (v) v.srcObject = null;
+}
+
 async function startLive(){
-    if(!myEmail){ alert('Login first!'); return; }
+    if(!myEmail){ alert('Login first'); return; }
     let phone = document.getElementById('l-phone').value;
     if(!phone){ alert('Add WhatsApp'); return; }
-    let stream = await startLiveCamera();
+    let stream = await startSannlasLive();
     if(!stream) return;
     let title = document.getElementById('l-title').value || 'Live Selling';
     let r = await fetch('/api/live/start', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({email:myEmail, name:myName, title, description: document.getElementById('l-desc').value, category: document.getElementById('l-cat').value, type: document.getElementById('l-type').value, phone})});
@@ -433,7 +448,7 @@ async function openStudio(url,token,live){
     room=new LivekitClient.Room({adaptiveStream:true,dynacast:true});
     await room.connect(url,token);
     // Use stream we already got from GO LIVE tap!
-    let stream = pendingStream || await navigator.mediaDevices.getUserMedia({video:{facingMode:facing},audio:true});
+    let stream = pendingStream;
     localTrack=stream;
     let v=document.getElementById('my-video');
     v.srcObject=stream; v.play();
