@@ -152,6 +152,9 @@ app.register_blueprint(crawler_bp)
 from shop import shop_bp
 app.register_blueprint(shop_bp)
 
+from sannlas_reels_centre import centre_bp
+app.register_blueprint(centre_bp)
+
 # === AUTO-ADD PRODUCTS DAILY - B) - ADDED BY BOSS ===
 import threading
 import time
