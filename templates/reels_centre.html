@@ -1,35 +1,272 @@
-<!DOCTYPE html><html><head><title>Reels Centre - SANNLAS</title><meta name="viewport" content="width=device-width, initial-scale=1">
-<style>body{font-family:Arial;background:#0f0f0f;color:#fff;margin:0;padding:12px}.card{background:#1e1e1e;padding:14px;border-radius:12px;margin:10px 0;border:1px solid #333}.stat{display:inline-block;margin:5px;padding:12px;background:#222;border-radius:10px;min-width:120px;text-align:center}button{padding:8px 12px;border:none;border-radius:8px;font-weight:700;cursor:pointer;margin:2px}input,select,textarea{padding:10px;width:95%;background:#2a2a2a;color:#fff;border:none;border-radius:8px;margin:5px 0}.tabs{display:flex;gap:6px;flex-wrap:wrap;position:sticky;top:0;background:#111;padding:10px;z-index:10}.t{padding:8px 12px;background:#2a2a2a;border-radius:20px;cursor:pointer;font-size:12px}.t.active{background:#ff0050}.reel{background:#111;border:1px solid #333;border-radius:12px;padding:10px;margin:10px 0;display:flex;gap:10px;flex-wrap:wrap}video{width:160px;height:260px;object-fit:cover;border-radius:10px;background:#000}</style></head><body>
-<h2>🎬 REELS MANAGEMENT CENTRE <a href="/admin" style="color:#FFCC02;font-size:13px">← Back to Admin</a></h2>
-<div id="ov"></div>
+<!DOCTYPE html>
+<html>
+<head>
+<title>Reels Centre - SANNLAS</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  body { font-family: Arial; background: #0f0f0f; color: #fff; margin: 0; padding: 12px; }
+  .card { background: #1e1e1e; padding: 14px; border-radius: 12px; margin: 10px 0; border: 1px solid #333; }
+  .stat { display: inline-block; margin: 5px; padding: 12px; background: #222; border-radius: 10px; min-width: 120px; text-align: center; }
+  button { padding: 8px 12px; border: none; border-radius: 8px; font-weight: 700; cursor: pointer; margin: 2px; }
+  input, select, textarea { padding: 10px; width: 95%; background: #2a2a2a; color: #fff; border: none; border-radius: 8px; margin: 5px 0; }
+  .tabs { display: flex; gap: 6px; flex-wrap: wrap; position: sticky; top: 0; background: #111; padding: 10px; z-index: 10; }
+  .t { padding: 8px 12px; background: #2a2a2a; border-radius: 20px; cursor: pointer; font-size: 12px; }
+  .t.active { background: #ff0050; }
+  .reel { background: #111; border: 1px solid #333; border-radius: 12px; padding: 10px; margin: 10px 0; display: flex; gap: 10px; flex-wrap: wrap; }
+  video { width: 160px; height: 260px; object-fit: cover; border-radius: 10px; background: #000; }
+  @media(max-width:600px){ video{ width:100%; height:320px; } }
+</style>
+</head>
+<body>
+
+<h2>🎬 REELS MANAGEMENT CENTRE
+  <a href="/admin" style="color:#FFCC02;font-size:13px">← Back to Admin</a>
+</h2>
+
+<div id="ov">Loading overview...</div>
+
 <div class="tabs">
-<div class="t active" onclick="show('all',this)">📦 All Reels</div>
-<div class="t" onclick="show('pending',this)">⏳ Pending</div>
-<div class="t" onclick="show('flagged',this)">🚩 AI-Flagged</div>
-<div class="t" onclick="show('reported',this)">📢 Reported</div>
-<div class="t" onclick="show('sellers',this)">👤 Seller Monitoring</div>
-<div class="t" onclick="show('analytics',this)">📈 Analytics</div>
-<div class="t" onclick="show('settings',this)">⚙️ Settings</div>
-<div class="t" onclick="show('logs',this)">📜 Activity Log</div>
-<div class="t" onclick="show('appeals',this)">⚖️ Appeals</div>
+  <div class="t active" onclick="showTab('all', this)">📦 All Reels</div>
+  <div class="t" onclick="showTab('pending', this)">⏳ Pending</div>
+  <div class="t" onclick="showTab('flagged', this)">🚩 AI-Flagged</div>
+  <div class="t" onclick="showTab('reported', this)">📢 Reported</div>
+  <div class="t" onclick="showTab('sellers', this)">👤 Seller Monitoring</div>
+  <div class="t" onclick="showTab('analytics', this)">📈 Analytics</div>
+  <div class="t" onclick="showTab('settings', this)">⚙️ Settings</div>
+  <div class="t" onclick="showTab('logs', this)">📜 Activity Log</div>
+  <div class="t" onclick="showTab('appeals', this)">⚖️ Appeals</div>
 </div>
-<div style="display:flex;gap:8px"><input id="search" placeholder="🔍 Search caption / shop / email..." oninput="loadList()"><select id="modeSel" onchange="saveSettings()"><option value="hybrid">Mode C: Hybrid (Trusted Auto)</option><option value="auto">Mode A: AI Auto</option><option value="manual">Mode B: Manual Approval</option></select></div>
+
+<div style="display:flex;gap:8px;flex-wrap:wrap">
+  <input id="search" placeholder="🔍 Search caption / shop / email..." oninput="loadList()" style="flex:1;min-width:200px">
+  <select id="modeSel" onchange="saveSettings()" style="width:220px">
+    <option value="hybrid">Mode C: Hybrid (Trusted Auto)</option>
+    <option value="auto">Mode A: AI Auto</option>
+    <option value="manual">Mode B: Manual Approval</option>
+  </select>
+</div>
+
 <div id="content">Loading...</div>
+
 <script>
-let CUR='all';
-async function j(u,o={}){let r=await fetch(u,o);return r.json();}
-async function loadOv(){let d=await j('/api/admin/reels/overview');document.getElementById('ov').innerHTML=`<div class="card"><b>OVERVIEW</b><br>${['total','published','pending','rejected','hidden','ai_flagged','reported','active_creators'].map(k=>`<span class="stat">${k.toUpperCase()}<br><b style="font-size:20px;color:#FFCC02">${d[k]}</b></span>`).join('')}<br>👁️ Views: ${d.total_views} | ❤️ Likes: ${d.total_likes} | 🔄 Shares: ${d.total_shares} | ⚖️ Appeals: ${d.appeals_pending}</div>`;}
-function act(id,a){let r=prompt('Reason for '+a+' (required for Reject/Warn/Suspend):')||'';j('/api/admin/reels/action',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({reel_id:id,action:a,reason:r})}).then(()=>{alert('✅ Done - Logged!');loadList();loadOv();});}
-async function loadList(){let s=document.getElementById('search').value;let d=await j(`/api/admin/reels/list?status=${CUR}&search=${encodeURIComponent(s)}`);document.getElementById('content').innerHTML=d.length?d.map(r=>`<div class="reel"><video src="${r.video_url}" controls></video><div style="flex:1"><b>${r.shop_name||r.user_name}</b> <span style="background:${r.risk_score>=71?'#ff0000':r.risk_score>=41?'#ff6a00':r.risk_score>=21?'#FFCC02':'#00FF00'};color:#000;padding:2px 8px;border-radius:10px;font-size:11px">Risk ${r.risk_score} - ${r.risk_category}</span> <span style="background:#333;padding:2px 8px;border-radius:10px;font-size:11px">${r.status}</span><br><small>${r.user_email} | ${r.created} | 📦 ${r.product_id||'No product'} | 👁️ ${r.views} ❤️ ${r.likes} 📢 Reports: ${r.report_count}</small><p>${r.caption}</p><small style="color:#ffaaaa">AI Reason: ${r.risk_reason||''} | Confidence: ${r.ai_confidence||85}%</small><br><div style="margin-top:8px"><button style="background:#00FF00" onclick="act(${r.id},'approve')">✅ Approve</button><button style="background:#ff0000;color:#fff" onclick="act(${r.id},'reject')">❌ Reject</button><button style="background:#666;color:#fff" onclick="act(${r.id},'hide')">👁️ Hide</button><button style="background:#000;color:#fff;border:1px solid #ff0000" onclick="act(${r.id},'remove')">🗑️ Remove</button><button style="background:#FFCC02" onclick="act(${r.id},'warn')">⚠️ Warn</button><button style="background:#00aaff;color:#fff" onclick="act(${r.id},'request_correction')">✏️ Request Correction</button><button style="background:#aa00ff;color:#fff" onclick="act(${r.id},'suspend_seller')">🚫 Suspend Seller</button><button style="background:#fff" onclick="act(${r.id},'restore')">♻️ Restore</button></div></div></div>`).join(''):'<p>No reels in this section</p>';}
-async function show(sec,el){document.querySelectorAll('.t').forEach(t=>t.classList.remove('active'));el.classList.add('active');
-if(sec=='sellers'){let d=await j('/api/admin/reels/sellers');document.getElementById('content').innerHTML='<h3>👤 Seller Monitoring - Trust Score</h3>'+d.map(s=>`<div class="card"><b>${s.shop_name}</b> (${s.user_email}) - Trust: <b style="color:${s.trust_score>=80?'#00FF00':s.trust_score>=50?'#FFCC02':'#ff0000'}">${s.trust_score}/100</b><br>Total: ${s.total} | Rejected: ${s.rejected} | Flagged: ${s.flagged} | Reports: ${s.reports} | Views: ${s.views}<br><small>Formula: 100 - (Rejected×15 + Flagged×5 + Reports×3) - Report alone does NOT auto-suspend</small></div>`).join('');return;}
-if(sec=='settings'){let d=await j('/api/admin/reels/settings');document.getElementById('content').innerHTML=`<div class="card"><h3>⚙️ Moderation Settings - Super Admin Only</h3>Low: <input id="low" value="${d.low_threshold}"> Moderate: <input id="mod" value="${d.moderate_threshold}"> High: <input id="high" value="${d.high_threshold}"><br>Max Reels/Day: <input id="maxd" value="${d.max_reels_per_day}"><br>Banned Words (comma): <input id="ban" value="${d.banned_words}"><br><button style="background:#FFCC02" onclick="saveSettings()">💾 Save Settings</button></div>`;return;}
-if(sec=='logs'){let d=await j('/api/admin/reels/logs');document.getElementById('content').innerHTML='<h3>📜 Activity Log - Every Action Recorded</h3>'+d.map(l=>`<div class="card" style="padding:8px">${l.created} - <b>${l.action}</b> on Reel ${l.reel_id} by ${l.admin_email} - ${l.reason}</div>`).join('');return;}
-if(sec=='appeals'){let d=await j('/api/admin/reels/appeals');document.getElementById('content').innerHTML='<h3>⚖️ Appeals</h3>'+d.map(a=>`<div class="card">Reel ${a.reel_id} by ${a.seller_email}<br>Reason: ${a.reason}<br>Evidence: ${a.evidence}<br>Status: ${a.status}<br><button onclick="appealAct(${a.id},'approved')">✅ Approve Appeal</button><button onclick="appealAct(${a.id},'rejected')">❌ Reject Appeal</button></div>`).join('');return;}
-if(sec=='reported'){let d=await j('/api/admin/reels/reports');document.getElementById('content').innerHTML='<h3>📢 Reported Reels - 8 Reasons</h3>'+d.map(r=>`<div class="card"><b>${r.reason}</b> - Reel ${r.reel_id} by ${r.reporter_email}<br>${r.details}<br>Video: <a href="${r.video_url}" target="_blank" style="color:#FFCC02">Watch</a> - ${r.caption}</div>`).join('');return;}
-if(sec=='analytics'){let d=await j('/api/admin/reels/overview');document.getElementById('content').innerHTML=`<div class="card"><h3>📈 Analytics</h3>Total Views: ${d.total_views}<br>Likes: ${d.total_likes}<br>Shares: ${d.total_shares}<br>Published: ${d.published} / Total: ${d.total}<br>Approval Rate: ${d.total?Math.round(d.published/d.total*100):0}%</div>`;return;}
-CUR=sec;loadList();}
-async function saveSettings(){let mode=document.getElementById('modeSel').value;let low=document.getElementById('low')?.value||20;let mod=document.getElementById('mod')?.value||40;let high=document.getElementById('high')?.value||70;let maxd=document.getElementById('maxd')?.value||5;let ban=document.getElementById('ban')?.value||'';await j('/api/admin/reels/settings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({publishing_mode:mode,low_threshold:low,moderate_threshold:mod,high_threshold:high,max_reels_per_day:maxd,banned_words:ban})});alert('✅ Settings Saved! No rebuild needed.');}
-async function appealAct(id,dec){await j('/api/admin/reels/appeals/action',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({appeal_id:id,decision:dec,reason:'Reviewed by Admin'})});alert('✅ Appeal '+dec);show('appeals',document.querySelectorAll('.t')[8]);}
-loadOv();loadList();
-</script></body></html>
+let CUR = 'all';
+
+async function j(url, opts = {}) {
+  let r = await fetch(url, opts);
+  return r.json();
+}
+
+function riskColor(score) {
+  if (score >= 71) return '#ff0000';
+  if (score >= 41) return '#ff6a00';
+  if (score >= 21) return '#FFCC02';
+  return '#00FF00';
+}
+
+function trustColor(score) {
+  if (score >= 80) return '#00FF00';
+  if (score >= 50) return '#FFCC02';
+  return '#ff0000';
+}
+
+function esc(s) {
+  return String(s || '').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+// ---------- OVERVIEW ----------
+async function loadOv() {
+  try {
+    let d = await j('/api/admin/reels/overview');
+    let keys = ['total','published','pending','rejected','hidden','ai_flagged','reported','active_creators'];
+    let stats = keys.map(k => `<span class="stat">${k.toUpperCase()}<br><b style="font-size:20px;color:#FFCC02">${d[k] ?? 0}</b></span>`).join('');
+    document.getElementById('ov').innerHTML = `
+      <div class="card"><b>OVERVIEW</b><br>${stats}
+      <br>👁️ Views: ${d.total_views} | ❤️ Likes: ${d.total_likes} | 🔄 Shares: ${d.total_shares} | ⚖️ Appeals Pending: ${d.appeals_pending}
+      </div>`;
+    // Sync mode dropdown with saved setting
+    try {
+      let s = await j('/api/admin/reels/settings');
+      if (s.publishing_mode) document.getElementById('modeSel').value = s.publishing_mode;
+    } catch(e) {}
+  } catch(e) {
+    document.getElementById('ov').innerHTML = '<div class="card" style="color:#ff6666">⚠️ Overview failed to load - check Render logs. ' + esc(e.message) + '</div>';
+  }
+}
+
+// ---------- ADMIN ACTION ----------
+async function act(id, actionName) {
+  let reason = prompt('Reason for ' + actionName + ' (required for Reject / Warn / Suspend):') || '';
+  if ((actionName === 'reject' || actionName === 'warn' || actionName === 'suspend_seller') && !reason) {
+    alert('Please enter a reason Boss!');
+    return;
+  }
+  if (!confirm(actionName + ' Reel #' + id + '?')) return;
+  await j('/api/admin/reels/action', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ reel_id: id, action: actionName, reason: reason })
+  });
+  alert('✅ Done - Logged!');
+  loadList();
+  loadOv();
+}
+
+// ---------- LIST REELS ----------
+async function loadList() {
+  let s = document.getElementById('search').value;
+  let d = await j(`/api/admin/reels/list?status=${CUR}&search=${encodeURIComponent(s)}`);
+  if (!d.length) {
+    document.getElementById('content').innerHTML = '<p>No reels in this section</p>';
+    return;
+  }
+  document.getElementById('content').innerHTML = d.map(r => `
+    <div class="reel">
+      <video src="${r.video_url}" controls preload="metadata"></video>
+      <div style="flex:1;min-width:250px">
+        <b>${esc(r.shop_name || r.user_name)}</b>
+        <span style="background:${riskColor(r.risk_score)};color:#000;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:900">
+          Risk ${r.risk_score} - ${r.risk_category}
+        </span>
+        <span style="background:#333;padding:2px 8px;border-radius:10px;font-size:11px">${r.status}</span>
+        <br><small>${esc(r.user_email)} | ${r.created} | 📦 ${esc(r.product_id || 'No product')} | 👁️ ${r.views} ❤️ ${r.likes} 📢 Reports: ${r.report_count}</small>
+        <p>${esc(r.caption)}</p>
+        <small style="color:#ffaaaa">AI Reason: ${esc(r.risk_reason || '')} | Confidence: ${r.ai_confidence || 85}%</small>
+        <br>
+        <div style="margin-top:8px">
+          <button style="background:#00FF00" onclick="act(${r.id},'approve')">✅ Approve</button>
+          <button style="background:#ff0000;color:#fff" onclick="act(${r.id},'reject')">❌ Reject</button>
+          <button style="background:#666;color:#fff" onclick="act(${r.id},'hide')">👁️ Hide</button>
+          <button style="background:#000;color:#fff;border:1px solid #ff0000" onclick="act(${r.id},'remove')">🗑️ Remove</button>
+          <button style="background:#FFCC02" onclick="act(${r.id},'warn')">⚠️ Warn</button>
+          <button style="background:#00aaff;color:#fff" onclick="act(${r.id},'request_correction')">✏️ Request Correction</button>
+          <button style="background:#aa00ff;color:#fff" onclick="act(${r.id},'suspend_seller')">🚫 Suspend Seller</button>
+          <button style="background:#fff" onclick="act(${r.id},'restore')">♻️ Restore</button>
+        </div>
+      </div>
+    </div>
+  `).join('');
+}
+
+// ---------- TABS ----------
+async function showTab(sec, el) {
+  document.querySelectorAll('.t').forEach(t => t.classList.remove('active'));
+  if (el) el.classList.add('active');
+
+  if (sec === 'sellers') {
+    let d = await j('/api/admin/reels/sellers');
+    document.getElementById('content').innerHTML = '<h3>👤 Seller Monitoring - Trust Score</h3>' + d.map(s => `
+      <div class="card">
+        <b>${esc(s.shop_name)}</b> (${esc(s.user_email)}) - Trust:
+        <b style="color:${trustColor(s.trust_score)}">${s.trust_score}/100</b>
+        <br>Total: ${s.total} | Rejected: ${s.rejected} | Flagged: ${s.flagged} | Reports: ${s.reports} | Views: ${s.views}
+        <br><small>Formula: 100 - (Rejected × 15 + Flagged × 5 + Reports × 3) - Report alone does NOT auto-suspend</small>
+      </div>
+    `).join('');
+    return;
+  }
+
+  if (sec === 'settings') {
+    let d = await j('/api/admin/reels/settings');
+    document.getElementById('content').innerHTML = `
+      <div class="card"><h3>⚙️ Moderation Settings - Super Admin Only</h3>
+      Low Threshold: <input id="low" type="number" value="${d.low_threshold}">
+      Moderate Threshold: <input id="mod" type="number" value="${d.moderate_threshold}">
+      High Threshold: <input id="high" type="number" value="${d.high_threshold}">
+      <br>Max Reels / Day: <input id="maxd" type="number" value="${d.max_reels_per_day}">
+      <br>Banned Words (comma separated): <input id="ban" value="${esc(d.banned_words)}">
+      <br><button style="background:#FFCC02" onclick="saveSettings()">💾 Save Settings</button>
+      <br><small>Low 0-20 = Auto Approve | Moderate 21-40 = Extra Check | High 41-70 = Human Review | Critical 71-100 = Block</small>
+      </div>`;
+    return;
+  }
+
+  if (sec === 'logs') {
+    let d = await j('/api/admin/reels/logs');
+    document.getElementById('content').innerHTML = '<h3>📜 Activity Log - Every Action Recorded</h3>' + d.map(l => `
+      <div class="card" style="padding:8px">${l.created} - <b>${esc(l.action)}</b> on Reel ${l.reel_id} by ${esc(l.admin_email)} - ${esc(l.reason)}</div>
+    `).join('');
+    return;
+  }
+
+  if (sec === 'appeals') {
+    let d = await j('/api/admin/reels/appeals');
+    document.getElementById('content').innerHTML = '<h3>⚖️ Appeals</h3>' + (d.length ? d.map(a => `
+      <div class="card">Reel ${a.reel_id} by ${esc(a.seller_email)}<br>
+      Reason: ${esc(a.reason)}<br>Evidence: ${esc(a.evidence)}<br>Status: ${a.status}<br>
+      <button style="background:#00FF00" onclick="appealAct(${a.id},'approved')">✅ Approve Appeal</button>
+      <button style="background:#ff0000;color:#fff" onclick="appealAct(${a.id},'rejected')">❌ Reject Appeal</button>
+      </div>
+    `).join('') : '<p>No appeals</p>');
+    return;
+  }
+
+  if (sec === 'reported') {
+    let d = await j('/api/admin/reels/reports');
+    document.getElementById('content').innerHTML = '<h3>📢 Reported Reels - 8 Reasons</h3>' + (d.length ? d.map(r => `
+      <div class="card"><b>${esc(r.reason)}</b> - Reel ${r.reel_id} by ${esc(r.reporter_email)}<br>${esc(r.details)}<br>
+      Video: <a href="${r.video_url}" target="_blank" style="color:#FFCC02">Watch →</a> - ${esc(r.caption)}</div>
+    `).join('') : '<p>No reports yet - good!</p>');
+    return;
+  }
+
+  if (sec === 'analytics') {
+    let d = await j('/api/admin/reels/overview');
+    let rate = d.total ? Math.round(d.published / d.total * 100) : 0;
+    document.getElementById('content').innerHTML = `
+      <div class="card"><h3>📈 Analytics</h3>
+      Total Views: ${d.total_views}<br>
+      Likes: ${d.total_likes}<br>
+      Shares: ${d.total_shares}<br>
+      Published: ${d.published} / Total: ${d.total}<br>
+      Approval Rate: ${rate}%<br>
+      Pending: ${d.pending} | Rejected: ${d.rejected} | Hidden: ${d.hidden} | AI-Flagged: ${d.ai_flagged} | Reported: ${d.reported}
+      </div>`;
+    return;
+  }
+
+  CUR = sec;
+  loadList();
+}
+
+// ---------- SAVE SETTINGS ----------
+async function saveSettings() {
+  let mode = document.getElementById('modeSel').value;
+  let low = document.getElementById('low') ? document.getElementById('low').value : 20;
+  let mod = document.getElementById('mod') ? document.getElementById('mod').value : 40;
+  let high = document.getElementById('high') ? document.getElementById('high').value : 70;
+  let maxd = document.getElementById('maxd') ? document.getElementById('maxd').value : 5;
+  let ban = document.getElementById('ban') ? document.getElementById('ban').value : '';
+  await j('/api/admin/reels/settings', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({
+      publishing_mode: mode,
+      low_threshold: low,
+      moderate_threshold: mod,
+      high_threshold: high,
+      max_reels_per_day: maxd,
+      banned_words: ban
+    })
+  });
+  alert('✅ Settings Saved! No rebuild needed.');
+}
+
+// ---------- APPEAL ACTION ----------
+async function appealAct(id, decision) {
+  await j('/api/admin/reels/appeals/action', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ appeal_id: id, decision: decision, reason: 'Reviewed by Admin' })
+  });
+  alert('✅ Appeal ' + decision);
+  // Reload appeals tab
+  let tabs = document.querySelectorAll('.t');
+  showTab('appeals', tabs[8]);
+}
+
+// ---------- START ----------
+loadOv();
+loadList();
+</script>
+</body>
+</html>
