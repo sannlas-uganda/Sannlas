@@ -398,11 +398,11 @@ async function startLiveCamera() {
         return stream;
     } catch (error) {
         if (error.name === "NotAllowedError") {
-            alert("❌ Camera BLOCKED!\n\n1. Go to edge://settings/content/camera\n2. Delete sannlas.store from Block\n3. Refresh & tap Allow");
+            alert("Camera BLOCKED - Go to edge settings camera and Allow sannlas.store");
         } else if (error.name === "NotFoundError") {
             alert("❌ No camera found! Check Device Manager - Is HP Webcam Enabled?");
         } else if (error.name === "NotReadableError") {
-            alert("❌ Camera IN USE!\n\nByteCast / Zoom / Teams is holding your camera!\n\n1. Close Zoom / Teams / WhatsApp\n2. Device Manager → Disable all ByteCast VirtualCameras\n3. Restart PC & try again");
+            alert("Camera IN USE - Close Zoom Teams and Disable ByteCast in Device Manager");
         } else {
             alert("Camera error: " + error.name + " - " + error.message);
         }
