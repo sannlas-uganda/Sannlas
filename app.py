@@ -15,6 +15,14 @@ from yottasrc_storage import save_image_to_yottasrc
 from seo import register_seo
 from push import save_sub, send_to_all, send_to_email
 
+# ===== LIVEKIT - LIVE VIDEO =====
+try:
+    from livekit import api as livekit_api
+    print("✅ LiveKit loaded")
+except Exception as e:
+    livekit_api = None
+    print(f"LiveKit not installed: {e}")
+
 app = Flask(__name__)
 register_seo(app)
 
@@ -46,6 +54,23 @@ def save_subscription():
 @app.route('/health')
 def health():
     return "OK", 200
+
+# ===== LIVEKIT TOKEN - FOR LIVE VIDEO =====
+@app.route('/livekit-token')
+def livekit_token():
+    if not livekit_api:
+        return {"error": "LiveKit not installed - add livekit-api to requirements.txt"}, 500
+    room = request.args.get("room", "sannlas-live")
+    name = request.args.get("name", "Guest")
+    # Allow any room name - for private 1-to-1 calls too
+    token = livekit_api.AccessToken(
+        os.getenv("LIVEKIT_API_KEY"),
+        os.getenv("LIVEKIT_API_SECRET")
+    ).with_identity(name).with_name(name).with_grants(
+        livekit_api.VideoGrants(room_join=True, room=room)
+    ).to_jwt()
+    return {"token": token, "url": os.getenv("LIVEKIT_URL"), "room": room, "name": name}
+    
 app.secret_key = os.environ.get('SECRET_KEY', 'sannlas-secret-2026-boss-key')
 # ===== STEP 2 SPEED BOOST =====
 Compress(app)
