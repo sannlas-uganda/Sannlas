@@ -161,27 +161,41 @@ def ensure_reels_table():
     cur.close()
     conn.close()
 
-# ---------- AI HELPER ----------
-def run_ai_moderation(caption, product_id):
+# ---------- AI HELPER - FIXED: BLOCK actually blocks! ----------
+def run_ai_moderation(caption, product_id, seller_email=""):
     """
     Returns: (status, score, category, reason)
-    Safe: if AI fails, default to published with score 0
+    Score 0-20 = Published | 21-40 = Pending | 41-70 = Pending (You check) | 71-100 = Rejected
     """
     try:
         from sannlas_reels_centre import ai_score_reel, get_settings
         # AI returns 6 values: score, cat, reason, action, conf, checks
-        score, cat, reason, action, conf, checks = ai_score_reel(caption, product_id)
+        score, cat, reason, action, conf, checks = ai_score_reel(caption, product_id, "", seller_email)
         mode = get_settings().get('publishing_mode', 'hybrid')
-        if action == 'auto_approve' and mode != 'manual':
+
+        # Mode B: Manual - EVERYTHING goes to you, AI never auto-publishes
+        if mode == 'manual':
+            return 'pending_review', score, cat, reason + " | Mode B: Manual - Waiting for Boss"
+
+        # Mode A: AI Auto - AI decides everything
+        # Mode C: Hybrid - Same as Auto, but Trusted sellers auto, others pending (for now same as Auto)
+        if action == 'block':
+            status = 'rejected'  # ← FIXED! Was 'published' before!
+        elif action == 'auto_approve':
             status = 'published'
         elif action in ['human_review', 'extra_check']:
             status = 'pending_review'
         else:
-            status = 'published'
+            status = 'pending_review'  # Unknown = YOU decide, never auto-publish
+
+        # Uncertain Zone 35-45 - AI is not sure, YOU must decide!
+        if 35 <= score <= 45:
+            status = 'pending_review'
+
         return status, score, cat, reason
     except Exception as e:
         print("AI moderation fallback:", e)
-        return 'published', 0, 'low', 'AI fallback - no violations'
+        return 'pending_review', 0, 'low', 'AI fallback - Needs human check'
 
 # ---------- SCORE FOR FEED ----------
 def calc_reel_score(reel, viewer_email='', followed_set=None, liked_categories=None):
@@ -555,8 +569,8 @@ def upload_reel_to_yotta():
         price = str(request.form.get('price') or '')
         promo_link = request.form.get('promo_link') or ''
 
-        # --- AI MODERATION ---
-        new_status, ai_score, ai_cat, ai_reason = run_ai_moderation(caption, product_id)
+               # --- AI MODERATION - Now with seller email ---
+        new_status, ai_score, ai_cat, ai_reason = run_ai_moderation(caption, product_id, user_email)
 
         # --- INSERT ---
         conn = get_conn()
@@ -648,8 +662,8 @@ def save_reel_url():
         price = str(d.get('price') or '')
         promo_link = d.get('promo_link') or ''
 
-        # --- AI MODERATION ---
-        new_status, ai_score, ai_cat, ai_reason = run_ai_moderation(caption, product_id)
+               # --- AI MODERATION - Now with seller email ---
+        new_status, ai_score, ai_cat, ai_reason = run_ai_moderation(caption, product_id, user_email)
 
         # --- INSERT ---
         conn = get_conn()
