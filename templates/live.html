@@ -4,7 +4,35 @@
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="https://cdn.jsdelivr.net/npm/livekit-client@2.15.0/dist/livekit-client.umd.min.js"></script>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-<style>.tab-active{border-bottom:3px solid #ff0000;color:#ff0000}#my-video,#watch-video{width:100%;height:100%;object-fit:cover;background:#000}.heart{animation:floatUp 1.5s forwards;position:absolute;bottom:80px;right:20px;font-size:28px;pointer-events:none}@keyframes floatUp{to{transform:translateY(-200px);opacity:0}}</style>
+<style>
+.tab-active{border-bottom:3px solid #ff0000;color:#ff0000}
+#my-video,#watch-video{width:100%;height:100%;object-fit:cover;background:#000}
+.heart{animation:floatUp 1.5s forwards;position:absolute;bottom:80px;right:20px;font-size:28px;pointer-events:none}
+@keyframes floatUp{to{transform:translateY(-200px);opacity:0}}
+/* ===== LIVE SHOPPING UI - PHONE ===== */
+.shop-live-wrap{position:absolute;inset:0;background:#000;color:#fff;overflow:hidden}
+.shop-top{position:absolute;top:0;left:0;right:0;display:flex;gap:8px;align-items:center;padding:10px;z-index:20}
+.shop-logo{background:#FFCC02;color:#000;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font-weight:900;font-size:18px;flex-shrink:0}
+.follow-btn{background:#FFCC02;color:#000;border:2px solid #000;border-radius:20px;padding:6px 12px;font-weight:900;font-size:12px}
+.shop-stats{position:absolute;top:58px;left:10px;background:rgba(0,0,0,.65);padding:6px 10px;border-radius:20px;font-size:11px;z-index:20}
+.flash-deal{position:absolute;top:92px;left:10px;background:#FFCC02;color:#000;padding:8px 12px;border-radius:12px;z-index:20;font-size:12px;cursor:pointer}
+.guests-box{position:absolute;top:92px;right:10px;text-align:right;z-index:20;font-size:11px;background:rgba(0,0,0,.6);padding:6px 8px;border-radius:12px;cursor:pointer}
+.poll-box{position:absolute;left:10px;top:175px;width:150px;background:rgba(0,0,0,.7);padding:10px;border-radius:14px;z-index:20;font-size:12px}
+.poll-opt{background:rgba(255,255,255,.15);padding:6px 8px;border-radius:8px;margin:5px 0;display:flex;justify-content:space-between}
+.vote-btn{background:#FFCC02;width:100%;border:none;padding:8px;border-radius:20px;font-weight:900;font-size:12px;margin-top:4px}
+.pinned-product{position:absolute;left:10px;right:10px;bottom:160px;background:#fff;color:#000;border-radius:14px;display:flex;gap:8px;padding:10px;z-index:20;font-size:12px}
+.pinned-product img{width:60px;height:60px;object-fit:cover;border-radius:10px;flex-shrink:0}
+.add-cart{background:#e11d48;color:#fff;border:none;padding:8px 10px;border-radius:20px;font-weight:900;font-size:11px;white-space:nowrap}
+.right-cards{position:absolute;right:10px;bottom:220px;width:112px;z-index:20;font-size:11px}
+.top-fan,.share-win{background:rgba(0,0,0,.75);border:1px solid #FFCC02;padding:8px;border-radius:12px;margin-bottom:8px;text-align:center;color:#fff}
+.live-chat-shop{position:absolute;left:10px;bottom:225px;width:52%;z-index:20;font-size:12px;max-height:120px;overflow:hidden}
+.live-chat-shop div{background:rgba(0,0,0,.55);padding:4px 8px;border-radius:10px;margin-bottom:4px}
+.msg-bar-shop{position:absolute;left:10px;right:10px;bottom:108px;display:flex;align-items:center;gap:6px;background:rgba(0,0,0,.65);border-radius:25px;padding:6px 10px;z-index:20}
+.msg-bar-shop input{flex:1;background:transparent;border:none;color:#fff;outline:none;font-size:13px}
+.shop-nav{position:absolute;bottom:0;left:0;right:0;display:flex;justify-content:space-around;background:#000;padding:10px 2px 14px;z-index:30;border-top:1px solid #333}
+.shop-nav button{background:none;border:none;color:#fff;font-size:11px;line-height:1.2}
+.shop-nav button span{background:red;font-size:9px;padding:1px 4px;border-radius:10px}
+</style>
 </head><body class="bg-black text-white min-h-screen">
 <div class="sticky top-0 z-20 bg-black/90 p-4 flex items-center gap-3 border-b border-white/10">
 <a href="/" class="text-xl"><i class="fas fa-arrow-left"></i></a>
@@ -33,6 +61,7 @@
 </div>
 <div class="mt-5 bg-zinc-900 rounded-2xl p-4"><h3 class="font-bold text-sm mb-2">MY LIVES</h3><div id="my-lives"></div></div>
 </div>
+<!-- STUDIO - HOST - KEEP AS IS -->
 <div id="studio-view" class="hidden fixed inset-0 z-50 bg-black flex flex-col">
 <div class="flex justify-between p-3 bg-black/80"><span class="bg-red-600 px-3 py-1 rounded-full text-xs font-black">🔴 LIVE • <span id="studio-viewers">0</span> watching</span><button onclick="endStudio()" class="bg-white text-black px-4 py-1 rounded-full text-xs font-black">END LIVE</button></div>
 <div class="flex-1 relative bg-zinc-900"><video id="my-video" autoplay muted playsinline></video><div class="absolute bottom-3 left-3 bg-black/70 px-3 py-1 rounded-full text-xs" id="studio-title"></div></div>
@@ -45,12 +74,23 @@
 <div id="studio-chat" class="hidden h-48 bg-zinc-900 border-t border-white/10 p-3 overflow-y-auto"></div>
 <div class="p-3 bg-zinc-900 flex gap-2"><input id="studio-msg" class="flex-1 bg-black p-3 rounded-xl text-sm" placeholder="Reply to viewers..."><button onclick="sendStudioMsg()" class="bg-red-600 px-4 rounded-xl font-bold">Send</button></div>
 </div>
+<!-- VIEWER - LIVE SHOPPING - NEW UI ALL FUNCTIONS -->
 <div id="viewer-view" class="hidden fixed inset-0 z-50 bg-black flex flex-col">
-<div class="flex justify-between p-3"><span class="bg-red-600 px-3 py-1 rounded-full text-xs font-black">🔴 LIVE • <span id="viewer-count">0</span></span><button onclick="leaveViewer()" class="bg-white text-black px-4 py-1 rounded-full text-xs font-black">✕ Close</button></div>
-<div class="flex-1 relative bg-zinc-900"><video id="watch-video" autoplay playsinline controls></video><div id="hearts"></div><div class="absolute top-2 left-2 bg-black/70 px-3 py-1 rounded-full text-xs" id="viewer-title"></div></div>
-<div class="flex gap-2 p-2 justify-center bg-zinc-900"><button onclick="sendLike()" class="bg-pink-600 px-6 py-2 rounded-full font-bold">❤️ Like</button><button onclick="shareLive()" class="bg-zinc-700 px-6 py-2 rounded-full font-bold">🔗 Share</button></div>
-<div id="viewer-chat" class="h-44 bg-zinc-900 p-3 overflow-y-auto text-sm"></div>
-<div class="p-3 bg-zinc-900 flex gap-2"><input id="viewer-msg" class="flex-1 bg-black p-3 rounded-xl text-sm" placeholder="Say something..."><button onclick="sendViewerMsg()" class="bg-red-600 px-4 rounded-xl font-bold">Send</button></div>
+<div class="shop-live-wrap">
+<video id="watch-video" autoplay playsinline></video>
+<div id="hearts"></div>
+<div class="shop-top"><div class="flex items-center gap-2"><div class="shop-logo">S</div><div><div class="font-black text-sm leading-none">SANNLAS LIVE ✓</div><small class="text-[10px] text-zinc-300">Your Marketplace. Your Success</small></div></div><button class="follow-btn" onclick="alert('Follow - Coming Soon')">👥 Follow</button><button onclick="leaveViewer()" class="bg-white text-black w-8 h-8 rounded-full font-black">✕</button></div>
+<div class="shop-stats">🔴 LIVE &nbsp; 👁️ <span id="viewer-count">4.8K</span> &nbsp; 👍 36.7K &nbsp; ⏰ 00:24:37</div>
+<div class="flash-deal" onclick="alert('Flash Deal - Coming Soon')">📢 <b>Flash Deal 🔥</b><br><small>Ends in: 00:15:23</small> ›</div>
+<div class="guests-box" onclick="alert('Guests - Coming Soon')">👥 Guests 3<br><span>👨 👩 👨 +</span></div>
+<div class="poll-box"><b>📊 Live Poll</b><p class="my-1">Which colour do you prefer?</p><div class="poll-opt"><span>Black</span><span>52%</span></div><div class="poll-opt"><span>Silver</span><span>31%</span></div><div class="poll-opt"><span>Gold</span><span>17%</span></div><button class="vote-btn" onclick="alert('Vote - Coming Soon')">Vote Now</button></div>
+<div class="right-cards"><div class="top-fan" onclick="alert('Top Fan - Coming Soon')">👑 Top Fan<br>👩 <b>Sarah256</b><br>⭐ 12.5K</div><div class="share-win">♛ Share & Win<br><small>Share the live & win prizes!</small><button class="bg-[#FFCC02] text-black px-3 py-1 rounded-full font-bold mt-1" onclick="shareLive()">Share Now ↗</button></div></div>
+<div class="pinned-product"><span class="absolute -top-2 left-2 bg-yellow-400 text-black text-[10px] px-2 py-0.5 rounded-full font-bold">📌 Pinned</span><img src="/static/uploads/iphone.jpg" onerror="this.src='https://via.placeholder.com/60'"><div class="flex-1"><b>iPhone 16 Pro 256GB</b><br><small class="text-zinc-500">Ultra Fast. Super Powerful.</small><br>⭐⭐⭐⭐⭐ (4.9)<br><b style="color:#e11d48">UGX 4,200,000</b> <s class="text-zinc-400">UGX 4,800,000</s></div><div class="text-right"><span class="text-[10px]">⏰ 00:15:23 ›</span><br><button class="add-cart" onclick="alert('Add to Cart - Coming Soon')">🛒 Add to Cart</button></div></div>
+<div class="live-chat-shop" id="viewer-chat"></div>
+<div id="viewer-title" class="hidden"></div>
+<div class="msg-bar-shop"><span onclick="alert('Emoji - Coming Soon')">😊</span><input id="viewer-msg" placeholder="Type a message..."><button onclick="sendViewerMsg()" class="bg-red-600 px-3 py-1 rounded-full font-bold">➤</button></div>
+<div class="shop-nav"><button onclick="alert('Shop - Coming Soon')">🛍️<br>Shop</button><button onclick="alert('Products - Coming Soon')">⊞<br>Products</button><button onclick="alert('Live TV - Coming Soon')">📺<br>Live TV</button><button onclick="alert('Invite - Coming Soon')">👥<br>Invite</button><button onclick="alert('Gifts - Coming Soon')">🎁<span>99+</span><br>Gifts</button><button onclick="shareLive()">↗<br>Share</button><button onclick="alert('More - Coming Soon')">•••<br>More</button><button onclick="sendLike()">❤️</button></div>
+</div>
 </div>
 <script>
 let myUser=JSON.parse(localStorage.getItem('sannlas_user')||localStorage.getItem('user')||'{}');
@@ -59,20 +99,7 @@ let curFilter='';let curLive=null;let room=null;let localTrack=null;let camOn=tr
 function switchTab(t){document.getElementById('watch-view').classList.toggle('hidden',t!=='watch');document.getElementById('go-view').classList.toggle('hidden',t!=='go');document.getElementById('btn-watch').className=t==='watch'?'flex-1 py-4 font-bold text-sm tab-active':'flex-1 py-4 font-bold text-sm text-zinc-400';document.getElementById('btn-go').className=t==='go'?'flex-1 py-4 font-bold text-sm tab-active':'flex-1 py-4 font-bold text-sm text-zinc-400';if(t==='watch')loadLives();else loadMyLives();}
 function filterType(t){curFilter=t;loadLives();}
 async function loadLives(){try{let r=await fetch('/api/live/active?type='+curFilter);let d=await r.json();let lives=d.lives||[];document.getElementById('cnt').innerText=lives.length+' LIVE';if(!lives.length){document.getElementById('live-grid').innerHTML='<p class="col-span-2 text-center text-zinc-500 py-10">No live now. Be first!</p>';return;}document.getElementById('live-grid').innerHTML=lives.map(l=>`<div class="bg-zinc-900 rounded-2xl overflow-hidden border border-white/10"><div class="relative h-48 bg-zinc-800 flex items-center justify-center"><span class="absolute top-2 left-2 bg-red-600 text-white text-[10px] px-2 py-1 rounded-full font-black">🔴 LIVE • ${l.viewers||0}</span><span class="text-4xl">📹</span></div><div class="p-2"><p class="text-xs font-bold truncate">${l.title}</p><p class="text-[10px] text-zinc-400">${l.owner_name||'Seller'} • ❤️ ${l.likes||0}</p><button onclick="joinViewer('${l.id}')" class="w-full bg-[#ff0000] text-[10px] py-2 rounded-full mt-2 font-bold">JOIN LIVE</button></div></div>`).join('');}catch(e){}}
-async function startLive(){
-  if(!myEmail){alert('Login first!');return;}
-  let title=document.getElementById('l-title').value||'Live Selling';let desc=document.getElementById('l-desc').value;let type=document.getElementById('l-type').value;let cat=document.getElementById('l-cat').value;let phone=document.getElementById('l-phone').value;
-  if(!phone){alert('Add WhatsApp');return;}
-  // CAMERA FIRST - in same tap = browser allows!
-  try{pendingStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:facing},audio:true});}
-  catch(e){
-    alert('❌ Camera blocked!\\nError: '+e.name+' - '+e.message+'\\n\\n1. Check Windows Camera Privacy is ON\\n2. Edge Site Settings -> Camera -> Allow\\n3. Close Zoom/Teams if using camera\\n4. Refresh & try again');
-    return;
-  }
-  let r=await fetch('/api/live/start',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:myEmail,name:myName,title,description:desc,category:cat,type,phone})});
-  let res=await r.json();if(!res.success){if(pendingStream)pendingStream.getTracks().forEach(t=>t.stop());alert(res.message);return;}
-  curLive=res.live;openStudio(res.livekit_url,res.token,res.live);
-}
+async function startLive(){if(!myEmail){alert('Login first!');return;}let title=document.getElementById('l-title').value||'Live Selling';let desc=document.getElementById('l-desc').value;let type=document.getElementById('l-type').value;let cat=document.getElementById('l-cat').value;let phone=document.getElementById('l-phone').value;if(!phone){alert('Add WhatsApp');return;}try{pendingStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:facing},audio:true});}catch(e){alert('❌ Camera blocked!\\nError: '+e.name+' - '+e.message);return;}let r=await fetch('/api/live/start',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:myEmail,name:myName,title,description:desc,category:cat,type,phone})});let res=await r.json();if(!res.success){if(pendingStream)pendingStream.getTracks().forEach(t=>t.stop());alert(res.message);return;}curLive=res.live;openStudio(res.livekit_url,res.token,res.live);}
 async function openStudio(url,token,live){document.getElementById('studio-view').classList.remove('hidden');document.getElementById('studio-title').innerText=live.title;try{room=new LivekitClient.Room({adaptiveStream:true,dynacast:true});await room.connect(url,token);let stream=pendingStream||await navigator.mediaDevices.getUserMedia({video:{facingMode:facing},audio:true});localTrack=stream;let v=document.getElementById('my-video');v.srcObject=stream;v.play();await room.localParticipant.publishTrack(stream.getVideoTracks()[0]);await room.localParticipant.publishTrack(stream.getAudioTracks()[0]);}catch(e){alert('LiveKit error: '+e.message);}}
 async function toggleCam(){if(!localTrack)return;camOn=!camOn;localTrack.getVideoTracks().forEach(t=>t.enabled=camOn);document.getElementById('btn-cam').innerText=camOn?'📹 Cam ON':'📹 Cam OFF';}
 async function toggleMic(){if(!localTrack)return;micOn=!micOn;localTrack.getAudioTracks().forEach(t=>t.enabled=micOn);document.getElementById('btn-mic').innerText=micOn?'🎤 Mic ON':'🎤 Mic OFF';}
