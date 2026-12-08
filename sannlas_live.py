@@ -347,7 +347,26 @@ LIVE_HTML = """<!DOCTYPE html>
 </div>
 <div class="mt-5 bg-zinc-900 rounded-2xl p-4"><h3 class="font-bold text-sm mb-2">MY LIVES</h3><div id="my-lives"></div></div>
 </div>
-
+<!-- CAMERA GUIDE POPUP -->
+<div id="cam-guide" class="hidden fixed inset-0 z-[100] bg-black/90 flex items-center justify-center p-4">
+  <div class="bg-zinc-900 rounded-2xl p-6 max-w-sm w-full text-center">
+    <div class="text-6xl mb-3">📹</div>
+    <h3 class="font-black text-lg">Show Your Face To Buyers!</h3>
+    <p class="text-sm text-zinc-400 mt-2">Next, your phone will ask for permission.<br>Please tap <b class="text-green-400">ALLOW</b> for Camera + Microphone</p>
+    <div class="bg-black rounded-xl p-3 mt-4 text-left text-xs"><p>✅ Tap ALLOW - Not Block</p><p>✅ Camera opens immediately</p><p>✅ Buyers will see you live</p></div>
+    <button onclick="confirmCamGuide()" class="w-full bg-red-600 font-black py-3 rounded-xl mt-4">GOT IT - OPEN CAMERA 📹</button>
+    <button onclick="document.getElementById('cam-guide').classList.add('hidden')" class="w-full text-zinc-400 text-xs mt-3">Cancel</button>
+  </div>
+</div>
+<div id="cam-blocked" class="hidden fixed inset-0 z-[100] bg-black/90 flex items-center justify-center p-4">
+  <div class="bg-zinc-900 rounded-2xl p-6 max-w-sm w-full text-center">
+    <div class="text-6xl mb-3">🔒</div>
+    <h3 class="font-black text-lg">Camera Is Blocked!</h3>
+    <p class="text-sm text-zinc-400 mt-2">You tapped Block before. Let's fix it in 10 seconds:</p>
+    <div class="bg-black rounded-xl p-3 mt-4 text-left text-xs leading-5"><p><b>On Phone:</b> Tap 🔒 Lock icon → Site settings → Camera → Allow → Microphone → Allow → Reload</p><p class="mt-2"><b>On Desktop:</b> Click 🔒 Lock icon → Camera → Allow → Microphone → Allow → Reload</p></div>
+    <button onclick="tryCamAgain()" class="w-full bg-red-600 font-black py-3 rounded-xl mt-4">I FIXED IT - TRY AGAIN 🔄</button>
+  </div>
+</div>
 <!-- BROADCASTER STUDIO -->
 <div id="studio-view" class="hidden fixed inset-0 z-50 bg-black flex flex-col">
 <div class="flex justify-between p-3 bg-black/80"><span class="bg-red-600 px-3 py-1 rounded-full text-xs font-black">🔴 LIVE • <span id="studio-viewers">0</span> watching</span><button onclick="endStudio()" class="bg-white text-black px-4 py-1 rounded-full text-xs font-black">END LIVE</button></div>
@@ -405,7 +424,7 @@ async function openPhoneCameraAndMicrophone() {
     } catch (error) {
         console.error("SANNLAS camera error:", error);
         if (error.name === "NotAllowedError") {
-            alert("Please allow SANNLAS.STORE to access your phone camera and microphone.");
+            document.getElementById('cam-blocked').classList.remove('hidden');
         } else if (error.name === "NotReadableError") {
             alert("Camera is being used by another app. Close Zoom Teams and Disable ByteCast.");
         } else {
@@ -427,14 +446,22 @@ async function startLive(){
     if(!myEmail){ alert('Login first'); return; }
     let phone = document.getElementById('l-phone').value;
     if(!phone){ alert('Add WhatsApp'); return; }
+    document.getElementById('cam-guide').classList.remove('hidden');
+}
+async function confirmCamGuide(){
+    document.getElementById('cam-guide').classList.add('hidden');
     let stream = await openPhoneCameraAndMicrophone();
     if(!stream) return;
     let title = document.getElementById('l-title').value || 'Live Selling';
-    let r = await fetch('/api/live/start', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({email:myEmail, name:myName, title, description: document.getElementById('l-desc').value, category: document.getElementById('l-cat').value, type: document.getElementById('l-type').value, phone})});
+    let r = await fetch('/api/live/start', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({email:myEmail, name:myName, title, description: document.getElementById('l-desc').value, category: document.getElementById('l-cat').value, type: document.getElementById('l-type').value, phone: document.getElementById('l-phone').value})});
     let res = await r.json();
     if(!res.success){ alert(res.message); return; }
     curLive = res.live;
     openStudio(res.livekit_url, res.token, res.live);
+}
+async function tryCamAgain(){
+    document.getElementById('cam-blocked').classList.add('hidden');
+    document.getElementById('cam-guide').classList.remove('hidden');
 }
 async function openStudio(url,token,live){
   document.getElementById('studio-view').classList.remove('hidden');
