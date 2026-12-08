@@ -404,10 +404,14 @@ def upload_reel_to_yotta():
         location = request.form.get('location') or ''
         price = str(request.form.get('price') or '')
         promo_link = request.form.get('promo_link') or ''
+        from sannlas_reels_centre import ai_score_reel, get_settings
+        _score, _cat, _reason, _action = ai_score_reel(caption, product_id)
+        # Decide status by your Mode
+        _mode = get_settings().get('publishing_mode','hybrid')
+        _new_status = 'published' if (_action=='auto_approve' and _mode!='manual') else 'pending_review' if _action in ['human_review','extra_check'] else 'published'
         conn = get_conn()
         cur = conn.cursor()
-        cur.execute("INSERT INTO sannlas_reels (user_email,user_name,shop_name,shop_slug,caption,description,product_id,video_url,likes,category,hashtags,location,price,promo_link,product_link,agent_phone,agent_email,as_shop,is_agent_upload) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,0,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING id", (user_email, user_name, shop_name, shop_slug, caption, caption, product_id, video_url, category, hashtags, location, price, promo_link, promo_link, agent_phone, agent_email, as_shop, (1 if is_agent else 0)))
-        new_id = cur.fetchone()[0]
+        cur.execute("INSERT INTO sannlas_reels (user_email,user_name,shop_name,shop_slug,caption,description,product_id,video_url,likes,category,hashtags,location,price,promo_link,product_link,agent_phone,agent_email,as_shop,is_agent_upload,status,risk_score,risk_category,risk_reason) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,0,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING id", (user_email, user_name, shop_name, shop_slug, caption, caption, product_id, video_url, category, hashtags, location, price, promo_link, promo_link, agent_phone, agent_email, as_shop, (1 if is_agent else 0), _new_status, _score, _cat, _reason))        new_id = cur.fetchone()[0]
         conn.commit()
         cur.close()
         conn.close()
@@ -465,6 +469,11 @@ def save_reel_url():
         location = d.get('location') or ''
         price = str(d.get('price') or '')
         promo_link = d.get('promo_link') or ''
+        from sannlas_reels_centre import ai_score_reel, get_settings
+        _score, _cat, _reason, _action = ai_score_reel(caption, product_id)
+        # Decide status by your Mode
+        _mode = get_settings().get('publishing_mode','hybrid')
+        _new_status = 'published' if (_action=='auto_approve' and _mode!='manual') else 'pending_review' if _action in ['human_review','extra_check'] else 'published'
         conn = get_conn()
         cur = conn.cursor()
         cur.execute("INSERT INTO sannlas_reels (user_email,user_name,shop_name,shop_slug,caption,description,product_id,video_url,likes,category,hashtags,location,price,promo_link,product_link,agent_phone,agent_email,as_shop,is_agent_upload) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,0,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING id", (user_email, user_name, shop_name, shop_slug, caption, caption, product_id, video_url, category, hashtags, location, price, promo_link, promo_link, agent_phone, agent_email, as_shop, (1 if is_agent else 0)))
