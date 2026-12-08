@@ -379,8 +379,61 @@ let curFilter=''; let curLive=null; let room=null; let localTrack=null; let camO
 function switchTab(t){document.getElementById('watch-view').classList.toggle('hidden',t!=='watch');document.getElementById('go-view').classList.toggle('hidden',t!=='go');document.getElementById('btn-watch').className=t==='watch'?'flex-1 py-4 font-bold text-sm tab-active':'flex-1 py-4 font-bold text-sm text-zinc-400';document.getElementById('btn-go').className=t==='go'?'flex-1 py-4 font-bold text-sm tab-active':'flex-1 py-4 font-bold text-sm text-zinc-400';if(t==='watch')loadLives();else loadMyLives();}
 function filterType(t){curFilter=t;loadLives();}
 async function loadLives(){try{let r=await fetch('/api/live/active?type='+curFilter);let d=await r.json();let lives=d.lives||[];document.getElementById('cnt').innerText=lives.length+' LIVE';if(!lives.length){document.getElementById('live-grid').innerHTML='<p class="col-span-2 text-center text-zinc-500 py-10">No live now. Be first!</p>';return;}document.getElementById('live-grid').innerHTML=lives.map(l=>`<div class="bg-zinc-900 rounded-2xl overflow-hidden border border-white/10"><div class="relative h-48 bg-zinc-800 flex items-center justify-center"><span class="absolute top-2 left-2 bg-red-600 text-white text-[10px] px-2 py-1 rounded-full font-black">🔴 LIVE • ${l.viewers||0}</span><span class="absolute bottom-2 left-2 bg-black/70 text-[10px] px-2 py-1 rounded-full">${l.category||''} • ${l.type||'shopping'}</span><span class="text-4xl">📹</span></div><div class="p-2"><p class="text-xs font-bold truncate">${l.title}</p><p class="text-[10px] text-zinc-400">${l.owner_name||'Seller'} • ❤️ ${l.likes||0}</p><button onclick="joinViewer('${l.id}')" class="w-full bg-[#ff0000] text-[10px] py-2 rounded-full mt-2 font-bold">JOIN LIVE</button></div></div>`).join('');}catch(e){}}
-async function startLive(){if(!myEmail){alert('Login first!');return;}let title=document.getElementById('l-title').value||'Live Selling';let desc=document.getElementById('l-desc').value;let type=document.getElementById('l-type').value;let cat=document.getElementById('l-cat').value;let phone=document.getElementById('l-phone').value;if(!phone){alert('Add WhatsApp');return;}let r=await fetch('/api/live/start',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:myEmail,name:myName,title,description:desc,category:cat,type,phone})});let res=await r.json();if(!res.success){alert(res.message);return;}curLive=res.live;openStudio(res.livekit_url,res.token,res.live);}
-async function openStudio(url,token,live){document.getElementById('studio-view').classList.remove('hidden');document.getElementById('studio-title').innerText=live.title;try{room=new LivekitClient.Room({adaptiveStream:true,dynacast:true});await room.connect(url,token);let stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:facing},audio:true});localTrack=stream;let v=document.getElementById('my-video');v.srcObject=stream;v.play();let pub=await room.localParticipant.publishTrack(stream.getVideoTracks()[0]);await room.localParticipant.publishTrack(stream.getAudioTracks()[0]);}catch(e){alert('Camera error: '+e.message+' - Allow camera permission!');}}
+// ===== NEW: 1-TAP AUTO CAMERA =====
+let pendingStream = null;
+
+async function startLive(){
+  if(!myEmail){alert('Login first!');return;}
+  let title=document.getElementById('l-title').value||'Live Selling';
+  let desc=document.getElementById('l-desc').value;
+  let type=document.getElementById('l-type').value;
+  let cat=document.getElementById('l-cat').value;
+  let phone=document.getElementById('l-phone').value;
+  if(!phone){alert('Add WhatsApp');return;}
+
+  // STEP 1 - CAMERA FIRST! In same tap = Browser allows it!
+  try{
+    pendingStream = await navigator.mediaDevices.getUserMedia({video:{facingMode:facing}, audio:true});
+  }catch(e){
+    if(e.name==='NotAllowedError' || e.name==='NotFoundError'){
+      alert('❌ Camera blocked!\\n\\n1. Tap 🔒 / ⋮ top right\\n2. Site settings → Camera → Allow\\n3. Microphone → Allow\\n4. Refresh & tap GO LIVE again');
+      return;
+    }
+    alert('Camera error: '+e.message);
+    return;
+  }
+
+  // STEP 2 - Now create live on server
+  let r=await fetch('/api/live/start',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:myEmail,name:myName,title,description:desc,category:cat,type,phone})});
+  let res=await r.json();
+  if(!res.success){
+    if(pendingStream) pendingStream.getTracks().forEach(t=>t.stop());
+    alert(res.message);return;
+  }
+  curLive=res.live;
+  openStudio(res.livekit_url,res.token,res.live);
+}
+
+async function openStudio(url,token,live){
+  document.getElementById('studio-view').classList.remove('hidden');
+  document.getElementById('studio-title').innerText=live.title;
+  // Update buttons - camera is already ON!
+  document.getElementById('btn-cam').innerText='📹 Cam ON';
+  document.getElementById('btn-mic').innerText='🎤 Mic ON';
+  try{
+    room=new LivekitClient.Room({adaptiveStream:true,dynacast:true});
+    await room.connect(url,token);
+    // Use stream we already got from GO LIVE tap!
+    let stream = pendingStream || await navigator.mediaDevices.getUserMedia({video:{facingMode:facing},audio:true});
+    localTrack=stream;
+    let v=document.getElementById('my-video');
+    v.srcObject=stream; v.play();
+    await room.localParticipant.publishTrack(stream.getVideoTracks()[0]);
+    await room.localParticipant.publishTrack(stream.getAudioTracks()[0]);
+  }catch(e){
+    alert('LiveKit error: '+e.message);
+  }
+}
 async function toggleCam(){if(!localTrack)return;camOn=!camOn;localTrack.getVideoTracks().forEach(t=>t.enabled=camOn);document.getElementById('btn-cam').innerText=camOn?'📹 Cam ON':'📹 Cam OFF';}
 async function toggleMic(){if(!localTrack)return;micOn=!micOn;localTrack.getAudioTracks().forEach(t=>t.enabled=micOn);document.getElementById('btn-mic').innerText=micOn?'🎤 Mic ON':'🎤 Mic OFF';}
 async function switchCamera(){facing=facing==='user'?'environment':'user';if(localTrack){localTrack.getTracks().forEach(t=>t.stop());}try{let s=await navigator.mediaDevices.getUserMedia({video:{facingMode:facing},audio:false});let v=document.getElementById('my-video');let oldV=localTrack.getVideoTracks()[0];localTrack.removeTrack(oldV);localTrack.addTrack(s.getVideoTracks()[0]);v.srcObject=localTrack;if(room){await room.localParticipant.unpublishTrack(oldV);await room.localParticipant.publishTrack(s.getVideoTracks()[0]);}}catch(e){alert(e.message);}}
