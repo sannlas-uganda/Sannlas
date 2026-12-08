@@ -10,6 +10,14 @@ import psycopg2
 centre_bp = Blueprint('reels_centre_bp', __name__)
 DATABASE_URL = os.environ.get('DATABASE_URL')
 
+# --- STEP 2: COMBINED DETECTOR - Scam + Porn + Copyright ---
+try:
+    from sannlas_detector import combined_detector
+    HAS_COMBINED = True
+except Exception as e:
+    print("Combined detector not found, using fallback:", e)
+    HAS_COMBINED = False
+
 # --- SPEED CACHE - stops DB being hit every click ---
 _cache = {'overview': {'data': None, 'time': 0}, 'settings': {'data': None, 'time': 0}}
 
@@ -144,113 +152,65 @@ except Exception as e:
     print("Centre tables startup skip:", e)
 
 # ============================================================
-# SECTION 3: SANNLAS AI
+# SECTION 3: SANNLAS AI - COMBINED DETECTOR (STEP 2)
+# Scam + Porn + Copyright - Checks Caption + Description + Audio + Video Text
 # Returns 6 values: score, category, reason, action, confidence, checks
+# KEEPS SAME NAME ai_score_reel() so sannlas_reels.py still works!
 # ============================================================
-def ai_score_reel(caption="", product_id="", video_url="", seller_email=""):
+def ai_score_reel(caption="", product_id="", video_url="", seller_email="",
+                  description="", hashtags="", video_filename="",
+                  audio_text="", frame_text=""):
+    """
+    NEW: Combined Detector
+    - caption: what seller typed
+    - description: product description
+    - hashtags: #tags
+    - video_url: Yotta URL
+    - video_filename: e.g. "tiktok_dirtyincome.mp4"
+    - audio_text: what they SAY (transcription, "" for now)
+    - frame_text: text INSIDE video (OCR, "" for now)
+    Returns same 6 values as before, so NO other file breaks!
+    """
+    # If Combined Detector exists, use it - it's stronger!
+    if HAS_COMBINED:
+        try:
+            score, cat, reason_text, action, conf, checks, details = combined_detector(
+                caption=caption,
+                description=description,
+                hashtags=hashtags,
+                product_id=product_id,
+                video_url=video_url,
+                video_filename=video_filename,
+                audio_text=audio_text,
+                frame_text=frame_text,
+                seller_email=seller_email
+            )
+            return score, cat, reason_text, action, conf, checks
+        except Exception as e:
+            print("Combined detector fallback:", e)
+
+    # --- FALLBACK: Old AI if sannlas_detector.py is missing ---
+    # (So Centre never crashes if Step 1 is missing)
     score = 0
     reasons = []
     checks = []
     t = (caption or "").lower()
-
-    # A1-A4: Inappropriate
-    if any(w in t for w in ["sex", "nude", "porn", "xxx"]):
-        score += 30
-        reasons.append("A1: Sexually explicit term")
-        checks.append("A1 FAIL")
-    if any(w in t for w in ["kill", "murder", "blood", "violence"]):
-        score += 25
-        reasons.append("A2: Violent content")
-        checks.append("A2 FAIL")
-    if any(w in t for w in ["hate", "racist", "tribal hate"]):
-        score += 25
-        reasons.append("A3: Hate speech")
-        checks.append("A3 FAIL")
-    if any(w in t for w in ["fuck", "shit", "bitch", "damn"]):
-        score += 15
-        reasons.append("A4: Offensive language")
-        checks.append("A4 FAIL")
-
-    # B5-B11: Product / Ads
-    if not product_id:
-        score += 5
-        reasons.append("B5: No product linked")
-        checks.append("B5 WARN")
-    if "free money" in t or "double your money" in t or "get rich quick" in t:
-        score += 30
-        reasons.append("B6: Possible scam")
-        checks.append("B6 FAIL")
-    if "original" in t and "replica" in t:
-        score += 20
-        reasons.append("B7: Counterfeit claim")
-        checks.append("B7 FAIL")
-    if "download movie" in t or "full movie" in t:
-        score += 20
-        reasons.append("B8: Copyright risk")
-        checks.append("B8 FAIL")
-    if "90% off" in t or "99% discount" in t or "100% free" in t:
-        score += 20
-        reasons.append("B11: Misleading discount")
-        checks.append("B11 FAIL")
-    if any(w in t for w in ["gun", "drug", "weed", "alcohol for kids"]):
-        score += 25
-        reasons.append("B10: Prohibited product")
-        checks.append("B10 FAIL")
-
-    # C12-C15: Security / Quality
-    if "whatsapp" in t and "http" in t:
-        score += 15
-        reasons.append("C12: Suspicious external link")
-        checks.append("C12 FAIL")
-    if "call me" in t and "0" in t:
-        score += 10
-        reasons.append("C12: Phone in caption - possible off-platform")
-        checks.append("C12 WARN")
-    if not caption or len(caption.strip()) < 3:
-        score += 10
-        reasons.append("C13: Empty caption - poor quality")
-        checks.append("C13 FAIL")
-    if caption and len(caption) > 0 and len(set(caption.split())) < 3:
-        score += 10
-        reasons.append("C14: Spam / repetitive")
-        checks.append("C14 FAIL")
-    if "my nin is" in t or "my password" in t or "my pin" in t:
-        score += 25
-        reasons.append("C15: Private info exposed")
-        checks.append("C15 FAIL")
-
+    if any(w in t for w in ["sex", "porn", "xxx", "onlyfans", "hookup", "crypto", "free money", "double your money"]):
+        score += 100
+        reasons.append("Fallback: Porn / Scam word found")
+        checks.append("FALLBACK BLOCK")
     score = min(100, score)
-
     if score <= 20:
-        cat = "low"
+        cat, action, conf = "low", "auto_approve", 92
     elif score <= 40:
-        cat = "moderate"
+        cat, action, conf = "moderate", "extra_check", 85
     elif score <= 70:
-        cat = "high"
+        cat, action, conf = "high", "human_review", 78
     else:
-        cat = "critical"
-
-    if score <= 20:
-        action = "auto_approve"
-    elif score <= 40:
-        action = "extra_check"
-    elif score <= 70:
-        action = "human_review"
-    else:
-        action = "block"
-
-    # Uncertain zone -> Human must review, AI does NOT decide alone
+        cat, action, conf = "critical", "block", 95
     if 35 <= score <= 45:
         action = "human_review"
-
-    if score >= 70 or score <= 10:
-        conf = 92
-    elif score >= 40:
-        conf = 78
-    else:
-        conf = 85
-
-    reason_text = "; ".join(reasons) if reasons else "No violations detected - 15 checks passed"
+    reason_text = "; ".join(reasons) if reasons else "No violations - Fallback check passed"
     return score, cat, reason_text, action, conf, checks
 
 # ---------- SETTINGS ----------
