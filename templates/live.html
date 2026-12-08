@@ -1,73 +1,94 @@
 <!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Live Shopping - Sannlas</title>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Live - Sannlas</title>
 <script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/livekit-client@2.15.0/dist/livekit-client.umd.min.js"></script>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-<style>.tab-active{border-bottom:3px solid #ff0000;color:#ff0000}.live-dot{animation:blink 1s infinite}@keyframes blink{0%,100%{opacity:1}50%{opacity:0}}</style>
-</head>
-<body class="bg-black text-white min-h-screen">
-
-<div class="sticky top-0 z-10 bg-black/90 backdrop-blur p-4 flex items-center gap-3 border-b border-white/10">
-  <a href="/" class="text-xl"><i class="fas fa-arrow-left"></i></a>
-  <h1 class="font-black text-lg">🔴 LIVE <span class="text-[#ff0000]">SHOPPING</span></h1>
-  <span class="ml-auto bg-[#ff0000] text-white px-3 py-1 rounded-full text-xs font-black flex items-center gap-1"><span class="w-2 h-2 bg-white rounded-full live-dot"></span> 12 LIVE</span>
+<style>.tab-active{border-bottom:3px solid #ff0000;color:#ff0000}#my-video,#watch-video{width:100%;height:100%;object-fit:cover;background:#000}.heart{animation:floatUp 1.5s forwards;position:absolute;bottom:80px;right:20px;font-size:28px;pointer-events:none}@keyframes floatUp{to{transform:translateY(-200px);opacity:0}}</style>
+</head><body class="bg-black text-white min-h-screen">
+<div class="sticky top-0 z-20 bg-black/90 p-4 flex items-center gap-3 border-b border-white/10">
+<a href="/" class="text-xl"><i class="fas fa-arrow-left"></i></a>
+<h1 class="font-black text-lg">🔴 LIVE <span class="text-[#ff0000]">SANNLAS</span></h1>
+<span class="ml-auto bg-[#ff0000] px-3 py-1 rounded-full text-xs font-black"><span id="cnt">0 LIVE</span></span>
 </div>
-
-<div class="flex bg-zinc-900 sticky top-[57px] z-10">
-  <button id="btn-watch" onclick="switchTab('watch')" class="flex-1 py-4 font-bold text-sm tab-active"><i class="fas fa-eye mr-2"></i>WATCH LIVE</button>
-  <button id="btn-go" onclick="switchTab('go')" class="flex-1 py-4 font-bold text-sm text-zinc-400"><i class="fas fa-video mr-2"></i>GO LIVE</button>
+<div class="flex bg-zinc-900 sticky top-[57px] z-20">
+<button id="btn-watch" onclick="switchTab('watch')" class="flex-1 py-4 font-bold text-sm tab-active">👁 WATCH</button>
+<button id="btn-go" onclick="switchTab('go')" class="flex-1 py-4 font-bold text-sm text-zinc-400">📹 GO LIVE</button>
 </div>
-
-<!-- WATCH LIVE -->
 <div id="watch-view" class="p-3">
-  <div class="grid grid-cols-2 gap-3">
-    <div class="bg-zinc-900 rounded-2xl overflow-hidden">
-      <div class="relative h-48 bg-zinc-800"><span class="absolute top-2 left-2 bg-red-600 text-white text-[10px] px-2 py-1 rounded-full font-black">LIVE • 1.2k</span><span class="absolute bottom-2 left-2 bg-black/70 text-white text-[10px] px-2 py-1 rounded-full">👕 Shoes Sale</span></div>
-      <div class="p-2"><p class="text-xs font-bold">Mama Anita - Shoes</p><p class="text-[10px] text-zinc-400">Selling bags 50% OFF</p></div>
-    </div>
-    <div class="bg-zinc-900 rounded-2xl overflow-hidden">
-      <div class="relative h-48 bg-zinc-800"><span class="absolute top-2 left-2 bg-red-600 text-white text-[10px] px-2 py-1 rounded-full font-black">LIVE • 890</span><span class="absolute bottom-2 left-2 bg-black/70 text-white text-[10px] px-2 py-1 rounded-full">📱 Phones</span></div>
-      <div class="p-2"><p class="text-xs font-bold">Tech Hub Uganda</p><p class="text-[10px] text-zinc-400">iPhone 15 new stock</p></div>
-    </div>
-  </div>
-  <button onclick="alert('Joining live...')" class="w-full bg-zinc-900 py-3 rounded-xl mt-4 text-sm font-bold">🔄 Refresh Lives</button>
+<div class="flex gap-2 mb-3 overflow-x-auto"><button onclick="filterType('')" class="bg-red-600 px-4 py-2 rounded-full text-xs font-bold">All</button><button onclick="filterType('shopping')" class="bg-zinc-800 px-4 py-2 rounded-full text-xs font-bold">🛒 Shopping</button><button onclick="filterType('social')" class="bg-zinc-800 px-4 py-2 rounded-full text-xs font-bold">💬 Social</button><button onclick="filterType('tv')" class="bg-zinc-800 px-4 py-2 rounded-full text-xs font-bold">📺 TV</button></div>
+<div id="live-grid" class="grid grid-cols-2 gap-3"><p class="col-span-2 text-center text-zinc-500 py-10">Loading lives...</p></div>
+<button onclick="loadLives()" class="w-full bg-zinc-900 py-3 rounded-xl mt-4 text-sm font-bold">🔄 Refresh</button>
 </div>
-
-<!-- GO LIVE -->
 <div id="go-view" class="p-4 hidden">
-  <div class="bg-zinc-900 rounded-2xl p-5 text-center">
-    <div class="w-20 h-20 bg-[#ff0000] rounded-full flex items-center justify-center mx-auto mb-4"><i class="fas fa-video text-white text-2xl"></i></div>
-    <h2 class="font-black text-lg">START LIVE SELLING</h2>
-    <p class="text-xs text-zinc-400 mb-5">Sell directly to viewers, earn instantly</p>
-    
-    <input id="l-title" class="w-full bg-black p-3 rounded-xl text-sm mb-3" placeholder="Live Title e.g. Shoes 50% OFF Live">
-    <select id="l-cat" class="w-full bg-black p-3 rounded-xl text-sm mb-3"><option>Shoes</option><option>Bags</option><option>Electronics</option><option>Fashion</option><option>All Products</option></select>
-    <input id="l-phone" class="w-full bg-black p-3 rounded-xl text-sm mb-4 border border-[#ff0000]" placeholder="Your WhatsApp 0755...">
-    
-    <button onclick="startLive()" class="w-full bg-[#ff0000] text-white font-black py-4 rounded-xl">🔴 GO LIVE NOW</button>
-    <p class="text-[10px] text-zinc-500 mt-3">By going live you agree to Sannlas terms. No adult content.</p>
-  </div>
-  
-  <div class="mt-5 bg-zinc-900 rounded-2xl p-4">
-    <h3 class="font-bold text-sm mb-2">MY PREVIOUS LIVES</h3>
-    <p class="text-xs text-zinc-500 text-center py-6">No lives yet. Go live to start selling!</p>
-  </div>
+<div class="bg-zinc-900 rounded-2xl p-5">
+<h2 class="font-black text-lg text-center">START LIVE SELLING</h2><p class="text-xs text-zinc-400 text-center mb-4">Real video - viewers see your camera!</p>
+<input id="l-title" class="w-full bg-black p-3 rounded-xl text-sm mb-3" placeholder="Live Title e.g. Shoes 50% OFF">
+<input id="l-desc" class="w-full bg-black p-3 rounded-xl text-sm mb-3" placeholder="Description (optional)">
+<select id="l-type" class="w-full bg-black p-3 rounded-xl text-sm mb-3"><option value="shopping">🛒 Live Shopping</option><option value="social">💬 Social Live</option><option value="tv">📺 SANNLAS TV</option></select>
+<select id="l-cat" class="w-full bg-black p-3 rounded-xl text-sm mb-3"><option>Shoes</option><option>Bags</option><option>Electronics</option><option>Fashion</option><option>All Products</option></select>
+<input id="l-phone" class="w-full bg-black p-3 rounded-xl text-sm mb-4 border border-[#ff0000]" placeholder="WhatsApp 0755...">
+<button onclick="startLive()" class="w-full bg-[#ff0000] font-black py-4 rounded-xl">🔴 GO LIVE NOW</button>
+<p class="text-[10px] text-zinc-500 mt-3 text-center">No adult / scam content. AI moderates titles + chat.</p>
 </div>
-
+<div class="mt-5 bg-zinc-900 rounded-2xl p-4"><h3 class="font-bold text-sm mb-2">MY LIVES</h3><div id="my-lives"></div></div>
+</div>
+<div id="studio-view" class="hidden fixed inset-0 z-50 bg-black flex flex-col">
+<div class="flex justify-between p-3 bg-black/80"><span class="bg-red-600 px-3 py-1 rounded-full text-xs font-black">🔴 LIVE • <span id="studio-viewers">0</span> watching</span><button onclick="endStudio()" class="bg-white text-black px-4 py-1 rounded-full text-xs font-black">END LIVE</button></div>
+<div class="flex-1 relative bg-zinc-900"><video id="my-video" autoplay muted playsinline></video><div class="absolute bottom-3 left-3 bg-black/70 px-3 py-1 rounded-full text-xs" id="studio-title"></div></div>
+<div class="p-3 bg-zinc-900 flex gap-2 justify-center">
+<button id="btn-cam" onclick="toggleCam()" class="bg-zinc-700 px-4 py-3 rounded-full text-sm">📹 Cam ON</button>
+<button id="btn-mic" onclick="toggleMic()" class="bg-zinc-700 px-4 py-3 rounded-full text-sm">🎤 Mic ON</button>
+<button onclick="switchCamera()" class="bg-zinc-700 px-4 py-3 rounded-full text-sm">🔄 Flip</button>
+<button onclick="toggleStudioChat()" class="bg-zinc-700 px-4 py-3 rounded-full text-sm">💬 Chat</button>
+</div>
+<div id="studio-chat" class="hidden h-48 bg-zinc-900 border-t border-white/10 p-3 overflow-y-auto"></div>
+<div class="p-3 bg-zinc-900 flex gap-2"><input id="studio-msg" class="flex-1 bg-black p-3 rounded-xl text-sm" placeholder="Reply to viewers..."><button onclick="sendStudioMsg()" class="bg-red-600 px-4 rounded-xl font-bold">Send</button></div>
+</div>
+<div id="viewer-view" class="hidden fixed inset-0 z-50 bg-black flex flex-col">
+<div class="flex justify-between p-3"><span class="bg-red-600 px-3 py-1 rounded-full text-xs font-black">🔴 LIVE • <span id="viewer-count">0</span></span><button onclick="leaveViewer()" class="bg-white text-black px-4 py-1 rounded-full text-xs font-black">✕ Close</button></div>
+<div class="flex-1 relative bg-zinc-900"><video id="watch-video" autoplay playsinline controls></video><div id="hearts"></div><div class="absolute top-2 left-2 bg-black/70 px-3 py-1 rounded-full text-xs" id="viewer-title"></div></div>
+<div class="flex gap-2 p-2 justify-center bg-zinc-900"><button onclick="sendLike()" class="bg-pink-600 px-6 py-2 rounded-full font-bold">❤️ Like</button><button onclick="shareLive()" class="bg-zinc-700 px-6 py-2 rounded-full font-bold">🔗 Share</button></div>
+<div id="viewer-chat" class="h-44 bg-zinc-900 p-3 overflow-y-auto text-sm"></div>
+<div class="p-3 bg-zinc-900 flex gap-2"><input id="viewer-msg" class="flex-1 bg-black p-3 rounded-xl text-sm" placeholder="Say something..."><button onclick="sendViewerMsg()" class="bg-red-600 px-4 rounded-xl font-bold">Send</button></div>
+</div>
 <script>
-function switchTab(t){
-  document.getElementById('watch-view').classList.toggle('hidden',t!=='watch');
-  document.getElementById('go-view').classList.toggle('hidden',t!=='go');
-  document.getElementById('btn-watch').className=t==='watch'?'flex-1 py-4 font-bold text-sm tab-active':'flex-1 py-4 font-bold text-sm text-zinc-400';
-  document.getElementById('btn-go').className=t==='go'?'flex-1 py-4 font-bold text-sm tab-active':'flex-1 py-4 font-bold text-sm text-zinc-400';
+let myUser=JSON.parse(localStorage.getItem('sannlas_user')||localStorage.getItem('user')||'{}');
+let myEmail=(myUser.email||'').toLowerCase();let myName=myUser.name||myUser.business||'Seller';
+let curFilter='';let curLive=null;let room=null;let localTrack=null;let camOn=true;let micOn=true;let facing='user';let chatTimer=null;let lastChatId=0;let pendingStream=null;
+function switchTab(t){document.getElementById('watch-view').classList.toggle('hidden',t!=='watch');document.getElementById('go-view').classList.toggle('hidden',t!=='go');document.getElementById('btn-watch').className=t==='watch'?'flex-1 py-4 font-bold text-sm tab-active':'flex-1 py-4 font-bold text-sm text-zinc-400';document.getElementById('btn-go').className=t==='go'?'flex-1 py-4 font-bold text-sm tab-active':'flex-1 py-4 font-bold text-sm text-zinc-400';if(t==='watch')loadLives();else loadMyLives();}
+function filterType(t){curFilter=t;loadLives();}
+async function loadLives(){try{let r=await fetch('/api/live/active?type='+curFilter);let d=await r.json();let lives=d.lives||[];document.getElementById('cnt').innerText=lives.length+' LIVE';if(!lives.length){document.getElementById('live-grid').innerHTML='<p class="col-span-2 text-center text-zinc-500 py-10">No live now. Be first!</p>';return;}document.getElementById('live-grid').innerHTML=lives.map(l=>`<div class="bg-zinc-900 rounded-2xl overflow-hidden border border-white/10"><div class="relative h-48 bg-zinc-800 flex items-center justify-center"><span class="absolute top-2 left-2 bg-red-600 text-white text-[10px] px-2 py-1 rounded-full font-black">🔴 LIVE • ${l.viewers||0}</span><span class="text-4xl">📹</span></div><div class="p-2"><p class="text-xs font-bold truncate">${l.title}</p><p class="text-[10px] text-zinc-400">${l.owner_name||'Seller'} • ❤️ ${l.likes||0}</p><button onclick="joinViewer('${l.id}')" class="w-full bg-[#ff0000] text-[10px] py-2 rounded-full mt-2 font-bold">JOIN LIVE</button></div></div>`).join('');}catch(e){}}
+async function startLive(){
+  if(!myEmail){alert('Login first!');return;}
+  let title=document.getElementById('l-title').value||'Live Selling';let desc=document.getElementById('l-desc').value;let type=document.getElementById('l-type').value;let cat=document.getElementById('l-cat').value;let phone=document.getElementById('l-phone').value;
+  if(!phone){alert('Add WhatsApp');return;}
+  // CAMERA FIRST - in same tap = browser allows!
+  try{pendingStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:facing},audio:true});}
+  catch(e){
+    alert('❌ Camera blocked!\\nError: '+e.name+' - '+e.message+'\\n\\n1. Check Windows Camera Privacy is ON\\n2. Edge Site Settings -> Camera -> Allow\\n3. Close Zoom/Teams if using camera\\n4. Refresh & try again');
+    return;
+  }
+  let r=await fetch('/api/live/start',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:myEmail,name:myName,title,description:desc,category:cat,type,phone})});
+  let res=await r.json();if(!res.success){if(pendingStream)pendingStream.getTracks().forEach(t=>t.stop());alert(res.message);return;}
+  curLive=res.live;openStudio(res.livekit_url,res.token,res.live);
 }
-function startLive(){
-  let title=document.getElementById('l-title').value||'Live Selling';
-  alert('🔴 LIVE STARTED Boss!\nTitle: '+title+'\nViewers will join now! Share link to WhatsApp!');
-}
-</script>
-</body>
-</html>
+async function openStudio(url,token,live){document.getElementById('studio-view').classList.remove('hidden');document.getElementById('studio-title').innerText=live.title;try{room=new LivekitClient.Room({adaptiveStream:true,dynacast:true});await room.connect(url,token);let stream=pendingStream||await navigator.mediaDevices.getUserMedia({video:{facingMode:facing},audio:true});localTrack=stream;let v=document.getElementById('my-video');v.srcObject=stream;v.play();await room.localParticipant.publishTrack(stream.getVideoTracks()[0]);await room.localParticipant.publishTrack(stream.getAudioTracks()[0]);}catch(e){alert('LiveKit error: '+e.message);}}
+async function toggleCam(){if(!localTrack)return;camOn=!camOn;localTrack.getVideoTracks().forEach(t=>t.enabled=camOn);document.getElementById('btn-cam').innerText=camOn?'📹 Cam ON':'📹 Cam OFF';}
+async function toggleMic(){if(!localTrack)return;micOn=!micOn;localTrack.getAudioTracks().forEach(t=>t.enabled=micOn);document.getElementById('btn-mic').innerText=micOn?'🎤 Mic ON':'🎤 Mic OFF';}
+async function switchCamera(){facing=facing==='user'?'environment':'user';if(localTrack){localTrack.getTracks().forEach(t=>t.stop());}try{let s=await navigator.mediaDevices.getUserMedia({video:{facingMode:facing},audio:false});let v=document.getElementById('my-video');let oldV=localTrack.getVideoTracks()[0];localTrack.removeTrack(oldV);localTrack.addTrack(s.getVideoTracks()[0]);v.srcObject=localTrack;if(room){await room.localParticipant.unpublishTrack(oldV);await room.localParticipant.publishTrack(s.getVideoTracks()[0]);}}catch(e){alert(e.message);}}
+async function endStudio(){if(!confirm('End live?'))return;if(room)await room.disconnect();if(localTrack)localTrack.getTracks().forEach(t=>t.stop());document.getElementById('studio-view').classList.add('hidden');await fetch('/api/live/end/'+curLive.id,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:myEmail})});loadMyLives();loadLives();}
+function toggleStudioChat(){document.getElementById('studio-chat').classList.toggle('hidden');}
+async function sendStudioMsg(){let t=document.getElementById('studio-msg').value;if(!t)return;await sendComment(curLive.id,t);document.getElementById('studio-msg').value='';}
+async function joinViewer(id){let r=await fetch('/api/live/join/'+id,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:myEmail||'guest',name:myName})});let res=await r.json();if(!res.success){alert(res.message);return;}curLive=res.live;document.getElementById('viewer-view').classList.remove('hidden');document.getElementById('viewer-title').innerText=res.live.title;document.getElementById('viewer-count').innerText=res.live.viewers;renderComments(res.comments||[],'viewer-chat');try{room=new LivekitClient.Room({adaptiveStream:true});room.on(LivekitClient.RoomEvent.TrackSubscribed,(track)=>{if(track.kind==='video'){track.attach(document.getElementById('watch-video'));}if(track.kind==='audio'){track.attach(document.createElement('audio'));}});await room.connect(res.livekit_url,res.token);}catch(e){console.log(e);}startChatPoll();}
+function startChatPoll(){if(chatTimer)clearInterval(chatTimer);chatTimer=setInterval(async()=>{if(!curLive)return;let r=await fetch('/api/live/comments/'+curLive.id+'?after='+lastChatId);let d=await r.json();if(d.comments&&d.comments.length){d.comments.forEach(c=>{lastChatId=Math.max(lastChatId,c.id);});renderComments(d.comments,'viewer-chat',true);renderComments(d.comments,'studio-chat',true);}},2000);}
+function renderComments(list,elId,append){let el=document.getElementById(elId);if(!el)return;let html=list.map(c=>`<p><b>${c.name}:</b> ${c.text}</p>`).join('');if(append)el.innerHTML+=html;else el.innerHTML=html;el.scrollTop=el.scrollHeight;}
+async function sendComment(liveId,text){let r=await fetch('/api/live/comment/'+liveId,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:myEmail||'guest',name:myName,text})});let d=await r.json();if(!d.success)alert(d.message);return d;}
+async function sendViewerMsg(){let t=document.getElementById('viewer-msg').value;if(!t)return;let d=await sendComment(curLive.id,t);if(d.success){renderComments([d.comment],'viewer-chat',true);document.getElementById('viewer-msg').value='';}}
+async function sendLike(){if(!curLive)return;await fetch('/api/live/like/'+curLive.id,{method:'POST'});let h=document.createElement('div');h.className='heart';h.innerText='❤️';document.getElementById('hearts').appendChild(h);setTimeout(()=>h.remove(),1500);}
+function shareLive(){if(!curLive)return;navigator.clipboard.writeText('https://sannlas.store/live/'+curLive.id);alert('Link copied! Share it!');}
+async function leaveViewer(){if(room)await room.disconnect();if(chatTimer)clearInterval(chatTimer);if(curLive)await fetch('/api/live/leave/'+curLive.id,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:myEmail||'guest'})});document.getElementById('viewer-view').classList.add('hidden');loadLives();}
+async function loadMyLives(){if(!myEmail)return;let r=await fetch('/api/live/my?email='+encodeURIComponent(myEmail));let d=await r.json();let lives=d.lives||[];if(!lives.length){document.getElementById('my-lives').innerHTML='<p class="text-xs text-zinc-500 text-center py-6">No lives yet.</p>';return;}document.getElementById('my-lives').innerHTML=lives.map(l=>`<div class="bg-black rounded-xl p-3 flex justify-between mb-2"><div><p class="text-xs font-bold">${l.title}</p><p class="text-[10px] text-zinc-400">${l.status} • ${l.viewers||0} viewers • ❤️ ${l.likes||0}</p></div>${l.status=='LIVE'?`<button onclick="endMyLive('${l.id}')" class="text-[10px] bg-red-600 px-3 py-1 rounded-full">END</button>`:''}</div>`).join('');}
+async function endMyLive(id){await fetch('/api/live/end/'+id,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:myEmail})});loadMyLives();loadLives();}
+loadLives();
+</script></body></html>
