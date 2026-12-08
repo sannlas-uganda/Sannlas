@@ -1,6 +1,7 @@
 # ============================================================
-# SANNLAS REELS - CLEAN VERSION
+# SANNLAS REELS - CLEAN VERSION - STEP 3 REWRITE
 # Works with: sannlas_reels_centre.py (AI Moderation)
+# + sannlas_detector.py (Combined: Scam + Porn + Copyright)
 # ============================================================
 import os, traceback, json, time, re, random
 from flask import Blueprint, request, jsonify, render_template, send_from_directory, redirect
@@ -110,7 +111,6 @@ def ensure_reels_table():
             created TIMESTAMP DEFAULT NOW()
         )
     """)
-    # All extra columns - including AI Moderation columns
     columns = [
         ('views', 'INT DEFAULT 0'),
         ('shares', 'INT DEFAULT 0'),
@@ -123,7 +123,6 @@ def ensure_reels_table():
         ('agent_email', "TEXT DEFAULT ''"),
         ('as_shop', "TEXT DEFAULT ''"),
         ('is_agent_upload', 'INT DEFAULT 0'),
-        # --- AI MODERATION COLUMNS ---
         ('status', "TEXT DEFAULT 'published'"),
         ('risk_score', 'INT DEFAULT 0'),
         ('risk_category', "TEXT DEFAULT 'low'"),
@@ -161,32 +160,46 @@ def ensure_reels_table():
     cur.close()
     conn.close()
 
-# ---------- AI HELPER - FIXED: BLOCK actually blocks! ----------
-def run_ai_moderation(caption, product_id, seller_email=""):
+# ---------- AI HELPER - STEP 3 REWRITE: COMBINED DETECTOR ----------
+def run_ai_moderation(caption, product_id, seller_email="",
+                      video_url="", description="", hashtags="",
+                      video_filename="", audio_text="", frame_text=""):
     """
+    STEP 3: Combined Detector - Scam + Porn + Copyright
+    Checks: Caption + Description + Hashtags + Video URL + Filename + Audio + Frame Text
     Returns: (status, score, category, reason)
     Score 0-20 = Published | 21-40 = Pending | 41-70 = Pending (You check) | 71-100 = Rejected
     """
     try:
         from sannlas_reels_centre import ai_score_reel, get_settings
         # AI returns 6 values: score, cat, reason, action, conf, checks
-        score, cat, reason, action, conf, checks = ai_score_reel(caption, product_id, "", seller_email)
+        # STEP 3 FIX: Pass video_url + filename + description + hashtags - was "" before!
+        score, cat, reason, action, conf, checks = ai_score_reel(
+            caption=caption,
+            product_id=product_id,
+            video_url=video_url,
+            seller_email=seller_email,
+            description=description,
+            hashtags=hashtags,
+            video_filename=video_filename,
+            audio_text=audio_text,
+            frame_text=frame_text
+        )
         mode = get_settings().get('publishing_mode', 'hybrid')
 
         # Mode B: Manual - EVERYTHING goes to you, AI never auto-publishes
         if mode == 'manual':
             return 'pending_review', score, cat, reason + " | Mode B: Manual - Waiting for Boss"
 
-        # Mode A: AI Auto - AI decides everything
-        # Mode C: Hybrid - Same as Auto, but Trusted sellers auto, others pending (for now same as Auto)
+        # Mode A: AI Auto / Mode C: Hybrid
         if action == 'block':
-            status = 'rejected'  # ← FIXED! Was 'published' before!
+            status = 'rejected'
         elif action == 'auto_approve':
             status = 'published'
         elif action in ['human_review', 'extra_check']:
             status = 'pending_review'
         else:
-            status = 'pending_review'  # Unknown = YOU decide, never auto-publish
+            status = 'pending_review'
 
         # Uncertain Zone 35-45 - AI is not sure, YOU must decide!
         if 35 <= score <= 45:
@@ -195,7 +208,8 @@ def run_ai_moderation(caption, product_id, seller_email=""):
         return status, score, cat, reason
     except Exception as e:
         print("AI moderation fallback:", e)
-        return 'pending_review', 0, 'low', 'AI fallback - Needs human check'
+        traceback.print_exc()
+        return 'pending_review', 50, 'high', 'AI fallback - Needs human check'
 
 # ---------- SCORE FOR FEED ----------
 def calc_reel_score(reel, viewer_email='', followed_set=None, liked_categories=None):
@@ -265,8 +279,6 @@ def reels_feed():
         viewer_email = (request.args.get('user_email') or request.args.get('email') or '').lower().strip()
         page = int(request.args.get('page') or 1)
         limit = int(request.args.get('limit') or 20)
-
-        # Fast path for first 2
         if page == 1 and limit <= 2:
             conn = get_conn()
             cur = conn.cursor()
@@ -297,13 +309,11 @@ def reels_feed():
                 reel['buy_link'] = reel['product_link']
                 reel['promote_link'] = reel['product_link']
             return jsonify(data)
-
         products_map = load_products_json()
         shops_map = load_shops_map()
         now = time.time()
         cache_key = viewer_email or 'guest'
         use_cache = (now - _feed_cache.get('time', 0) < 10 and _feed_cache.get('key') == cache_key and _feed_cache.get('data'))
-
         if use_cache:
             final = _feed_cache['data']
             followed_set = _feed_cache.get('followed', set())
@@ -338,13 +348,11 @@ def reels_feed():
             data = [dict(zip(cols, r)) for r in rows]
             cur.close()
             conn.close()
-
             scored = []
             for reel in data:
                 reel['algo_score'] = calc_reel_score(reel, viewer_email, followed_set, liked_categories)
                 scored.append(reel)
             scored.sort(key=lambda x: x['algo_score'], reverse=True)
-
             final = []
             last_shop = ''
             skipped = []
@@ -364,10 +372,8 @@ def reels_feed():
             _feed_cache['time'] = now
             _feed_cache['key'] = cache_key
             _feed_cache['followed'] = followed_set
-
         start = (page - 1) * limit
         page_data = final[start:start + limit]
-
         for reel in page_data:
             try:
                 pid = str(reel.get('product_id') or '').strip()
@@ -391,7 +397,6 @@ def reels_feed():
                 reel['views'] = int(reel.get('views') or 0)
                 reel['shares'] = int(reel.get('shares') or 0)
                 reel['comments_count'] = int(reel.get('comments_count') or 0)
-
                 product_data = products_map.get(pid) if pid else None
                 real_price = 0
                 if product_data:
@@ -406,7 +411,6 @@ def reels_feed():
                         real_price = 0
                 reel['price'] = real_price
                 reel['product_price'] = real_price
-
                 raw_coins = 3
                 if product_data:
                     raw_coins = product_data.get('promo_coins') or product_data.get('promo_commission') or 3
@@ -504,7 +508,6 @@ def upload_reel_to_yotta():
         f = request.files.get('video') or request.files.get('file') or request.files.get('reel')
         if not f or not f.filename:
             return jsonify({'success': False, 'error': 'No video file sent!'}), 400
-
         f.seek(0, os.SEEK_END)
         file_size = f.tell()
         f.seek(0)
@@ -513,24 +516,21 @@ def upload_reel_to_yotta():
             return jsonify({'success': False, 'error': 'Too big! Max 50MB Boss! Compress with CapCut and try again.'}), 400
         if file_size == 0:
             return jsonify({'success': False, 'error': 'Empty file!'}), 400
-
         ext = (f.filename.rsplit('.', 1)[-1] if '.' in f.filename else '').lower()
         if ext not in ['mp4', 'mov', 'webm', 'mkv', 'm4v']:
             return jsonify({'success': False, 'error': 'Only MP4 / MOV video allowed!'}), 400
-
+        # STEP 3: Save original filename BEFORE Yotta - AI checks it!
+        video_filename = f.filename or ''
         video_url = save_reel_to_yottasrc(f, "reel")
-
         as_shop = (request.form.get('as_shop') or '').strip()
         agent_phone = (request.form.get('agent_phone') or '').strip()
         agent_email = (request.form.get('agent_email') or '').lower().strip()
         is_agent = (request.form.get('is_agent_upload') == '1' or bool(as_shop))
-
         user_email = (request.form.get('user_email') or request.form.get('email') or '').lower().strip()
         if not user_email and not is_agent:
             return jsonify({'success': False, 'error': 'login first!'}), 400
         if not user_email:
             user_email = agent_email or 'agent@sannlas.store'
-
         if is_agent and as_shop:
             shop_slug = clean_slug(as_shop)
             shop_name = as_shop
@@ -560,7 +560,6 @@ def upload_reel_to_yotta():
             user_name = request.form.get('user_name') or (user_email.split('@')[0] if user_email else 'SANNLAS USER')
             shop_name = request.form.get('shop_name') or user_name or 'SANNLAS SHOP'
             shop_slug = clean_slug(request.form.get('shop_slug') or shop_name)
-
         caption = request.form.get('caption') or request.form.get('product_name') or 'New Reel 🔥'
         product_id = request.form.get('product_id') or ''
         category = request.form.get('category') or ''
@@ -568,11 +567,17 @@ def upload_reel_to_yotta():
         location = request.form.get('location') or ''
         price = str(request.form.get('price') or '')
         promo_link = request.form.get('promo_link') or ''
-
-               # --- AI MODERATION - Now with seller email ---
-        new_status, ai_score, ai_cat, ai_reason = run_ai_moderation(caption, product_id, user_email)
-
-        # --- INSERT ---
+        description = request.form.get('description') or caption
+        # --- AI MODERATION - STEP 3: Now with video_url + filename + description + hashtags ---
+        new_status, ai_score, ai_cat, ai_reason = run_ai_moderation(
+            caption, product_id, user_email,
+            video_url=video_url,
+            description=description,
+            hashtags=hashtags,
+            video_filename=video_filename,
+            audio_text=request.form.get('audio_text') or '',
+            frame_text=request.form.get('frame_text') or ''
+        )
         conn = get_conn()
         cur = conn.cursor()
         cur.execute("""
@@ -591,7 +596,7 @@ def upload_reel_to_yotta():
             ) RETURNING id
         """, (
             user_email, user_name, shop_name, shop_slug,
-            caption, caption, product_id, video_url,
+            caption, description, product_id, video_url,
             category, hashtags, location, price, promo_link, promo_link,
             agent_phone, agent_email, as_shop, (1 if is_agent else 0),
             new_status, ai_score, ai_cat, ai_reason
@@ -600,11 +605,9 @@ def upload_reel_to_yotta():
         conn.commit()
         cur.close()
         conn.close()
-
         _feed_cache['data'] = []
         _feed_cache['time'] = 0
         return jsonify({'success': True, 'id': new_id, 'video_url': video_url, 'status': new_status})
-
     except Exception as e:
         print("YOTTA UPLOAD ERROR:", e)
         traceback.print_exc()
@@ -621,18 +624,15 @@ def save_reel_url():
             return jsonify({'success': False, 'error': 'video_url missing'}), 400
         if 'cloudinary' in video_url.lower() or 'res.cloudinary' in video_url.lower():
             return jsonify({'success': False, 'error': 'Cloudinary blocked! Use /api/sannlas/reels/upload - YottaSrc only!'}), 400
-
         as_shop = (d.get('as_shop') or '').strip()
         agent_phone = (d.get('agent_phone') or '').strip()
         agent_email = (d.get('agent_email') or '').lower().strip()
         is_agent = (str(d.get('is_agent_upload')) == '1' or bool(as_shop))
-
         user_email = (d.get('user_email') or d.get('email') or '').lower().strip()
         if not user_email and not is_agent:
             return jsonify({'success': False, 'error': 'login first!'}), 400
         if not user_email:
             user_email = agent_email or 'agent@sannlas.store'
-
         if is_agent and as_shop:
             shop_slug = clean_slug(as_shop)
             shop_name = as_shop
@@ -653,7 +653,6 @@ def save_reel_url():
             user_name = d.get('user_name') or (user_email.split('@')[0] if user_email else 'SANNLAS USER')
             shop_name = d.get('shop_name') or user_name or 'SANNLAS SHOP'
             shop_slug = clean_slug(d.get('shop_slug') or shop_name)
-
         caption = d.get('caption') or d.get('product_name') or 'New Reel 🔥'
         product_id = d.get('product_id') or ''
         category = d.get('category') or ''
@@ -661,11 +660,19 @@ def save_reel_url():
         location = d.get('location') or ''
         price = str(d.get('price') or '')
         promo_link = d.get('promo_link') or ''
-
-               # --- AI MODERATION - Now with seller email ---
-        new_status, ai_score, ai_cat, ai_reason = run_ai_moderation(caption, product_id, user_email)
-
-        # --- INSERT ---
+        description = d.get('description') or caption
+        # STEP 3: Filename from URL - e.g. https://.../tiktok_dirtyincome.mp4 -> tiktok_dirtyincome.mp4
+        video_filename = d.get('video_filename') or video_url.split('/')[-1].split('?')[0] or ''
+        # --- AI MODERATION - STEP 3: Now with video_url + filename ---
+        new_status, ai_score, ai_cat, ai_reason = run_ai_moderation(
+            caption, product_id, user_email,
+            video_url=video_url,
+            description=description,
+            hashtags=hashtags,
+            video_filename=video_filename,
+            audio_text=d.get('audio_text') or '',
+            frame_text=d.get('frame_text') or ''
+        )
         conn = get_conn()
         cur = conn.cursor()
         cur.execute("""
@@ -684,7 +691,7 @@ def save_reel_url():
             ) RETURNING id
         """, (
             user_email, user_name, shop_name, shop_slug,
-            caption, caption, product_id, video_url,
+            caption, description, product_id, video_url,
             category, hashtags, location, price, promo_link, promo_link,
             agent_phone, agent_email, as_shop, (1 if is_agent else 0),
             new_status, ai_score, ai_cat, ai_reason
@@ -693,11 +700,9 @@ def save_reel_url():
         conn.commit()
         cur.close()
         conn.close()
-
         _feed_cache['data'] = []
         _feed_cache['time'] = 0
         return jsonify({'success': True, 'id': new_id, 'video_url': video_url, 'status': new_status})
-
     except Exception as e:
         print("SAVE-URL ERROR:", e)
         traceback.print_exc()
