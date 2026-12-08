@@ -6,7 +6,7 @@
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 <style>
 .tab-active{border-bottom:3px solid #ff0000;color:#ff0000}
-#my-video,#watch-video{width:100%;height:100%;object-fit:cover;background:#000}
+#my-video,#watch-video,#watch-video-social{width:100%;height:100%;object-fit:cover;background:#000}
 .heart{animation:floatUp 1.5s forwards;position:absolute;bottom:80px;right:20px;font-size:28px;pointer-events:none}
 @keyframes floatUp{to{transform:translateY(-200px);opacity:0}}
 /* ===== LIVE SHOPPING UI - PHONE ===== */
@@ -32,6 +32,23 @@
 .shop-nav{position:absolute;bottom:0;left:0;right:0;display:flex;justify-content:space-around;background:#000;padding:10px 2px 14px;z-index:30;border-top:1px solid #333}
 .shop-nav button{background:none;border:none;color:#fff;font-size:11px;line-height:1.2}
 .shop-nav button span{background:red;font-size:9px;padding:1px 4px;border-radius:10px}
+/* ===== ✅ INSERT 1 - SOCIAL LIVE CSS - PASTE HERE ===== */
+.social-wrap{position:absolute;inset:0;background:#000;color:#fff;overflow:hidden;display:flex;flex-direction:column}
+.social-header{padding:10px;display:flex;align-items:center;gap:10px}
+.social-tabs{display:flex;gap:8px;padding:0 10px 10px;overflow-x:auto}
+.social-tabs button{white-space:nowrap;padding:8px 14px;border-radius:20px;background:#222;font-size:12px;font-weight:700;color:#fff;border:none}
+.social-tabs button.active{background:#FFCC02;color:#000}
+.social-main{flex:1;display:flex;gap:6px;padding:0 8px;min-height:0}
+.social-host{flex:1.4;position:relative;border-radius:16px;overflow:hidden;background:#222}
+.social-guests{flex:1;display:flex;flex-direction:column;gap:6px}
+.social-guest{flex:1;position:relative;border-radius:12px;overflow:hidden;background:#222}
+.social-guest img{width:100%;height:100%;object-fit:cover}
+.social-guest-name{position:absolute;bottom:6px;left:6px;background:rgba(0,0,0,.65);padding:3px 8px;border-radius:12px;font-size:11px}
+.social-chat{height:130px;overflow:hidden;padding:8px 10px;font-size:12px}
+.social-chat div{background:rgba(255,255,255,.08);padding:5px 8px;border-radius:10px;margin-bottom:4px}
+.social-topic{margin:0 10px 8px;background:linear-gradient(90deg,#2a0a4a,#4a0a2a);border-radius:14px;padding:10px;display:flex;justify-content:space-between;align-items:center}
+.social-nav{display:flex;justify-content:space-around;background:#000;padding:10px 2px 14px;border-top:1px solid #333}
+.social-nav button{background:none;border:none;color:#fff;font-size:11px}
 </style>
 </head><body class="bg-black text-white min-h-screen">
 <div class="sticky top-0 z-20 bg-black/90 p-4 flex items-center gap-3 border-b border-white/10">
@@ -61,7 +78,6 @@
 </div>
 <div class="mt-5 bg-zinc-900 rounded-2xl p-4"><h3 class="font-bold text-sm mb-2">MY LIVES</h3><div id="my-lives"></div></div>
 </div>
-<!-- STUDIO - HOST - KEEP AS IS -->
 <div id="studio-view" class="hidden fixed inset-0 z-50 bg-black flex flex-col">
 <div class="flex justify-between p-3 bg-black/80"><span class="bg-red-600 px-3 py-1 rounded-full text-xs font-black">🔴 LIVE • <span id="studio-viewers">0</span> watching</span><button onclick="endStudio()" class="bg-white text-black px-4 py-1 rounded-full text-xs font-black">END LIVE</button></div>
 <div class="flex-1 relative bg-zinc-900"><video id="my-video" autoplay muted playsinline></video><div class="absolute bottom-3 left-3 bg-black/70 px-3 py-1 rounded-full text-xs" id="studio-title"></div></div>
@@ -74,7 +90,6 @@
 <div id="studio-chat" class="hidden h-48 bg-zinc-900 border-t border-white/10 p-3 overflow-y-auto"></div>
 <div class="p-3 bg-zinc-900 flex gap-2"><input id="studio-msg" class="flex-1 bg-black p-3 rounded-xl text-sm" placeholder="Reply to viewers..."><button onclick="sendStudioMsg()" class="bg-red-600 px-4 rounded-xl font-bold">Send</button></div>
 </div>
-<!-- VIEWER - LIVE SHOPPING - NEW UI ALL FUNCTIONS -->
 <div id="viewer-view" class="hidden fixed inset-0 z-50 bg-black flex flex-col">
 <div class="shop-live-wrap">
 <video id="watch-video" autoplay playsinline></video>
@@ -92,6 +107,19 @@
 <div class="shop-nav"><button onclick="alert('Shop - Coming Soon')">🛍️<br>Shop</button><button onclick="alert('Products - Coming Soon')">⊞<br>Products</button><button onclick="alert('Live TV - Coming Soon')">📺<br>Live TV</button><button onclick="alert('Invite - Coming Soon')">👥<br>Invite</button><button onclick="alert('Gifts - Coming Soon')">🎁<span>99+</span><br>Gifts</button><button onclick="shareLive()">↗<br>Share</button><button onclick="alert('More - Coming Soon')">•••<br>More</button><button onclick="sendLike()">❤️</button></div>
 </div>
 </div>
+<!-- ✅ INSERT 2 - SOCIAL LIVE VIEWER - PASTE HERE - AFTER viewer-view, BEFORE <script> -->
+<div id="viewer-social-view" class="hidden fixed inset-0 z-50 bg-black flex flex-col">
+<div class="social-wrap">
+<div class="social-header"><div class="shop-logo">S</div><div class="flex-1"><div class="font-black text-sm">SANNLAS <span style="color:#FFCC02">SOCIAL LIVE</span> ✓</div><small class="text-[11px] text-zinc-300">Connect • Share • Grow</small></div><button onclick="alert('Search - Coming Soon')">🔍</button><button onclick="alert('Notifications - Coming Soon')">🔔<span style="background:red;padding:1px 5px;border-radius:10px;font-size:10px">12</span></button><img src="https://via.placeholder.com/32" style="width:32px;height:32px;border-radius:50%"></div>
+<div class="social-tabs"><button class="active">👥 Social Live</button><button onclick="alert('Communities - Coming Soon')">👥 Communities</button><button onclick="alert('Trending - Coming Soon')">🔥 Trending</button><button onclick="alert('My Room - Coming Soon')">🏠 My Room</button></div>
+<div class="social-main"><div class="social-host"><video id="watch-video-social" autoplay playsinline></video><span style="position:absolute;top:8px;left:8px;background:red;padding:4px 8px;border-radius:12px;font-size:11px;font-weight:900">▶ LIVE &nbsp; 👁️ <span id="social-viewers">4.8K</span></span><div style="position:absolute;bottom:8px;left:8px;background:rgba(0,0,0,.65);padding:4px 10px;border-radius:12px;font-size:12px">👑 Host<br><b>Sannlas Official ✓</b></div></div><div class="social-guests"><button onclick="alert('Invite Guest - Coming Soon')" style="background:#222;color:#fff;padding:8px;border-radius:12px;font-size:12px;border:none">👤+ Invite Guest</button><div class="social-guest"><img src="https://via.placeholder.com/150"><div class="social-guest-name">🎤 David Tech</div><span style="position:absolute;top:6px;right:6px;background:#fff;color:#000;width:22px;height:22px;border-radius:50%;display:grid;place-items:center">+</span></div><div class="social-guest"><img src="https://via.placeholder.com/150"><div class="social-guest-name">🎤 Rita Fashion</div><span style="position:absolute;top:6px;right:6px;background:#fff;color:#000;width:22px;height:22px;border-radius:50%;display:grid;place-items:center">+</span></div><div class="social-guest"><img src="https://via.placeholder.com/150"><div class="social-guest-name">🎤 Brian UG</div><span style="position:absolute;top:6px;right:6px;background:#fff;color:#000;width:22px;height:22px;border-radius:50%;display:grid;place-items:center">+</span></div></div></div>
+<div style="position:relative"><div class="social-chat" id="social-chat"><div>👩 <b>Jane256</b> This is amazing! 😍</div><div>👨 <b>Moses Uganda</b> Can I buy this dress?</div><div>💎 <b>Top Fan AishaBeauty</b> 👏👏👏</div><div>👨 <b>Daniel</b> Great platform Sannlas! ❤️</div><div>👩 <b>Grace K</b> Love this show! 👍</div></div><div style="position:absolute;right:10px;bottom:0;font-size:22px">❤️ 💙 💛 👍</div></div>
+<div class="msg-bar-shop"><span onclick="alert('Emoji - Coming Soon')">😊</span><input id="social-msg" placeholder="Say something..."><button onclick="sendSocialMsg()" style="background:#2563eb;padding:8px 12px;border-radius:50%;font-weight:900;color:#fff;border:none">➤</button><button onclick="alert('Gift - Coming Soon')" style="background:none;border:none;color:#fff">🎁<br>Gift</button><button onclick="shareLive()" style="background:none;border:none;color:#fff">↗<br>Share</button><button onclick="alert('More - Coming Soon')" style="background:none;border:none;color:#fff">•••<br>More</button></div>
+<div class="social-topic"><div>📣 <b>⭐ Today's Topic:</b><br><b>Online Business Tips for Success</b></div><button onclick="alert('Join Discussion - Coming Soon')" style="background:#FFCC02;color:#000;padding:8px 12px;border-radius:20px;font-weight:900;font-size:12px;white-space:nowrap;border:none">Join Discussion →</button></div>
+<div class="social-nav"><button>🏠<br>Home</button><button>▶<br>Live</button><button>👥<br>Communities</button><button>🏆<br>Rankings</button><button>🛍️<br>Shop</button></div>
+<button onclick="leaveSocialViewer()" style="position:absolute;top:8px;right:8px;background:#fff;color:#000;width:30px;height:30px;border-radius:50%;font-weight:900;z-index:50;border:none">✕</button>
+</div>
+</div>
 <script>
 let myUser=JSON.parse(localStorage.getItem('sannlas_user')||localStorage.getItem('user')||'{}');
 let myEmail=(myUser.email||'').toLowerCase();let myName=myUser.name||myUser.business||'Seller';
@@ -107,14 +135,17 @@ async function switchCamera(){facing=facing==='user'?'environment':'user';if(loc
 async function endStudio(){if(!confirm('End live?'))return;if(room)await room.disconnect();if(localTrack)localTrack.getTracks().forEach(t=>t.stop());document.getElementById('studio-view').classList.add('hidden');await fetch('/api/live/end/'+curLive.id,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:myEmail})});loadMyLives();loadLives();}
 function toggleStudioChat(){document.getElementById('studio-chat').classList.toggle('hidden');}
 async function sendStudioMsg(){let t=document.getElementById('studio-msg').value;if(!t)return;await sendComment(curLive.id,t);document.getElementById('studio-msg').value='';}
-async function joinViewer(id){let r=await fetch('/api/live/join/'+id,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:myEmail||'guest',name:myName})});let res=await r.json();if(!res.success){alert(res.message);return;}curLive=res.live;document.getElementById('viewer-view').classList.remove('hidden');document.getElementById('viewer-title').innerText=res.live.title;document.getElementById('viewer-count').innerText=res.live.viewers;renderComments(res.comments||[],'viewer-chat');try{room=new LivekitClient.Room({adaptiveStream:true});room.on(LivekitClient.RoomEvent.TrackSubscribed,(track)=>{if(track.kind==='video'){track.attach(document.getElementById('watch-video'));}if(track.kind==='audio'){track.attach(document.createElement('audio'));}});await room.connect(res.livekit_url,res.token);}catch(e){console.log(e);}startChatPoll();}
-function startChatPoll(){if(chatTimer)clearInterval(chatTimer);chatTimer=setInterval(async()=>{if(!curLive)return;let r=await fetch('/api/live/comments/'+curLive.id+'?after='+lastChatId);let d=await r.json();if(d.comments&&d.comments.length){d.comments.forEach(c=>{lastChatId=Math.max(lastChatId,c.id);});renderComments(d.comments,'viewer-chat',true);renderComments(d.comments,'studio-chat',true);}},2000);}
+// ✅ INSERT 3 - NEW joinViewer - Chooses Shopping or Social by type
+async function joinViewer(id){let r=await fetch('/api/live/join/'+id,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:myEmail||'guest',name:myName})});let res=await r.json();if(!res.success){alert(res.message);return;}curLive=res.live;let isSocial=(res.live.type=='social');document.getElementById(isSocial?'viewer-social-view':'viewer-view').classList.remove('hidden');if(!isSocial){document.getElementById('viewer-title').innerText=res.live.title;document.getElementById('viewer-count').innerText=res.live.viewers;}else{document.getElementById('social-viewers').innerText=res.live.viewers;}renderComments(res.comments||[],isSocial?'social-chat':'viewer-chat');try{room=new LivekitClient.Room({adaptiveStream:true});room.on(LivekitClient.RoomEvent.TrackSubscribed,(track)=>{let vid=document.getElementById(isSocial?'watch-video-social':'watch-video');if(track.kind==='video'){track.attach(vid);}if(track.kind==='audio'){track.attach(document.createElement('audio'));}});await room.connect(res.livekit_url,res.token);}catch(e){console.log(e);}startChatPoll();}
+function startChatPoll(){if(chatTimer)clearInterval(chatTimer);chatTimer=setInterval(async()=>{if(!curLive)return;let r=await fetch('/api/live/comments/'+curLive.id+'?after='+lastChatId);let d=await r.json();if(d.comments&&d.comments.length){d.comments.forEach(c=>{lastChatId=Math.max(lastChatId,c.id);});let isSocial=curLive.type=='social';renderComments(d.comments,isSocial?'social-chat':'viewer-chat',true);renderComments(d.comments,'studio-chat',true);}},2000);}
 function renderComments(list,elId,append){let el=document.getElementById(elId);if(!el)return;let html=list.map(c=>`<p><b>${c.name}:</b> ${c.text}</p>`).join('');if(append)el.innerHTML+=html;else el.innerHTML=html;el.scrollTop=el.scrollHeight;}
 async function sendComment(liveId,text){let r=await fetch('/api/live/comment/'+liveId,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:myEmail||'guest',name:myName,text})});let d=await r.json();if(!d.success)alert(d.message);return d;}
 async function sendViewerMsg(){let t=document.getElementById('viewer-msg').value;if(!t)return;let d=await sendComment(curLive.id,t);if(d.success){renderComments([d.comment],'viewer-chat',true);document.getElementById('viewer-msg').value='';}}
+async function sendSocialMsg(){let t=document.getElementById('social-msg').value;if(!t)return;let d=await sendComment(curLive.id,t);if(d.success){renderComments([d.comment],'social-chat',true);document.getElementById('social-msg').value='';}}
 async function sendLike(){if(!curLive)return;await fetch('/api/live/like/'+curLive.id,{method:'POST'});let h=document.createElement('div');h.className='heart';h.innerText='❤️';document.getElementById('hearts').appendChild(h);setTimeout(()=>h.remove(),1500);}
 function shareLive(){if(!curLive)return;navigator.clipboard.writeText('https://sannlas.store/live/'+curLive.id);alert('Link copied! Share it!');}
 async function leaveViewer(){if(room)await room.disconnect();if(chatTimer)clearInterval(chatTimer);if(curLive)await fetch('/api/live/leave/'+curLive.id,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:myEmail||'guest'})});document.getElementById('viewer-view').classList.add('hidden');loadLives();}
+async function leaveSocialViewer(){if(room)await room.disconnect();if(chatTimer)clearInterval(chatTimer);if(curLive)await fetch('/api/live/leave/'+curLive.id,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:myEmail||'guest'})});document.getElementById('viewer-social-view').classList.add('hidden');loadLives();}
 async function loadMyLives(){if(!myEmail)return;let r=await fetch('/api/live/my?email='+encodeURIComponent(myEmail));let d=await r.json();let lives=d.lives||[];if(!lives.length){document.getElementById('my-lives').innerHTML='<p class="text-xs text-zinc-500 text-center py-6">No lives yet.</p>';return;}document.getElementById('my-lives').innerHTML=lives.map(l=>`<div class="bg-black rounded-xl p-3 flex justify-between mb-2"><div><p class="text-xs font-bold">${l.title}</p><p class="text-[10px] text-zinc-400">${l.status} • ${l.viewers||0} viewers • ❤️ ${l.likes||0}</p></div>${l.status=='LIVE'?`<button onclick="endMyLive('${l.id}')" class="text-[10px] bg-red-600 px-3 py-1 rounded-full">END</button>`:''}</div>`).join('');}
 async function endMyLive(id){await fetch('/api/live/end/'+id,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:myEmail})});loadMyLives();loadLives();}
 loadLives();
