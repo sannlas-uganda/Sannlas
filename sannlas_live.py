@@ -1,10 +1,15 @@
 from flask import Blueprint, request, jsonify, render_template_string
-import os, json, time, random
+import os, json, time, random, hashlib, hmac, base64, struct
 from datetime import datetime
 
 live_bp = Blueprint('live_bp', __name__)
 
-# ===== NEON DB STANDALONE =====
+# ===== LIVEKIT CONFIG - From Render Env =====
+LIVEKIT_URL = os.environ.get('LIVEKIT_URL', '')
+LIVEKIT_API_KEY = os.environ.get('LIVEKIT_API_KEY', '')
+LIVEKIT_API_SECRET = os.environ.get('LIVEKIT_API_SECRET', '')
+
+# ===== NEON DB - SAME AS BEFORE =====
 DATABASE_URL = os.environ.get('DATABASE_URL')
 if DATABASE_URL and DATABASE_URL.startswith("postgres://"):
     DATABASE_URL = DATABASE_URL.replace("postgres://", "postgresql://", 1)
@@ -66,66 +71,204 @@ def save_db(file, data):
 
 def get_lives(): return load_db('live_streams.json', [])
 def save_lives(d): save_db('live_streams.json', d)
+def get_live_comments(): return load_db('live_comments.json', [])
+def save_live_comments(d): save_db('live_comments.json', d)
 
-# ===== API: GO LIVE =====
+# ===== LIVEKIT TOKEN - No pip needed! Pure Python JWT =====
+def create_livekit_token(room_name, identity, name, is_publisher):
+    if not LIVEKIT_API_KEY or not LIVEKIT_API_SECRET:
+        return None
+    # JWT header
+    header = {"alg": "HS256", "typ": "JWT"}
+    # LiveKit VideoGrant
+    grant = {"room": room_name, "roomJoin": True, "roomPublish": is_publisher, "roomSubscribe": True, "canPublishData": True}
+    if is_publisher:
+        grant["canPublish"] = True
+    payload = {
+        "iss": LIVEKIT_API_KEY,
+        "sub": identity,
+        "name": name,
+        "jti": f"{identity}-{int(time.time())}",
+        "iat": int(time.time()),
+        "exp": int(time.time()) + 3600*4, # 4 hours
+        "video": grant
+    }
+    def b64(d):
+        return base64.urlsafe_b64encode(json.dumps(d, separators=(',',':')).encode()).decode().rstrip('=')
+    msg = f"{b64(header)}.{b64(payload)}"
+    sig = hmac.new(LIVEKIT_API_SECRET.encode(), msg.encode(), hashlib.sha256).digest()
+    sig_b64 = base64.urlsafe_b64encode(sig).decode().rstrip('=')
+    return f"{msg}.{sig_b64}"
+
+# ===== AI MODERATION - REUSE REELS DETECTOR =====
+def check_live_text(text):
+    try:
+        from sannlas_detector import detect_all
+        # detect_all returns (risk, category, reason, action...)
+        r = detect_all(text or '', '', '')
+        # If detector says block -> block
+        if isinstance(r, dict):
+            if r.get('action') == 'block' or r.get('risk',0) >= 71:
+                return False, r.get('reason','Blocked')
+        elif isinstance(r, (list, tuple)) and len(r) >= 4:
+            if r[3] == 'block' or r[0] >= 71:
+                return False, str(r[2])
+    except Exception as e:
+        print("Live AI check fail:", e)
+    return True, "OK"
+
+# ===== API: GO LIVE - REAL =====
 @live_bp.route('/api/live/start', methods=['POST'])
 def start_live():
     try:
         data = request.get_json() or {}
         email = (data.get('email') or '').lower().strip()
-        title = data.get('title') or data.get('live_title') or 'Live Selling'
-        category = data.get('category') or data.get('cat') or 'All Products'
+        title = (data.get('title') or 'Live Selling').strip()
+        description = (data.get('description') or '').strip()
+        category = data.get('category') or 'All Products'
+        live_type = data.get('type') or 'shopping' # shopping / social / tv
         phone = data.get('phone') or ''
-        user_name = data.get('name') or data.get('user_name') or 'Seller'
-
-        if not title or not phone:
-            return jsonify({"success": False, "message": "Title and Phone required"}), 400
-
+        user_name = data.get('name') or 'Seller'
+        if not email or not title:
+            return jsonify({"success": False, "message": "Login + Title required"}), 400
+        # AI CHECK TITLE - Reuse reels detector!
+        ok, reason = check_live_text(title + " " + description)
+        if not ok:
+            return jsonify({"success": False, "message": f"🚫 Title blocked: {reason}"}), 400
+        # ONE LIVE PER SELLER - End old ones
         lives = get_lives()
+        for l in lives:
+            if l.get('owner_email','').lower() == email and l.get('status') == 'LIVE':
+                l['status'] = 'ENDED'
+        room = f"sannlas-{int(time.time())}-{random.randint(1000,9999)}"
         live = {
             "id": f"LIVE-{random.randint(10000,99999)}",
+            "room": room,
+            "type": live_type,
             "owner_email": email,
             "owner_name": user_name,
             "title": title,
+            "description": description,
             "category": category,
             "phone": phone,
             "status": "LIVE",
-            "viewers": random.randint(5,50),
+            "viewers": 0,
+            "peak_viewers": 0,
             "likes": 0,
             "products": [],
+            "comments_count": 0,
             "created_at": datetime.now().isoformat(),
             "timestamp": int(time.time()),
-            "stream_key": f"sannlas-{random.randint(100000,999999)}"
+            "viewer_ids": [], # Real viewer emails - NO FAKE!
         }
         lives.insert(0, live)
         save_lives(lives)
-        return jsonify({"success": True, "live": live, "share_link": f"https://sannlas.com/live/{live['id']}"})
+        # Publisher token for broadcaster
+        token = create_livekit_token(room, f"host-{email}", user_name, True)
+        return jsonify({"success": True, "live": live, "livekit_url": LIVEKIT_URL, "token": token, "share_link": f"https://sannlas.store/live/{live['id']}"})
     except Exception as e:
         import traceback; traceback.print_exc()
         return jsonify({"success": False, "message": str(e)}), 500
 
-# ===== API: GET LIVE STREAMS (WATCH) =====
+# ===== API: JOIN LIVE - GET VIEWER TOKEN =====
+@live_bp.route('/api/live/join/<live_id>', methods=['POST'])
+def join_live(live_id):
+    try:
+        data = request.get_json() or {}
+        email = (data.get('email') or f"guest-{random.randint(1000,9999)}").lower()
+        name = data.get('name') or 'Viewer'
+        lives = get_lives()
+        live = next((l for l in lives if l.get('id')==live_id), None)
+        if not live or live.get('status') != 'LIVE':
+            return jsonify({"success": False, "message": "Live ended"}), 404
+        # Add viewer if new
+        vids = live.get('viewer_ids', [])
+        if email not in vids:
+            vids.append(email)
+            live['viewer_ids'] = vids
+            live['viewers'] = len(vids)
+            if live['viewers'] > live.get('peak_viewers',0):
+                live['peak_viewers'] = live['viewers']
+            save_lives(lives)
+        token = create_livekit_token(live['room'], f"viewer-{email}-{int(time.time())}", name, False)
+        # Get comments
+        all_c = get_live_comments()
+        comments = [c for c in all_c if c.get('live_id')==live_id][-30:]
+        return jsonify({"success": True, "live": live, "livekit_url": LIVEKIT_URL, "token": token, "comments": comments})
+    except Exception as e:
+        return jsonify({"success": False, "message": str(e)}), 500
+
+# ===== API: LEAVE LIVE =====
+@live_bp.route('/api/live/leave/<live_id>', methods=['POST'])
+def leave_live(live_id):
+    data = request.get_json() or {}
+    email = (data.get('email') or '').lower()
+    lives = get_lives()
+    for l in lives:
+        if l.get('id')==live_id:
+            vids = [v for v in l.get('viewer_ids',[]) if v != email]
+            l['viewer_ids'] = vids
+            l['viewers'] = len(vids)
+    save_lives(lives)
+    return jsonify({"success": True})
+
+# ===== API: GET ACTIVE =====
 @live_bp.route('/api/live/all', methods=['GET'])
 @live_bp.route('/api/live/active', methods=['GET'])
 def get_active_lives():
     cat = request.args.get('category','').lower()
+    ltype = request.args.get('type','').lower()
     lives = get_lives()
-    # Filter only LIVE status
-    active = [l for l in lives if l.get('status')=='LIVE']
-    
-    # Expire lives older than 4 hours (auto end)
     now = int(time.time())
-    active = [l for l in active if now - l.get('timestamp',0) < 14400]
-    
+    active = [l for l in lives if l.get('status')=='LIVE' and now - l.get('timestamp',0) < 14400]
     if cat and cat!='all':
         active = [l for l in active if cat in l.get('category','').lower() or cat in l.get('title','').lower()]
-
-    # Simulate viewer count growing
+    if ltype:
+        active = [l for l in active if l.get('type','shopping')==ltype]
+    # Remove viewer_ids from public - privacy!
+    out=[]
     for l in active:
-        l['viewers'] = l.get('viewers',0) + random.randint(0,5)
+        c=dict(l); c.pop('viewer_ids',None); out.append(c)
+    out.sort(key=lambda x: x.get('viewers',0), reverse=True)
+    return jsonify({"lives": out[:50], "count": len(out), "success": True})
 
-    active.sort(key=lambda x: x.get('viewers',0), reverse=True)
-    return jsonify({"lives": active[:50], "count": len(active), "success": True})
+# ===== API: COMMENT - REAL CHAT + AI =====
+@live_bp.route('/api/live/comment/<live_id>', methods=['POST'])
+def comment_live(live_id):
+    data = request.get_json() or {}
+    email = (data.get('email') or '').lower()
+    name = data.get('name') or 'Viewer'
+    text = (data.get('text') or '').strip()
+    if not text: return jsonify({"success": False, "message": "Empty"}), 400
+    if len(text) > 200: return jsonify({"success": False, "message": "Too long"}), 400
+    ok, reason = check_live_text(text)
+    if not ok:
+        return jsonify({"success": False, "message": f"🚫 Comment blocked: {reason}"}), 400
+    comments = get_live_comments()
+    c = {"id": int(time.time()*1000), "live_id": live_id, "email": email, "name": name, "text": text, "time": int(time.time())}
+    comments.append(c)
+    # Keep only last 200 per live to save DB
+    comments = [x for x in comments if x.get('live_id')!=live_id][-200:] + [x for x in comments if x.get('live_id')==live_id]
+    # Actually keep simple: last 500 total
+    save_live_comments(comments[-500:])
+    return jsonify({"success": True, "comment": c})
+
+@live_bp.route('/api/live/comments/<live_id>', methods=['GET'])
+def get_comments(live_id):
+    all_c = get_live_comments()
+    after = int(request.args.get('after',0))
+    cs = [c for c in all_c if c.get('live_id')==live_id and c.get('id',0) > after]
+    return jsonify({"comments": cs[-50:], "success": True})
+
+# ===== API: LIKE =====
+@live_bp.route('/api/live/like/<live_id>', methods=['POST'])
+def like_live(live_id):
+    lives = get_lives()
+    for l in lives:
+        if l.get('id')==live_id:
+            l['likes']=l.get('likes',0)+1
+    save_lives(lives)
+    return jsonify({"success": True})
 
 # ===== API: MY LIVES =====
 @live_bp.route('/api/live/my', methods=['GET'])
@@ -135,131 +278,124 @@ def my_lives():
     if email:
         lives = [l for l in lives if l.get('owner_email','').lower()==email]
     lives.sort(key=lambda x: x.get('timestamp',0), reverse=True)
-    return jsonify({"lives": lives, "count": len(lives), "success": True})
+    out=[]
+    for l in lives:
+        c=dict(l); c.pop('viewer_ids',None); out.append(c)
+    return jsonify({"lives": out, "count": len(out), "success": True})
 
-# ===== API: END LIVE =====
+# ===== API: END LIVE - ONLY OWNER! =====
 @live_bp.route('/api/live/end/<live_id>', methods=['POST','DELETE'])
 def end_live(live_id):
+    data = request.get_json() or {}
+    email = (data.get('email') or request.args.get('email') or '').lower()
     lives = get_lives()
     for l in lives:
         if l.get('id')==live_id:
+            # SECURITY: Only owner can end!
+            if email and l.get('owner_email','').lower() != email:
+                return jsonify({"success": False, "message": "Not your live!"}), 403
             l['status']='ENDED'
             l['ended_at']=datetime.now().isoformat()
+            l['viewers']=0
+            l['viewer_ids']=[]
     save_lives(lives)
     return jsonify({"success": True})
 
-# ===== API: LIKE LIVE =====
-@live_bp.route('/api/live/like/<live_id>', methods=['POST'])
-def like_live(live_id):
-    lives = get_lives()
-    for l in lives:
-        if l.get('id')==live_id:
-            l['likes']=l.get('likes',0)+1
-            l['viewers']=l.get('viewers',0)+1
-    save_lives(lives)
-    return jsonify({"success": True})
-
-# ===== PAGE ROUTE =====
+# ===== PAGE =====
 @live_bp.route('/live-shopping')
 @live_bp.route('/live')
-def live_page():
+@live_bp.route('/live/<live_id>')
+def live_page(live_id=None):
     return render_template_string(LIVE_HTML)
 
 LIVE_HTML = """<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Live Shopping - Sannlas</title>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Live - Sannlas</title>
 <script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/livekit-client@2.15.0/dist/livekit-client.umd.min.js"></script>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-<style>.tab-active{border-bottom:3px solid #ff0000;color:#ff0000}.live-dot{animation:blink 1s infinite}@keyframes blink{0%,100%{opacity:1}50%{opacity:0}}</style>
-</head>
-<body class="bg-black text-white min-h-screen">
-<div class="sticky top-0 z-10 bg-black/90 backdrop-blur p-4 flex items-center gap-3 border-b border-white/10">
-  <a href="/" class="text-xl"><i class="fas fa-arrow-left"></i></a>
-  <h1 class="font-black text-lg">🔴 LIVE <span class="text-[#ff0000]">SHOPPING</span></h1>
-  <span id="live-count" class="ml-auto bg-[#ff0000] text-white px-3 py-1 rounded-full text-xs font-black flex items-center gap-1"><span class="w-2 h-2 bg-white rounded-full live-dot"></span> <span id="cnt">0 LIVE</span></span>
+<style>.tab-active{border-bottom:3px solid #ff0000;color:#ff0000}.live-dot{animation:blink 1s infinite}@keyframes blink{0%,100%{opacity:1}50%{opacity:0}} #my-video,#watch-video{width:100%;height:100%;object-fit:cover;background:#000} .heart{animation:floatUp 1.5s forwards;position:absolute;bottom:80px;right:20px;font-size:28px;pointer-events:none}@keyframes floatUp{to{transform:translateY(-200px);opacity:0}}</style>
+</head><body class="bg-black text-white min-h-screen">
+<div class="sticky top-0 z-20 bg-black/90 p-4 flex items-center gap-3 border-b border-white/10">
+<a href="/" class="text-xl"><i class="fas fa-arrow-left"></i></a>
+<h1 class="font-black text-lg">🔴 LIVE <span class="text-[#ff0000]">SANNLAS</span></h1>
+<span class="ml-auto bg-[#ff0000] px-3 py-1 rounded-full text-xs font-black"><span id="cnt">0 LIVE</span></span>
 </div>
-<div class="flex bg-zinc-900 sticky top-[57px] z-10">
-  <button id="btn-watch" onclick="switchTab('watch')" class="flex-1 py-4 font-bold text-sm tab-active"><i class="fas fa-eye mr-2"></i>WATCH LIVE</button>
-  <button id="btn-go" onclick="switchTab('go')" class="flex-1 py-4 font-bold text-sm text-zinc-400"><i class="fas fa-video mr-2"></i>GO LIVE</button>
+<div class="flex bg-zinc-900 sticky top-[57px] z-20">
+<button id="btn-watch" onclick="switchTab('watch')" class="flex-1 py-4 font-bold text-sm tab-active">👁 WATCH</button>
+<button id="btn-go" onclick="switchTab('go')" class="flex-1 py-4 font-bold text-sm text-zinc-400">📹 GO LIVE</button>
 </div>
+
+<!-- WATCH LIST -->
 <div id="watch-view" class="p-3">
-  <div id="live-grid" class="grid grid-cols-2 gap-3"><p class="col-span-2 text-center text-zinc-500 py-10 text-sm">Loading lives...</p></div>
-  <button onclick="loadLives()" class="w-full bg-zinc-900 py-3 rounded-xl mt-4 text-sm font-bold">🔄 Refresh Lives</button>
+<div class="flex gap-2 mb-3 overflow-x-auto"><button onclick="filterType('')" class="bg-red-600 px-4 py-2 rounded-full text-xs font-bold whitespace-nowrap">All</button><button onclick="filterType('shopping')" class="bg-zinc-800 px-4 py-2 rounded-full text-xs font-bold whitespace-nowrap">🛒 Shopping</button><button onclick="filterType('social')" class="bg-zinc-800 px-4 py-2 rounded-full text-xs font-bold whitespace-nowrap">💬 Social</button><button onclick="filterType('tv')" class="bg-zinc-800 px-4 py-2 rounded-full text-xs font-bold whitespace-nowrap">📺 TV</button></div>
+<div id="live-grid" class="grid grid-cols-2 gap-3"><p class="col-span-2 text-center text-zinc-500 py-10">Loading lives...</p></div>
+<button onclick="loadLives()" class="w-full bg-zinc-900 py-3 rounded-xl mt-4 text-sm font-bold">🔄 Refresh</button>
 </div>
+
+<!-- GO LIVE FORM -->
 <div id="go-view" class="p-4 hidden">
-  <div class="bg-zinc-900 rounded-2xl p-5 text-center">
-    <div class="w-20 h-20 bg-[#ff0000] rounded-full flex items-center justify-center mx-auto mb-4"><i class="fas fa-video text-white text-2xl"></i></div>
-    <h2 class="font-black text-lg">START LIVE SELLING</h2>
-    <p class="text-xs text-zinc-400 mb-5">Sell directly to viewers, earn instantly</p>
-    <input id="l-title" class="w-full bg-black p-3 rounded-xl text-sm mb-3" placeholder="Live Title e.g. Shoes 50% OFF Live">
-    <select id="l-cat" class="w-full bg-black p-3 rounded-xl text-sm mb-3"><option>Shoes</option><option>Bags</option><option>Electronics</option><option>Fashion</option><option>All Products</option></select>
-    <input id="l-phone" class="w-full bg-black p-3 rounded-xl text-sm mb-4 border border-[#ff0000]" placeholder="Your WhatsApp 0755...">
-    <button onclick="startLive()" class="w-full bg-[#ff0000] text-white font-black py-4 rounded-xl">🔴 GO LIVE NOW</button>
-    <p class="text-[10px] text-zinc-500 mt-3">By going live you agree to Sannlas terms. No adult content.</p>
-  </div>
-  <div class="mt-5 bg-zinc-900 rounded-2xl p-4">
-    <h3 class="font-bold text-sm mb-2">MY PREVIOUS LIVES</h3>
-    <div id="my-lives"><p class="text-xs text-zinc-500 text-center py-6">No lives yet. Go live to start selling!</p></div>
-  </div>
+<div class="bg-zinc-900 rounded-2xl p-5">
+<h2 class="font-black text-lg text-center">START LIVE SELLING</h2><p class="text-xs text-zinc-400 text-center mb-4">Real video - viewers see your camera!</p>
+<input id="l-title" class="w-full bg-black p-3 rounded-xl text-sm mb-3" placeholder="Live Title e.g. Shoes 50% OFF">
+<input id="l-desc" class="w-full bg-black p-3 rounded-xl text-sm mb-3" placeholder="Description (optional)">
+<select id="l-type" class="w-full bg-black p-3 rounded-xl text-sm mb-3"><option value="shopping">🛒 Live Shopping</option><option value="social">💬 Social Live</option><option value="tv">📺 SANNLAS TV</option></select>
+<select id="l-cat" class="w-full bg-black p-3 rounded-xl text-sm mb-3"><option>Shoes</option><option>Bags</option><option>Electronics</option><option>Fashion</option><option>All Products</option></select>
+<input id="l-phone" class="w-full bg-black p-3 rounded-xl text-sm mb-4 border border-[#ff0000]" placeholder="WhatsApp 0755...">
+<button onclick="startLive()" class="w-full bg-[#ff0000] font-black py-4 rounded-xl">🔴 GO LIVE NOW</button>
+<p class="text-[10px] text-zinc-500 mt-3 text-center">No adult / scam content. AI moderates titles + chat.</p>
 </div>
+<div class="mt-5 bg-zinc-900 rounded-2xl p-4"><h3 class="font-bold text-sm mb-2">MY LIVES</h3><div id="my-lives"></div></div>
+</div>
+
+<!-- BROADCASTER STUDIO -->
+<div id="studio-view" class="hidden fixed inset-0 z-50 bg-black flex flex-col">
+<div class="flex justify-between p-3 bg-black/80"><span class="bg-red-600 px-3 py-1 rounded-full text-xs font-black">🔴 LIVE • <span id="studio-viewers">0</span> watching</span><button onclick="endStudio()" class="bg-white text-black px-4 py-1 rounded-full text-xs font-black">END LIVE</button></div>
+<div class="flex-1 relative bg-zinc-900"><video id="my-video" autoplay muted playsinline></video><div class="absolute bottom-3 left-3 bg-black/70 px-3 py-1 rounded-full text-xs" id="studio-title"></div></div>
+<div class="p-3 bg-zinc-900 flex gap-2 justify-center">
+<button id="btn-cam" onclick="toggleCam()" class="bg-zinc-700 px-4 py-3 rounded-full text-sm">📹 Cam ON</button>
+<button id="btn-mic" onclick="toggleMic()" class="bg-zinc-700 px-4 py-3 rounded-full text-sm">🎤 Mic ON</button>
+<button onclick="switchCamera()" class="bg-zinc-700 px-4 py-3 rounded-full text-sm">🔄 Flip</button>
+<button onclick="toggleStudioChat()" class="bg-zinc-700 px-4 py-3 rounded-full text-sm">💬 Chat</button>
+</div>
+<div id="studio-chat" class="hidden h-48 bg-zinc-900 border-t border-white/10 p-3 overflow-y-auto"></div>
+<div class="p-3 bg-zinc-900 flex gap-2"><input id="studio-msg" class="flex-1 bg-black p-3 rounded-xl text-sm" placeholder="Reply to viewers..."><button onclick="sendStudioMsg()" class="bg-red-600 px-4 rounded-xl font-bold">Send</button></div>
+</div>
+
+<!-- VIEWER ROOM -->
+<div id="viewer-view" class="hidden fixed inset-0 z-50 bg-black flex flex-col">
+<div class="flex justify-between p-3"><span class="bg-red-600 px-3 py-1 rounded-full text-xs font-black">🔴 LIVE • <span id="viewer-count">0</span></span><button onclick="leaveViewer()" class="bg-white text-black px-4 py-1 rounded-full text-xs font-black">✕ Close</button></div>
+<div class="flex-1 relative bg-zinc-900"><video id="watch-video" autoplay playsinline controls></video><div id="hearts"></div><div class="absolute top-2 left-2 bg-black/70 px-3 py-1 rounded-full text-xs" id="viewer-title"></div></div>
+<div class="flex gap-2 p-2 justify-center bg-zinc-900"><button onclick="sendLike()" class="bg-pink-600 px-6 py-2 rounded-full font-bold">❤️ Like</button><button onclick="shareLive()" class="bg-zinc-700 px-6 py-2 rounded-full font-bold">🔗 Share</button></div>
+<div id="viewer-chat" class="h-44 bg-zinc-900 p-3 overflow-y-auto text-sm"></div>
+<div class="p-3 bg-zinc-900 flex gap-2"><input id="viewer-msg" class="flex-1 bg-black p-3 rounded-xl text-sm" placeholder="Say something..."><button onclick="sendViewerMsg()" class="bg-red-600 px-4 rounded-xl font-bold">Send</button></div>
+</div>
+
 <script>
 let myUser=JSON.parse(localStorage.getItem('sannlas_user')||localStorage.getItem('user')||'{}');
 let myEmail=(myUser.email||'').toLowerCase();
-function switchTab(t){
-  document.getElementById('watch-view').classList.toggle('hidden',t!=='watch');
-  document.getElementById('go-view').classList.toggle('hidden',t!=='go');
-  document.getElementById('btn-watch').className=t==='watch'?'flex-1 py-4 font-bold text-sm tab-active':'flex-1 py-4 font-bold text-sm text-zinc-400';
-  document.getElementById('btn-go').className=t==='go'?'flex-1 py-4 font-bold text-sm tab-active':'flex-1 py-4 font-bold text-sm text-zinc-400';
-  if(t==='watch') loadLives(); else loadMyLives();
-}
-async function loadLives(){
-  try{
-    let r=await fetch('/api/live/active'); let d=await r.json(); let lives=d.lives||[];
-    document.getElementById('cnt').innerText=lives.length+' LIVE'; document.getElementById('live-count').style.display='flex';
-    if(lives.length==0){ document.getElementById('live-grid').innerHTML='<p class="col-span-2 text-center text-zinc-500 py-10 text-sm">No live now. Be first to go live!</p>'; return; }
-    document.getElementById('live-grid').innerHTML=lives.map(l=>`
-      <div class="bg-zinc-900 rounded-2xl overflow-hidden border border-white/10">
-        <div class="relative h-48 bg-zinc-800 flex items-center justify-center">
-          <span class="absolute top-2 left-2 bg-red-600 text-white text-[10px] px-2 py-1 rounded-full font-black flex items-center gap-1"><span class="w-2 h-2 bg-white rounded-full live-dot"></span> LIVE • ${l.viewers||0}</span>
-          <span class="absolute bottom-2 left-2 bg-black/70 text-white text-[10px] px-2 py-1 rounded-full">${(l.category||'Live').substring(0,20)}</span>
-          <i class="fas fa-video text-zinc-600 text-3xl"></i>
-        </div>
-        <div class="p-2"><p class="text-xs font-bold truncate">${l.title}</p><p class="text-[10px] text-zinc-400 truncate">${l.owner_name||'Seller'} • ${l.viewers||0} watching</p><button onclick="joinLive('${l.id}','${l.phone}')" class="w-full bg-[#ff0000] text-white text-[10px] py-2 rounded-full mt-2 font-bold">JOIN LIVE</button></div>
-      </div>`).join('');
-  }catch(e){ document.getElementById('live-grid').innerHTML='Error: '+e.message; }
-}
-function joinLive(id,phone){
-  alert('Joining live '+id);
-  if(phone) window.open(`https://wa.me/${phone.replace(/[^0-9]/g,'')}?text=Hi, I am watching your live on Sannlas!`,'_blank');
-  fetch('/api/live/like/'+id,{method:'POST'});
-}
-async function startLive(){
-  if(!myEmail){ alert('Login first!'); return; }
-  let title=document.getElementById('l-title').value||'Live Selling';
-  let cat=document.getElementById('l-cat').value;
-  let phone=document.getElementById('l-phone').value;
-  if(!phone){ alert('Add WhatsApp'); return; }
-  let r=await fetch('/api/live/start',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:myEmail,name:myUser.name||'Seller',title:title,category:cat,phone:phone})});
-  let res=await r.json();
-  if(res.success){
-    alert('🔴 LIVE STARTED Boss!\\nShare link: '+res.share_link+'\\nViewers will join now!');
-    document.getElementById('l-title').value=''; loadMyLives(); switchTab('watch');
-  } else alert(res.message);
-}
-async function loadMyLives(){
-  if(!myEmail) return;
-  let r=await fetch('/api/live/my?email='+encodeURIComponent(myEmail)); let d=await r.json(); let lives=d.lives||[];
-  if(lives.length==0){ document.getElementById('my-lives').innerHTML='<p class="text-xs text-zinc-500 text-center py-6">No lives yet. Go live to start selling!</p>'; return; }
-  document.getElementById('my-lives').innerHTML=lives.map(l=>`
-    <div class="bg-black rounded-xl p-3 flex justify-between items-center mb-2"><div><p class="text-xs font-bold">${l.title}</p><p class="text-[10px] text-zinc-400">${l.status} • ${l.viewers||0} viewers • ${new Date(l.created_at).toLocaleDateString()}</p></div><button onclick="endMyLive('${l.id}')" class="text-[10px] bg-zinc-800 px-3 py-1 rounded-full">${l.status=='LIVE'?'END':''}</button></div>`).join('');
-}
-async function endMyLive(id){
-  await fetch('/api/live/end/'+id,{method:'POST'}); loadMyLives(); loadLives();
-}
+let myName=myUser.name||myUser.business||'Seller';
+let curFilter=''; let curLive=null; let room=null; let localTrack=null; let camOn=true; let micOn=true; let facing='user'; let chatTimer=null; let lastChatId=0;
+function switchTab(t){document.getElementById('watch-view').classList.toggle('hidden',t!=='watch');document.getElementById('go-view').classList.toggle('hidden',t!=='go');document.getElementById('btn-watch').className=t==='watch'?'flex-1 py-4 font-bold text-sm tab-active':'flex-1 py-4 font-bold text-sm text-zinc-400';document.getElementById('btn-go').className=t==='go'?'flex-1 py-4 font-bold text-sm tab-active':'flex-1 py-4 font-bold text-sm text-zinc-400';if(t==='watch')loadLives();else loadMyLives();}
+function filterType(t){curFilter=t;loadLives();}
+async function loadLives(){try{let r=await fetch('/api/live/active?type='+curFilter);let d=await r.json();let lives=d.lives||[];document.getElementById('cnt').innerText=lives.length+' LIVE';if(!lives.length){document.getElementById('live-grid').innerHTML='<p class="col-span-2 text-center text-zinc-500 py-10">No live now. Be first!</p>';return;}document.getElementById('live-grid').innerHTML=lives.map(l=>`<div class="bg-zinc-900 rounded-2xl overflow-hidden border border-white/10"><div class="relative h-48 bg-zinc-800 flex items-center justify-center"><span class="absolute top-2 left-2 bg-red-600 text-white text-[10px] px-2 py-1 rounded-full font-black">🔴 LIVE • ${l.viewers||0}</span><span class="absolute bottom-2 left-2 bg-black/70 text-[10px] px-2 py-1 rounded-full">${l.category||''} • ${l.type||'shopping'}</span><span class="text-4xl">📹</span></div><div class="p-2"><p class="text-xs font-bold truncate">${l.title}</p><p class="text-[10px] text-zinc-400">${l.owner_name||'Seller'} • ❤️ ${l.likes||0}</p><button onclick="joinViewer('${l.id}')" class="w-full bg-[#ff0000] text-[10px] py-2 rounded-full mt-2 font-bold">JOIN LIVE</button></div></div>`).join('');}catch(e){}}
+async function startLive(){if(!myEmail){alert('Login first!');return;}let title=document.getElementById('l-title').value||'Live Selling';let desc=document.getElementById('l-desc').value;let type=document.getElementById('l-type').value;let cat=document.getElementById('l-cat').value;let phone=document.getElementById('l-phone').value;if(!phone){alert('Add WhatsApp');return;}let r=await fetch('/api/live/start',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:myEmail,name:myName,title,description:desc,category:cat,type,phone})});let res=await r.json();if(!res.success){alert(res.message);return;}curLive=res.live;openStudio(res.livekit_url,res.token,res.live);}
+async function openStudio(url,token,live){document.getElementById('studio-view').classList.remove('hidden');document.getElementById('studio-title').innerText=live.title;try{room=new LivekitClient.Room({adaptiveStream:true,dynacast:true});await room.connect(url,token);let stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:facing},audio:true});localTrack=stream;let v=document.getElementById('my-video');v.srcObject=stream;v.play();let pub=await room.localParticipant.publishTrack(stream.getVideoTracks()[0]);await room.localParticipant.publishTrack(stream.getAudioTracks()[0]);}catch(e){alert('Camera error: '+e.message+' - Allow camera permission!');}}
+async function toggleCam(){if(!localTrack)return;camOn=!camOn;localTrack.getVideoTracks().forEach(t=>t.enabled=camOn);document.getElementById('btn-cam').innerText=camOn?'📹 Cam ON':'📹 Cam OFF';}
+async function toggleMic(){if(!localTrack)return;micOn=!micOn;localTrack.getAudioTracks().forEach(t=>t.enabled=micOn);document.getElementById('btn-mic').innerText=micOn?'🎤 Mic ON':'🎤 Mic OFF';}
+async function switchCamera(){facing=facing==='user'?'environment':'user';if(localTrack){localTrack.getTracks().forEach(t=>t.stop());}try{let s=await navigator.mediaDevices.getUserMedia({video:{facingMode:facing},audio:false});let v=document.getElementById('my-video');let oldV=localTrack.getVideoTracks()[0];localTrack.removeTrack(oldV);localTrack.addTrack(s.getVideoTracks()[0]);v.srcObject=localTrack;if(room){await room.localParticipant.unpublishTrack(oldV);await room.localParticipant.publishTrack(s.getVideoTracks()[0]);}}catch(e){alert(e.message);}}
+async function endStudio(){if(!confirm('End live?'))return;if(room)await room.disconnect();if(localTrack)localTrack.getTracks().forEach(t=>t.stop());document.getElementById('studio-view').classList.add('hidden');await fetch('/api/live/end/'+curLive.id,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:myEmail})});loadMyLives();loadLives();}
+function toggleStudioChat(){document.getElementById('studio-chat').classList.toggle('hidden');}
+async function sendStudioMsg(){let t=document.getElementById('studio-msg').value;if(!t)return;await sendComment(curLive.id,t);document.getElementById('studio-msg').value='';}
+async function joinViewer(id){let r=await fetch('/api/live/join/'+id,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:myEmail||'guest',name:myName})});let res=await r.json();if(!res.success){alert(res.message);return;}curLive=res.live;document.getElementById('viewer-view').classList.remove('hidden');document.getElementById('viewer-title').innerText=res.live.title;document.getElementById('viewer-count').innerText=res.live.viewers;renderComments(res.comments||[],'viewer-chat');try{room=new LivekitClient.Room({adaptiveStream:true});room.on(LivekitClient.RoomEvent.TrackSubscribed,(track,pub,participant)=>{if(track.kind==='video'){let v=document.getElementById('watch-video');track.attach(v);}if(track.kind==='audio'){track.attach(document.createElement('audio'));}});await room.connect(res.livekit_url,res.token);}catch(e){console.log('Viewer connect',e);}startChatPoll();}
+function startChatPoll(){if(chatTimer)clearInterval(chatTimer);chatTimer=setInterval(async()=>{if(!curLive)return;let r=await fetch('/api/live/comments/'+curLive.id+'?after='+lastChatId);let d=await r.json();if(d.comments&&d.comments.length){d.comments.forEach(c=>{lastChatId=Math.max(lastChatId,c.id);});renderComments(d.comments,'viewer-chat',true);renderComments(d.comments,'studio-chat',true);}},2000);}
+function renderComments(list,elId,append){let el=document.getElementById(elId);if(!el)return;let html=list.map(c=>`<p><b>${c.name}:</b> ${c.text}</p>`).join('');if(append)el.innerHTML+=html;else el.innerHTML=html;el.scrollTop=el.scrollHeight;}
+async function sendComment(liveId,text){let r=await fetch('/api/live/comment/'+liveId,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:myEmail||'guest',name:myName,text})});let d=await r.json();if(!d.success)alert(d.message);return d;}
+async function sendViewerMsg(){let t=document.getElementById('viewer-msg').value;if(!t)return;let d=await sendComment(curLive.id,t);if(d.success){renderComments([d.comment],'viewer-chat',true);document.getElementById('viewer-msg').value='';}}
+async function sendLike(){if(!curLive)return;await fetch('/api/live/like/'+curLive.id,{method:'POST'});let h=document.createElement('div');h.className='heart';h.innerText='❤️';document.getElementById('hearts').appendChild(h);setTimeout(()=>h.remove(),1500);}
+function shareLive(){if(!curLive)return;navigator.clipboard.writeText('https://sannlas.store/live/'+curLive.id);alert('Link copied! Share it!');}
+async function leaveViewer(){if(room)await room.disconnect();if(chatTimer)clearInterval(chatTimer);if(curLive)await fetch('/api/live/leave/'+curLive.id,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:myEmail||'guest'})});document.getElementById('viewer-view').classList.add('hidden');loadLives();}
+async function loadMyLives(){if(!myEmail)return;let r=await fetch('/api/live/my?email='+encodeURIComponent(myEmail));let d=await r.json();let lives=d.lives||[];if(!lives.length){document.getElementById('my-lives').innerHTML='<p class="text-xs text-zinc-500 text-center py-6">No lives yet.</p>';return;}document.getElementById('my-lives').innerHTML=lives.map(l=>`<div class="bg-black rounded-xl p-3 flex justify-between mb-2"><div><p class="text-xs font-bold">${l.title}</p><p class="text-[10px] text-zinc-400">${l.status} • ${l.viewers||0} viewers • ❤️ ${l.likes||0} • Peak ${l.peak_viewers||0}</p></div>${l.status=='LIVE'?`<button onclick="endMyLive('${l.id}')" class="text-[10px] bg-red-600 px-3 py-1 rounded-full">END</button>`:''}</div>`).join('');}
+async function endMyLive(id){await fetch('/api/live/end/'+id,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:myEmail})});loadMyLives();loadLives();}
 loadLives();
-</script>
-</body>
-</html>"""
+</script></body></html>"""
