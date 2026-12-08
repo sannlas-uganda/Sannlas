@@ -15,6 +15,7 @@ if DATABASE_URL and DATABASE_URL.startswith("postgres://"):
 COIN_PRICE = 599
 FREE_TRIAL = 10
 PRODUCTS_CACHE = {"data": None, "time": 0}
+ADMIN_DATA_CACHE = {"data": None, "time": 0}
 
 def get_conn():
     if not DATABASE_URL:
@@ -36,10 +37,17 @@ def ensure_tables():
     except Exception as e:
         print("ensure_tables:", e)
 
+# --- RUN ONCE AT STARTUP ONLY ---
+try:
+    ensure_tables()
+    print("✅ Admin tables ready")
+except Exception as e:
+    print("Admin startup skip:", e)
+
 def load_db(file, default):
     try:
         if DATABASE_URL:
-            ensure_tables(); conn = get_conn()
+            conn = get_conn()
             try:
                 from psycopg.rows import dict_row
                 cur = conn.cursor(row_factory=dict_row)
@@ -93,11 +101,13 @@ def load_db(file, default):
 
 def save_db(file, data):
     global PRODUCTS_CACHE
+    # Clear Admin cache when anything changes - so Admin shows new data instantly
+    ADMIN_DATA_CACHE["data"] = None
     if file in ('products.json','users.json','shops.json'):
         PRODUCTS_CACHE["data"] = None
     if DATABASE_URL:
         try:
-            ensure_tables(); conn = get_conn(); cur = conn.cursor()
+            conn = get_conn(); cur = conn.cursor()
             try:
                 from psycopg.types.json import Jsonb
                 if file == 'products.json':
@@ -472,6 +482,10 @@ def admin_withdraw_action():
 @admin_bp.route('/api/admin/data')
 @admin_required
 def admin_data():
+    # Cached 30 sec - 10 refreshes = 1 DB hit, Admin loads in 1 sec
+    now = time.time()
+    if ADMIN_DATA_CACHE["data"] and (now - ADMIN_DATA_CACHE["time"] < 30):
+        return jsonify(ADMIN_DATA_CACHE["data"])
     try:
         products_full = load_db('products.json', []) or []
         users_full = load_db('users.json', []) or []
@@ -496,7 +510,7 @@ def admin_data():
         if billboard.get('media_url','') and len(str(billboard.get('media_url','')))>1500:
             billboard['media_url']=""
             billboard['active']=False
-        return jsonify({
+        result = {
             'products': safe_products,
             'products_count': len(products_full),
             'users': users_full[-100:],
@@ -520,7 +534,10 @@ def admin_data():
             'share_profit_coins': coin_cfg.get('share_profit_coins',0),
             'share_profit_ugx': coin_cfg.get('share_profit_ugx',0),
             'chat_unlocks': []
-        })
+        }
+        ADMIN_DATA_CACHE["data"] = result
+        ADMIN_DATA_CACHE["time"] = now
+        return jsonify(result)
     except Exception as e:
         import traceback; traceback.print_exc()
         return jsonify({'products':[],'users':[],'shops':[],'error':str(e)})
