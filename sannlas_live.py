@@ -306,8 +306,14 @@ def end_live(live_id):
 @live_bp.route('/live')
 @live_bp.route('/live/<live_id>')
 def live_page(live_id=None):
+    # ✅ READ REAL live.html - NOT hardcoded LIVE_HTML!
+    # Try templates/live.html first, then live.html in root
+    import os
+    for path in ['templates/live.html', 'live.html']:
+        if os.path.exists(path):
+            with open(path, 'r', encoding='utf-8') as f:
+                return f.read()
     return render_template_string(LIVE_HTML)
-
 LIVE_HTML = """<!DOCTYPE html>
 <html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Live - Sannlas</title>
