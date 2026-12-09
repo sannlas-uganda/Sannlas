@@ -307,9 +307,48 @@ function switchTab(t){document.getElementById('watch-view').classList.toggle('hi
 function filterType(t){curFilter=t;loadLives();}
 async function loadLives(){try{let r=await fetch('/api/live/active?type='+curFilter);let d=await r.json();let lives=d.lives||[];document.getElementById('cnt').innerText=lives.length+' LIVE';if(!lives.length){document.getElementById('live-grid').innerHTML='<p class="col-span-2 text-center text-zinc-500 py-10">No live now. Be first!</p>';return;}document.getElementById('live-grid').innerHTML=lives.map(l=>`<div class="bg-zinc-900 rounded-2xl overflow-hidden border border-white/10"><div class="relative h-48 bg-zinc-800 flex items-center justify-center"><span class="absolute top-2 left-2 bg-red-600 text-white text-[10px] px-2 py-1 rounded-full font-black">🔴 LIVE • ${l.viewers||0}</span><span class="text-4xl">📹</span></div><div class="p-2"><p class="text-xs font-bold truncate">${l.title}</p><p class="text-[10px] text-zinc-400">${l.owner_name||'Seller'} • ❤️ ${l.likes||0}</p><button onclick="joinViewer('${l.id}')" class="w-full bg-[#ff0000] text-[10px] py-2 rounded-full mt-2 font-bold">JOIN LIVE</button></div></div>`).join('');}catch(e){}}
 async function startLive(){if(!myEmail){alert('Login first!');return;}let title=document.getElementById('l-title').value||'Live Selling';let desc=document.getElementById('l-desc').value;let type=document.getElementById('l-type').value;let cat=document.getElementById('l-cat').value;let phone=document.getElementById('l-phone').value;if(!phone){alert('Add WhatsApp');return;}try{pendingStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:facing},audio:true});}catch(e){alert('❌ Camera blocked!\\nError: '+e.name+' - '+e.message);return;}let r=await fetch('/api/live/start',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:myEmail,name:myName,title,description:desc,category:cat,type,phone})});let res=await r.json();if(!res.success){if(pendingStream)pendingStream.getTracks().forEach(t=>t.stop());alert(res.message);return;}curLive=res.live;openStudio(res.livekit_url,res.token,res.live);}
-async function openStudio(url,token,live){let isSocial=live.type=='social';let isDesk=window.innerWidth>=768;if(isSocial && !isDesk){document.getElementById('host-social-phone').classList.remove('hidden');document.getElementById('host-social-title').innerText=live.title;document.getElementById('host-social-topic').innerText=live.title;}else if(isSocial && isDesk){document.getElementById('host-social-desktop').classList.add('active');document.getElementById('host-desk-title').innerText=live.title;document.getElementById('host-desk-topic').innerText=live.title;}else{document.getElementById('studio-view').classList.remove('hidden');document.getElementById('studio-title').innerText=live.title;}try{room=new LivekitClient.Room({adaptiveStream:true,dynacast:true});await room.connect(url,token);let stream=pendingStream||await navigator.mediaDevices.getUserMedia({video:{facingMode:facing},audio:true});localTrack=stream;let v=document.getElementById(isSocial&&!isDesk?'my-video-social':isSocial&&isDesk?'my-video-social-desk':'my-video');v.srcObject=stream;v.play();await room.localParticipant.publishTrack(stream.getVideoTracks()[0]);await room.localParticipant.publishTrack(stream.getAudioTracks()[0]);}catch(e){alert('LiveKit error: '+e.message);}}
-async function sendHostSocialMsg(){let t=document.getElementById('host-social-msg').value;if(!t)return;await sendComment(curLive.id,t);document.getElementById('host-social-msg').value='';}
-async function sendHostDeskMsg(){let t=document.getElementById('host-desk-msg').value;if(!t)return;await sendComment(curLive.id,t);document.getElementById('host-desk-msg').value='';}
+async function openStudio(url,token,live){
+let isSocial=live.type=='social';
+let isDesk=window.innerWidth>=768;
+if(isSocial && !isDesk){
+document.getElementById('host-social-phone').classList.remove('hidden');
+document.getElementById('host-social-title').innerText=live.title;
+document.getElementById('host-social-topic').innerText=live.title;
+}else if(isSocial && isDesk){
+document.getElementById('host-social-desktop').classList.add('active');
+document.getElementById('host-desk-title').innerText=live.title;
+document.getElementById('host-desk-topic').innerText=live.title;
+}else{
+document.getElementById('studio-view').classList.remove('hidden');
+document.getElementById('studio-title').innerText=live.title;
+}
+try{
+room=new LivekitClient.Room({adaptiveStream:true,dynacast:true});
+await room.connect(url,token);
+let stream=pendingStream||await navigator.mediaDevices.getUserMedia({video:{facingMode:facing},audio:true});
+localTrack=stream;
+let vidId='my-video';
+if(isSocial && !isDesk) vidId='my-video-social';
+if(isSocial && isDesk) vidId='my-video-social-desk';
+let v=document.getElementById(vidId);
+v.srcObject=stream;
+v.play();
+await room.localParticipant.publishTrack(stream.getVideoTracks()[0]);
+await room.localParticipant.publishTrack(stream.getAudioTracks()[0]);
+}catch(e){alert('LiveKit error: '+e.message);}
+}
+async function sendHostSocialMsg(){
+let t=document.getElementById('host-social-msg').value;
+if(!t) return;
+await sendComment(curLive.id,t);
+document.getElementById('host-social-msg').value='';
+}
+async function sendHostDeskMsg(){
+let t=document.getElementById('host-desk-msg').value;
+if(!t) return;
+await sendComment(curLive.id,t);
+document.getElementById('host-desk-msg').value='';
+}
 async function toggleCam(){if(!localTrack)return;camOn=!camOn;localTrack.getVideoTracks().forEach(t=>t.enabled=camOn);document.getElementById('btn-cam').innerText=camOn?'📹 Cam ON':'📹 Cam OFF';}
 async function toggleMic(){if(!localTrack)return;micOn=!micOn;localTrack.getAudioTracks().forEach(t=>t.enabled=micOn);document.getElementById('btn-mic').innerText=micOn?'🎤 Mic ON':'🎤 Mic OFF';}
 async function switchCamera(){facing=facing==='user'?'environment':'user';if(localTrack){localTrack.getTracks().forEach(t=>t.stop());}try{let s=await navigator.mediaDevices.getUserMedia({video:{facingMode:facing},audio:false});let v=document.getElementById('my-video');let oldV=localTrack.getVideoTracks()[0];localTrack.removeTrack(oldV);localTrack.addTrack(s.getVideoTracks()[0]);v.srcObject=localTrack;if(room){await room.localParticipant.unpublishTrack(oldV);await room.localParticipant.publishTrack(s.getVideoTracks()[0]);}}catch(e){alert(e.message);}}
