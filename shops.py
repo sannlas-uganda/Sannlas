@@ -680,7 +680,7 @@ function renderOwnerManage(){
         </div>
         <div style="font-size:11px;color:#888;margin-top:4px">👁️ ${p.views||0} views • 🛒 ${p.sold||0} sold</div>
         <div style="display:flex;gap:5px;margin-top:6px">
-          <button onclick="ownerUpdateProduct('${pid}','featured',${p.featured?'0':'1'})" style="padding:6px 10px;border-radius:8px;border:1px solid #FFCC02;background:${p.featured?'#FFCC02':'#fff'};font-weight:900;font-size:12px">⭐ Feature</button>
+          <button onclick="ownerUpdateProduct('${pid}','featured',${p.featured?'0':'1'})" style="padding:6px 10px;border-radius:8px;border:1px solid #FFCC02;background:${p.featured?'#FFCC02':'#fff'};font-weight:900;font-size:12px">⭐ Feature</button><button onclick="ownerPinProduct('${pid}')" style="padding:6px 10px;border-radius:8px;border:none;background:#FFCC02;color:#000;font-weight:900;font-size:12px">📌 Pin Live</button>
           <button onclick="ownerToggleHide('${pid}',${!hidden})" style="padding:6px 10px;border-radius:8px;border:1px solid #ddd;background:#fff;font-size:12px">${hidden?'👁️ Show':'🙈 Hide'}</button>
           <button onclick="ownerDeleteProduct('${pid}')" style="padding:6px 10px;border-radius:8px;border:none;background:#ff4444;color:#fff;font-size:12px">🗑️ Delete</button>
         </div>
@@ -704,6 +704,22 @@ async function ownerUpdateProduct(id, field, value){
 // Keep old names working
 async function ownerUpdatePrice(id,price){ return ownerUpdateProduct(id,'price',price); }
 async function ownerUpdateStock(id,stock){ return ownerUpdateProduct(id,'stock',stock); }
+async function ownerPinProduct(id){
+let p=_manageProducts.find(x=>String(x.id)===String(id));if(!p){alert('Product not found');return;}
+let price=Number(p.discount_price||p.price||0);
+let pinned={id:p.id,name:p.name||p.title,price:'UGX '+price.toLocaleString(),img:p.image||'',old:'UGX '+Number(p.price||0).toLocaleString()};
+// 1. Save for Live - Live page reads this!
+localStorage.setItem('sannlas_pinned_product',JSON.stringify(pinned));
+localStorage.setItem('sannlas_pinned_time',Date.now().toString());
+// 2. Try to send LIVE now if owner is live
+try{
+let me=JSON.parse(localStorage.getItem('sannlas_user')||'null');
+let r=await fetch('/api/live/pin',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:me?.email||'',product:pinned})});
+let j=await r.json().catch(()=>({}));
+if(j.success){alert('✅ PINNED LIVE! Viewers now see: '+pinned.name);return;}
+}catch(e){}
+alert('✅ PINNED: '+pinned.name+'\nNow go LIVE - Viewers will see it pinned!\nOr if you are already LIVE, open Live and tap 📌 Pinned Product - it is already selected!');
+}
 async function ownerToggleHide(id,hidden){
   let r = await fetch('/api/shop-owner/toggle-hide',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(_ownerBody({id:id,hidden:hidden}))});
   let j = await r.json().catch(()=>({}));
