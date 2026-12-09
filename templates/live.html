@@ -6,7 +6,7 @@
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 <style>
 .tab-active{border-bottom:3px solid #ff0000;color:#ff0000}
-#my-video,#watch-video,#watch-video-social,#watch-video-tv{width:100%;height:100%;object-fit:cover;background:#000}
+#my-video,#my-video-social,#my-video-social-desk,#watch-video,#watch-video-social,#watch-video-tv{width:100%;height:100%;object-fit:cover;background:#000}
 .heart{animation:floatUp 1.5s forwards;position:absolute;bottom:80px;right:20px;font-size:28px;pointer-events:none}
 @keyframes floatUp{to{transform:translateY(-200px);opacity:0}}
 .shop-live-wrap{position:absolute;inset:0;background:#000;color:#fff;overflow:hidden}
@@ -352,7 +352,7 @@ document.getElementById('host-desk-msg').value='';
 async function toggleCam(){if(!localTrack)return;camOn=!camOn;localTrack.getVideoTracks().forEach(t=>t.enabled=camOn);document.getElementById('btn-cam').innerText=camOn?'📹 Cam ON':'📹 Cam OFF';}
 async function toggleMic(){if(!localTrack)return;micOn=!micOn;localTrack.getAudioTracks().forEach(t=>t.enabled=micOn);document.getElementById('btn-mic').innerText=micOn?'🎤 Mic ON':'🎤 Mic OFF';}
 async function switchCamera(){facing=facing==='user'?'environment':'user';if(localTrack){localTrack.getTracks().forEach(t=>t.stop());}try{let s=await navigator.mediaDevices.getUserMedia({video:{facingMode:facing},audio:false});let v=document.getElementById('my-video');let oldV=localTrack.getVideoTracks()[0];localTrack.removeTrack(oldV);localTrack.addTrack(s.getVideoTracks()[0]);v.srcObject=localTrack;if(room){await room.localParticipant.unpublishTrack(oldV);await room.localParticipant.publishTrack(s.getVideoTracks()[0]);}}catch(e){alert(e.message);}}
-document.getElementById('studio-view').classList.add('hidden');document.getElementById('host-social-phone').classList.add('hidden');document.getElementById('host-social-desktop').classList.remove('active');await fetch('/api/live/end/'+curLive.id,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:myEmail})});loadMyLives();loadLives();}
+async function endStudio(){if(!confirm('End live?'))return;if(room)await room.disconnect();if(localTrack)localTrack.getTracks().forEach(t=>t.stop());document.getElementById('studio-view').classList.add('hidden');document.getElementById('host-social-phone').classList.add('hidden');document.getElementById('host-social-desktop').classList.remove('active');await fetch('/api/live/end/'+curLive.id,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:myEmail})});loadMyLives();loadLives();}
 function toggleStudioChat(){document.getElementById('studio-chat').classList.toggle('hidden');}
 async function sendStudioMsg(){let t=document.getElementById('studio-msg').value;if(!t)return;await sendComment(curLive.id,t);document.getElementById('studio-msg').value='';}
 async function joinViewer(id){let r=await fetch('/api/live/join/'+id,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:myEmail||'guest',name:myName})});let res=await r.json();if(!res.success){alert(res.message);return;}curLive=res.live;let type=res.live.type||'shopping';
