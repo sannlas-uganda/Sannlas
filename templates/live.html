@@ -388,13 +388,21 @@ document.querySelectorAll('.pinned-product').forEach(pp=>{let b=pp.querySelector
 if(m.type=='ticker'){document.querySelectorAll('.tv-ticker-main b').forEach(b=>b.innerText=m.text);}if(m.type=='pinChat'){let c=document.querySelector('.live-chat-shop');if(c)c.innerHTML=`<div style="background:#FFCC02;color:#000"><b>📌 PINNED:</b> ${m.text}</div>`+c.innerHTML;}if(m.type=='coupon'){alert('🎟️ New Coupon: '+m.off+'% OFF - Claim now!');}if(m.type=='flash'){alert('⚡ Flash Deal LIVE: '+m.p+' for '+m.pr);}if(m.type=='quiz'){let a=prompt('🎯 QUIZ: '+m.q+' - Your answer?');if(a)alert(a.toLowerCase()==m.a.toLowerCase()?'✅ Correct!':'❌ Wrong! Answer: '+m.a);}}
 function votePoll(){let idx=prompt('Vote: Type 0 for first, 1 for second');if(idx==null)return;sendLiveData({type:'vote',idx:parseInt(idx)});}
 async function hostCreatePoll(){let q=prompt('Poll Question:','Which colour do you prefer?');if(!q)return;let o1=prompt('Option 1:','Black');let o2=prompt('Option 2:','Silver');sendLiveData({type:'poll',q,opts:[o1,o2]});alert('Poll Sent LIVE to Viewers!');}
+function updatePinnedBox(p){
+// Update THAT box you showed - FLASH DEAL box
+document.querySelectorAll('.desk-flash').forEach(box=>{
+let img=box.querySelector('img');if(img&&p.img)img.src=p.img;
+let div=box.querySelector('div');if(div){let bs=div.querySelectorAll('b');if(bs[0])bs[0].innerText=p.name;if(bs[1])bs[1].innerText=p.price;let s=div.querySelector('s');if(s)s.innerText='';}
+});
+document.querySelectorAll('#host-shop-product').forEach(e=>e.innerText=p.name);
+document.querySelectorAll('.pinned-product').forEach(pp=>{let b=pp.querySelector('b');if(b)b.innerText=p.name;let img=pp.querySelector('img');if(img&&p.img)img.src=p.img;});
+}
 async function hostPinProduct(){
-// 1. If owner pinned from Shop Manage -> Use it!
 let saved=localStorage.getItem('sannlas_pinned_product');
 if(saved){
 let p=JSON.parse(saved);
 let go=confirm('📌 Pinned from Shop: '+p.name+' - '+p.price+'\n\nOK = Pin this one NOW\nCancel = Choose another product');
-if(go){sendLiveData({type:'pin',name:p.name,price:p.price,img:p.img});document.querySelectorAll('#host-shop-product').forEach(e=>e.innerText=p.name);alert('✅ PINNED: '+p.name);return;}
+if(go){updatePinnedBox(p);sendLiveData({type:'pin',name:p.name,price:p.price,img:p.img});alert('✅ PINNED: '+p.name+' - Now in that box!');return;}
 }
 openHostShopPicker();
 }
@@ -423,20 +431,10 @@ function closeHostShopPicker(){document.getElementById('host-shop-picker').style
 function pinThisProduct(id){
 let p=myShopProducts.find(x=>String(x.id)==String(id));if(!p)return;
 closeHostShopPicker();
-// 1. Update HOST - That box you showed - .desk-flash
-document.querySelectorAll('.desk-flash').forEach(box=>{
-let img=box.querySelector('img');if(img)img.src=p.img;
-let bs=box.querySelectorAll('b'); // 0 = name, 1 = price
-if(bs[0])bs[0].innerText=p.name;
-if(bs[1])bs[1].innerText=p.price;
-let s=box.querySelector('s');if(s)s.innerText='';
-});
-// 2. Update other pinned places
-document.querySelectorAll('#host-shop-product').forEach(e=>e.innerText=p.name);
-// 3. Send to VIEWER - Viewer sees same box!
+updatePinnedBox(p);
 sendLiveData({type:'pin',name:p.name,price:p.price,img:p.img});
 localStorage.setItem('sannlas_pinned_product',JSON.stringify(p));
-alert('✅ PINNED: '+p.name+' - Now showing in that box!');
+alert('✅ PINNED: '+p.name+' - Now in that box!');
 }
 let myShopProducts=[];async function hostEditTicker(){let t=prompt('New Ticker:','A STRONGER UGANDA TOGETHER');sendLiveData({type:'ticker',text:t});alert('Ticker Changed LIVE!');}
 async function sendHostTvDeskMsg(){let t=document.getElementById('host-tv-desk-msg').value;if(!t)return;await sendComment(curLive.id,t);document.getElementById('host-tv-desk-msg').value='';}
