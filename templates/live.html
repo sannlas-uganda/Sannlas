@@ -396,13 +396,20 @@ if(m.type=='ticker'){document.querySelectorAll('.tv-ticker-main b').forEach(b=>b
 function votePoll(){let idx=prompt('Vote: Type 0 for first, 1 for second');if(idx==null)return;sendLiveData({type:'vote',idx:parseInt(idx)});}
 async function hostCreatePoll(){let q=prompt('Poll Question:','Which colour do you prefer?');if(!q)return;let o1=prompt('Option 1:','Black');let o2=prompt('Option 2:','Silver');sendLiveData({type:'poll',q,opts:[o1,o2]});alert('Poll Sent LIVE to Viewers!');}
 function updatePinnedBox(p){
-// Update THAT box you showed - FLASH DEAL box
+// 1. FIX THIS LINE - .pinned-product - Update BOTH Name AND Price!
+document.querySelectorAll('.pinned-product').forEach(pp=>{
+let img=pp.querySelector('img');if(img&&p.img)img.src=p.img;
+let allB=pp.querySelectorAll('b');
+if(allB[0])allB[0].innerText=p.name;
+if(allB[1])allB[1].innerText=p.price;
+let sTag=pp.querySelector('s');if(sTag)sTag.innerText=p.old||'';
+});
+// 2. FLASH DEAL box - .desk-flash
 document.querySelectorAll('.desk-flash').forEach(box=>{
 let img=box.querySelector('img');if(img&&p.img)img.src=p.img;
-let div=box.querySelector('div');if(div){let bs=div.querySelectorAll('b');if(bs[0])bs[0].innerText=p.name;if(bs[1])bs[1].innerText=p.price;let s=div.querySelector('s');if(s)s.innerText='';}
+let div=box.querySelector('div');if(div){let bs=div.querySelectorAll('b');if(bs[0])bs[0].innerText=p.name;if(bs[1])bs[1].innerText=p.price;let s=div.querySelector('s');if(s)s.innerText=p.old||'';}
 });
 document.querySelectorAll('#host-shop-product').forEach(e=>e.innerText=p.name);
-document.querySelectorAll('.pinned-product').forEach(pp=>{let b=pp.querySelector('b');if(b)b.innerText=p.name;let img=pp.querySelector('img');if(img&&p.img)img.src=p.img;});
 }
 async function hostPinProduct(){
 let saved=localStorage.getItem('sannlas_pinned_product');
