@@ -123,17 +123,6 @@
 .all-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .all-grid button{background:#222;color:#fff;border:1px solid #333;border-radius:12px;padding:10px 4px;font-size:11px}
 .ai-panel{background:linear-gradient(135deg,#1e1b4b,#581c87);border-radius:14px;padding:12px;margin:10px;font-size:12px}
-/* ✅ CLEAN VIEWER - HIDE CLUTTER */
-#viewer-view .poll-box,
-#viewer-view .right-cards,
-#viewer-view .flash-deal,
-#viewer-view .guests-box{display:none !important}
-#viewer-view .viewer-extra{display:none !important}
-#viewer-view .viewer-extra.show{display:flex !important;flex-direction:column;gap:6px;position:absolute;left:10px;top:110px;z-index:25}
-#viewer-view .pinned-product{bottom:125px !important}
-#viewer-view .live-chat-shop{bottom:190px !important;max-height:90px}
-#viewer-view .msg-bar-shop{bottom:70px !important}
-#viewer-view .shop-nav{padding:8px 2px 10px}
 </style>
 </head><body class="bg-black text-white min-h-screen">
 <div class="sticky top-0 z-20 bg-black/90 p-4 flex items-center gap-3 border-b border-white/10">
@@ -259,17 +248,6 @@
 <video id="watch-video" autoplay playsinline></video><div id="hearts"></div>
 <div class="shop-top"><div class="flex items-center gap-2"><div class="shop-logo">S</div><div><div class="font-black text-sm leading-none">SANNLAS LIVE ✓</div><small class="text-[10px] text-zinc-300">Your Marketplace. Your Success</small></div></div><button class="follow-btn" onclick="followHost()">👥 Follow</button><button onclick="leaveViewer()" class="bg-white text-black w-8 h-8 rounded-full font-black">✕</button></div>
 <div class="shop-stats">🔴 LIVE &nbsp; 👁️ <span id="viewer-count">4.8K</span> &nbsp; 👍 36.7K &nbsp; ⏰ 00:24:37</div>
-<button onclick="document.getElementById('viewer-extra').classList.toggle('show')" style="position:absolute;top:58px;right:10px;z-index:30;background:#FFCC02;color:#000;border:none;padding:8px 12px;border-radius:20px;font-weight:900;font-size:11px">✨ Features ▾</button>
-<div id="viewer-extra" class="viewer-extra">
-<button onclick="viewFlashDeal()" style="background:#FFCC02;color:#000;border:none;padding:8px 10px;border-radius:20px;font-weight:900;font-size:11px">📢 Flash Deal 🔥</button>
-<button onclick="votePoll()" style="background:#fff;color:#000;border:none;padding:8px 10px;border-radius:20px;font-weight:700;font-size:11px">📊 Poll / Vote</button>
-<button onclick="viewGuests()" style="background:#222;color:#fff;border:none;padding:8px 10px;border-radius:20px;font-size:11px">👥 Guests 3</button>
-<button onclick="viewTopFan()" style="background:#222;color:#fff;border:none;padding:8px 10px;border-radius:20px;font-size:11px">👑 Top Fan Sarah256</button>
-<button onclick="claimCoupon()" style="background:#FFCC02;color:#000;border:none;padding:8px 10px;border-radius:20px;font-weight:900;font-size:11px">🎟️ CLAIM 10% OFF</button>
-<button onclick="requestProduct()" style="background:#fff;color:#000;border:none;padding:8px 10px;border-radius:20px;font-weight:700;font-size:11px">🙏 Request a Product</button>
-<button onclick="inspectProduct()" style="background:#2563eb;color:#fff;border:none;padding:8px 10px;border-radius:20px;font-size:11px">👀 Inspect</button>
-<button onclick="trackOrder()" style="background:#000;color:#fff;border:1px solid #fff;padding:8px 10px;border-radius:20px;font-size:11px">📦 Track My Order</button>
-</div>
 <div class="flash-deal" onclick="viewFlashDeal()">📢 <b>Flash Deal 🔥</b><br><small>Ends in: 00:15:23</small> ›</div>
 <div class="guests-box" onclick="viewGuests()">👥 Guests 3<br><span>👨 👩 👨 +</span></div>
 <div class="poll-box"><b>📊 Live Poll / Product Voting</b><p class="my-1">Which colour do you prefer?</p><div class="poll-opt"><span>Black</span><span>52%</span></div><div class="poll-opt"><span>Silver</span><span>31%</span></div><div class="poll-opt"><span>Gold</span><span>17%</span></div><button class="vote-btn" onclick="votePoll()">Vote Now</button></div>
