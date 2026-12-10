@@ -19,7 +19,7 @@
 .poll-box{position:absolute;left:10px;top:175px;width:150px;background:rgba(0,0,0,.7);padding:10px;border-radius:14px;z-index:20;font-size:12px}
 .poll-opt{background:rgba(255,255,255,.15);padding:6px 8px;border-radius:8px;margin:5px 0;display:flex;justify-content:space-between}
 .vote-btn{background:#FFCC02;width:100%;border:none;padding:8px;border-radius:20px;font-weight:900;font-size:12px;margin-top:4px}
-.pinned-product{position:absolute;left:10px;right:10px;bottom:112px;background:#fff;color:#000;border-radius:14px;display:flex;gap:8px;padding:10px;z-index:20;font-size:12px}
+.pinned-product{position:absolute;left:10px;right:10px;bottom:112px;background:transparent;color:#fff;border-radius:14px;display:flex;gap:8px;padding:10px;z-index:20;font-size:12px;text-shadow:0 1px 4px #000}
 .pinned-product img{width:60px;height:60px;object-fit:cover;border-radius:10px;flex-shrink:0}
 .add-cart{background:#e11d48;color:#fff;border:none;padding:8px 10px;border-radius:20px;font-weight:900;font-size:11px;white-space:nowrap}
 .right-cards{position:absolute;right:10px;bottom:220px;width:112px;z-index:20;font-size:11px}
@@ -200,7 +200,7 @@
 <div class="flash-deal" onclick="hostFlashDeal()">📢 <b>Flash Deal 🔥 - HOST</b><br><small>Ends in: 00:15:23 • Tap to Edit</small> ›</div>
 <div class="guests-box" onclick="hostGuests()">👥 Guests 3 - Manage<br><span>👨 👩 👨 + Invite</span></div>
 <div class="right-cards"><div class="top-fan">👑 Top Fan<br>👩 <b>Sarah256</b><br>⭐ 12.5K</div></div>
-<div class="pinned-product"><span class="absolute -top-2 left-2 bg-yellow-400 text-black text-[10px] px-2 py-0.5 rounded-full font-bold">📌 Pinned - HOST</span><img src="https://via.placeholder.com/60"><div class="flex-1"><b id="host-shop-product">iPhone 16 Pro 256GB</b><br><small class="text-zinc-500">Tap Edit to change product</small><br><b style="color:#e11d48">UGX 4,200,000</b></div>
+<div class="pinned-product"><span class="absolute -top-2 left-2 bg-yellow-400 text-black text-[10px] px-2 py-0.5 rounded-full font-bold">📌 Pinned - HOST</span><img src="https://via.placeholder.com/60"><div class="flex-1"><b id="host-shop-product">iPhone 16 Pro 256GB</b><br><small style="color:#fff">Tap Edit to change product</small><br><b style="color:#e11d48">UGX 4,200,000</b></div>
 <div class="text-right"><button style="background:#FFCC02;color:#000;border:none;padding:8px 10px;border-radius:20px;font-weight:900;font-size:11px" onclick="hostPinProduct()">✏️ Change Product</button><br><button style="background:#000;color:#fff;border:none;padding:8px 10px;border-radius:20px;font-weight:900;font-size:11px;margin-top:4px" onclick="hostUnpinProduct()">❌ Remove Pin</button><br><button style="background:#e11d48;color:#fff;border:none;padding:8px 10px;border-radius:20px;font-weight:900;font-size:11px;margin-top:4px" onclick="hostMarkSold()">Sold: 12</button></div></div>
 <div class="live-chat-shop" id="host-shop-chat"></div>
 <div class="msg-bar-shop"><span>😊</span><input id="host-shop-msg" placeholder="Reply as Host..."><button onclick="sendHostShopMsg()" class="bg-red-600 px-3 py-1 rounded-full font-bold">➤</button><button onclick="hostPinChat()" style="background:#FFCC02;color:#000;border:none;padding:6px 8px;border-radius:50%;font-weight:900">📌</button></div>
