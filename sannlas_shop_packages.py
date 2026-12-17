@@ -112,7 +112,7 @@ document.getElementById('myPkg').innerHTML='🏪 Your Shop: '+m.business_name+' 
 let cur=document.createElement('div');cur.className='card';cur.style.borderColor='#00aa00';
 cur.innerHTML=`<span class="badge" style="background:#00aa00;color:#fff">✅ YOUR CURRENT SHOP</span><h2>${m.business_name}</h2><div class="price">FREE<small> existing</small></div><b>${m.used} products already</b><ul><li>✅ Shop already created</li><li>✅ Products preserved</li><li>✅ Package: ${m.package_name}</li><li>⬆️ Upgrade for more products</li></ul><button class="btn" onclick="location.href='/my-shop'">Open My Shop</button>`;
 document.getElementById('grid').prepend(cur);
-}}
+}}}
 function selectPkg(id){selected=pkgs.find(p=>p.id===id);if(selected.custom){location.href='/contact';return;}
 if(!me.email){alert('Login first Boss');location.href='/login?next=/shop-packages';return;}
 document.getElementById('payBox').style.display='block';document.getElementById('payTitle').innerText=selected.name;
