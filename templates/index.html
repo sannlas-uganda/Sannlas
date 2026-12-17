@@ -921,6 +921,7 @@ window.addEventListener('appinstalled', ()=>{
 </div>
 <div id="phoneSearchChip" style="display:none;position:fixed;top:58px;left:10px;z-index:101;background:#FFCC02;color:#000;border-radius:20px;padding:8px 12px;font-weight:900;font-size:12px;cursor:pointer" onclick="clearPhoneSearch()"></div>
 <script>
+var savedHomeHTML=''; var savedHomeScroll=0;  
 function openPhoneSearch(){ var b=document.getElementById('phoneSearchBar'); b.style.display='flex'; setTimeout(function(){ document.getElementById('phoneSearchInput').focus() },50) }
 function closePhoneSearch(){ document.getElementById('phoneSearchBar').style.display='none' }
 async function searchPhoneReels(){
@@ -928,6 +929,7 @@ async function searchPhoneReels(){
   if(!q) return;
   closePhoneSearch();
   var c=document.getElementById('reelsFeedContainer');
+  if(document.getElementById('phoneSearchChip').style.display!=='block'){ savedHomeHTML=c.innerHTML; savedHomeScroll=c.scrollTop; }
   c.innerHTML='<div style="padding:80px 20px;text-align:center;color:#FFCC02;font-weight:900">🔍 Searching reels for "'+q+'"...</div>';
   try{
     var email=(typeof getHomeViewerEmail==='function')?getHomeViewerEmail():'';
@@ -955,8 +957,17 @@ function searchDesktopReels(){
 function clearPhoneSearch(){
   document.getElementById('phoneSearchChip').style.display='none';
   document.getElementById('phoneSearchInput').value='';
+  var desk=document.getElementById('searchInput'); if(desk) desk.value='';
+  var c=document.getElementById('reelsFeedContainer');
+  if(savedHomeHTML){
+    c.innerHTML=savedHomeHTML;
+    c.scrollTop=savedHomeScroll;
+    var obs=new IntersectionObserver(function(es){ es.forEach(function(e){ var v=e.target.querySelector('video'); if(e.isIntersecting&&v){ c.querySelectorAll('video').forEach(function(x){ if(x!==v) x.pause() }); v.muted=true; v.play().catch(function(){}); } else if(v){ v.pause(); } }) },{threshold:0.6,root:c});
+    c.querySelectorAll('.reel-item').forEach(function(el){ obs.observe(el); });
+    savedHomeHTML=''; savedHomeScroll=0;
+    return;
+  }
   window.homePage=1; window.homeSeenIds=new Set(); window.homeIsLoading=false;
-  localStorage.removeItem('sannlas_reels_cache');
   loadHomeReels();
 }
 </script>
