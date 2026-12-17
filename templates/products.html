@@ -28,7 +28,7 @@ body{background:#E9EFF7;font-family:system-ui;padding-bottom:80px}
 .tik-top .nav span{cursor:pointer;opacity:0.7}
 .tik-top .nav span.active{background:white;padding:4px 10px;border-radius:20px;opacity:1}
 .tik-main{flex:1;display:grid;grid-template-columns:1fr 1.2fr 1fr;align-items:center;gap:10px;padding:0 28px;position:relative}
-@media(max-width:700px){.tik-main{grid-template-columns:1fr;padding:10px 18px;overflow-y:auto}.tik-left{display:none}.tik-right{order:3}.tik-center{order:1}}
+@media(max-width:700px){.tik-main{grid-template-columns:1fr;padding:10px 18px 95px;overflow-y:auto;align-items:start}.tik-left{display:block;order:2}.tik-right{order:3;text-align:left}.tik-center{order:1}.tik-top{padding:12px 16px}.tik-top .nav{display:none}.tik-bottom{display:none}.hanger{display:none}.tik-left .get-look{display:none}.tik-left h1{font-size:20px}.slider-viewport{max-width:100%;height:320px}.tik-right-name{display:none}.mobile-actions{position:fixed;left:0;right:0;bottom:0;background:#fff;padding:10px 14px;display:flex;gap:10px;z-index:10000;box-shadow:0 -2px 12px rgba(0,0,0,.12)}.mobile-actions .btn{margin-top:0!important;flex:1}}
 .tik-left h1{font-family:Georgia,serif;font-size:38px;line-height:1.1;font-weight:900}
 @media(max-width:900px){.tik-left h1{font-size:28px}}
 .tik-left p{font-size:12px;line-height:1.5;color:#333;margin:14px 0;opacity:0.8}
@@ -278,7 +278,7 @@ function openProduct(id){
         <div class="counter" id="counter">1 / ${currentImgs.length} 📸</div>
       </div>
       <div class="tik-right">
-        <div style="font-size:12px;font-weight:700;margin-bottom:4px">${name}</div>
+        <div class="tik-right-name" style="font-size:12px;font-weight:700;margin-bottom:4px">${name}</div>
         ${featText?`<div style="background:#FFCC02;padding:4px 10px;border-radius:20px;font-size:11px;font-weight:900;display:inline-block">${featText}</div>`:''}
         ${saleText?`<div style="background:#c0392b;color:#fff;padding:4px 10px;border-radius:20px;font-size:11px;font-weight:900;display:inline-block;margin-top:4px">${saleText}</div>`:''}
         <div class="price">UGX ${Number(price).toLocaleString()}</div>
@@ -287,7 +287,7 @@ function openProduct(id){
         ${promoText?`<div style="font-size:11px;color:#00aa00;font-weight:900;margin-top:4px">${promoText}</div>`:''}
         <div style="font-size:11px;color:#666;margin-top:4px">👁️ ${p.views||0} views • 🛒 ${p.sold||0} sold • 📸 ${currentImgs.length} photos</div>
         ${sizeHtml}
-        <div style="margin-top:14px">
+        <div class="mobile-actions" style="margin-top:14px">
           <button class="btn btn-black" onclick="orderNow('${p.id}')">💬 Order via WhatsApp</button>
           <button class="btn btn-orange" onclick="addToCart('${p.id}')">🛒 Add to Cart</button>
         </div>
