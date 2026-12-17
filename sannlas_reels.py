@@ -279,6 +279,8 @@ def reels_feed():
         viewer_email = (request.args.get('user_email') or request.args.get('email') or '').lower().strip()
         page = int(request.args.get('page') or 1)
         limit = int(request.args.get('limit') or 20)
+        search_q = (request.args.get('search') or request.args.get('q') or '').lower().strip()
+        search_like = '%' + search_q.rstrip('s') + '%' if search_q else ''
         if page == 1 and limit <= 2:
             conn = get_conn()
             cur = conn.cursor()
@@ -313,7 +315,7 @@ def reels_feed():
         shops_map = load_shops_map()
         now = time.time()
         cache_key = viewer_email or 'guest'
-        use_cache = (now - _feed_cache.get('time', 0) < 10 and _feed_cache.get('key') == cache_key and _feed_cache.get('data'))
+        use_cache = (not search_q and now - _feed_cache.get('time', 0) < 10 and _feed_cache.get('key') == cache_key and _feed_cache.get('data'))
         if use_cache:
             final = _feed_cache['data']
             followed_set = _feed_cache.get('followed', set())
@@ -335,14 +337,30 @@ def reels_feed():
                     liked_categories = set([r[0].lower() for r in cur.fetchall() if r[0]])
                 except:
                     pass
-            cur.execute("""
-                SELECT id, user_email, user_name, shop_name, shop_slug, caption,
-                       description, product_id, video_url, likes, views, shares,
-                       comments_count, saves, category, price, created
-                FROM sannlas_reels
-                WHERE status = 'published' AND is_hidden = 0
-                ORDER BY id DESC LIMIT 100
-            """)
+                        if search_q:
+                cur.execute("""
+                    SELECT id, user_email, user_name, shop_name, shop_slug, caption,
+                           description, product_id, video_url, likes, views, shares,
+                           comments_count, saves, category, price, created, hashtags
+                    FROM sannlas_reels
+                    WHERE status = 'published' AND is_hidden = 0
+                    AND (LOWER(COALESCE(caption,'')) LIKE %s
+                      OR LOWER(COALESCE(description,'')) LIKE %s
+                      OR LOWER(COALESCE(category,'')) LIKE %s
+                      OR LOWER(COALESCE(hashtags,'')) LIKE %s
+                      OR LOWER(COALESCE(shop_name,'')) LIKE %s
+                      OR LOWER(COALESCE(user_name,'')) LIKE %s)
+                    ORDER BY id DESC LIMIT 100
+                """, (search_like, search_like, search_like, search_like, search_like, search_like))
+            else:
+                cur.execute("""
+                    SELECT id, user_email, user_name, shop_name, shop_slug, caption,
+                           description, product_id, video_url, likes, views, shares,
+                           comments_count, saves, category, price, created
+                    FROM sannlas_reels
+                    WHERE status = 'published' AND is_hidden = 0
+                    ORDER BY id DESC LIMIT 100
+                """)
             rows = cur.fetchall()
             cols = [d[0] for d in cur.description]
             data = [dict(zip(cols, r)) for r in rows]
