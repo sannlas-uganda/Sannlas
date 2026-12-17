@@ -109,9 +109,6 @@ app.register_blueprint(orders_bp)
 from sannlas_products import products_bp
 app.register_blueprint(products_bp)
 
-from my_shop import my_shop_bp
-app.register_blueprint(my_shop_bp)
-
 from shops import shops_bp
 app.register_blueprint(shops_bp)
 
