@@ -69,7 +69,7 @@ def api_my_package():
     limit=shop.get('product_limit_custom') or pkg.get('product_limit',0)
     pkg_name=pkg.get('name','No Package')
     if pkg_id in ('none','',None) or not limit:
-    pkg_id='free'; pkg_name='Free Existing Shop'; status='active'; limit=max(used,20)
+        pkg_id='free'; pkg_name='Free Existing Shop'; status='active'; limit=max(used,20)
     return jsonify({'success':True,'shop_slug':shop.get('shop_slug'),'business_name':shop.get('business_name') or shop.get('name','My Shop'),'logo':shop.get('logo') or shop.get('logo_url',''),'package':pkg_id,'package_name':pkg_name,'status':status,'expiry':shop.get('subscription_expiry',0),'used':used,'limit':limit})
 @shop_packages_bp.route('/api/shop-packages/submit-payment',methods=['POST'])
 def submit_payment():
