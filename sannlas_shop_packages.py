@@ -64,7 +64,13 @@ def api_my_package():
         cur.execute("SELECT COUNT(*) FROM products WHERE LOWER(data->>'seller_email')=%s",(email,))
         used=int(cur.fetchone()[0]); cur.close(); conn.close()
     except: pass
-    return jsonify({'success':True,'shop_slug':shop.get('shop_slug'),'business_name':shop.get('business_name') or shop.get('name','My Shop'),'logo':shop.get('logo') or shop.get('logo_url',''),'package':shop.get('package','none'),'package_name':pkg.get('name','No Package'),'status':shop.get('subscription_status','pending'),'expiry':shop.get('subscription_expiry',0),'used':used,'limit':shop.get('product_limit_custom') or pkg.get('product_limit',0)})
+        pkg_id=shop.get('package','none')
+    status=shop.get('subscription_status','pending')
+    limit=shop.get('product_limit_custom') or pkg.get('product_limit',0)
+    pkg_name=pkg.get('name','No Package')
+    if pkg_id in ('none','',None) or not limit:
+        pkg_id='free'; pkg_name='Free Existing Shop'; status='active'; limit=max(used,20)
+    return jsonify({'success':True,'shop_slug':shop.get('shop_slug'),'business_name':shop.get('business_name') or shop.get('name','My Shop'),'logo':shop.get('logo') or shop.get('logo_url',''),'package':pkg_id,'package_name':pkg_name,'status':status,'expiry':shop.get('subscription_expiry',0),'used':used,'limit':limit})
 @shop_packages_bp.route('/api/shop-packages/submit-payment',methods=['POST'])
 def submit_payment():
     d=request.get_json() or {}
