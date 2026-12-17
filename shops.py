@@ -727,8 +727,7 @@ let r=await fetch('/api/live/pin',{method:'POST',headers:{'Content-Type':'applic
 let j=await r.json().catch(()=>({}));
 if(j.success){alert('✅ PINNED LIVE! Viewers now see: '+pinned.name);return;}
 }catch(e){}
-alert('✅ PINNED: '+pinned.name+'\nNow go LIVE - Viewers will see it pinned!\nOr if you are already LIVE, open Live and tap 📌 Pinned Product - it is already selected!');
-}
+alert('✅ PINNED: '+pinned.name+'\\nNow go LIVE - Viewers will see it pinned!\\nOr if you are already LIVE, open Live and tap 📌 Pinned Product - it is already selected!');}
 async function ownerToggleHide(id,hidden){
   let r = await fetch('/api/shop-owner/toggle-hide',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(_ownerBody({id:id,hidden:hidden}))});
   let j = await r.json().catch(()=>({}));
