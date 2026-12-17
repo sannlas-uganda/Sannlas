@@ -402,6 +402,10 @@ body{font-family:system-ui;background:#f8fafc;margin:0}
   <!-- ✅ NEW OWNER TOOLS - All HERE, NEVER go to /my-shop -->
   <div id="ownerTools" style="display:none;background:#FFCC02;border-radius:12px;padding:12px;margin:0 16px 12px;text-align:center">
     <div style="font-weight:900;margin-bottom:8px">👑 YOUR SHOP - Owner Only</div>
+    <div id="packageCard" style="background:#000;color:#fff;border-radius:10px;padding:12px;margin-bottom:10px">
+  <div id="packageInfo" style="font-weight:900;color:#FFCC02">Loading package...</div>
+  <button onclick="location.href='/shop-packages'" style="margin-top:8px;background:#FFCC02;color:#000;border:none;padding:11px 18px;border-radius:10px;font-weight:900;width:100%">⬆️ Upgrade / Renew Shop</button>
+</div>
     <div style="display:flex;gap:8px;justify-content:center">
       <button onclick="showOwnerPanel('edit')" style="flex:1;background:#000;color:#FFCC02;border:none;padding:11px;border-radius:8px;font-weight:800">✏️ Edit Shop</button>
       <button onclick="showOwnerPanel('add')" style="flex:1;background:#fff;color:#000;border:none;padding:11px;border-radius:8px;font-weight:800;border:2px solid #000">➕ Add Product</button>
@@ -557,6 +561,11 @@ async function loadShop(){
     if(bw2 && bi2 && shop.banner){ bi2.src = shop.banner; bw2.style.display = 'block'; }
     loadOwnerProducts(prods);
     loadOwnerOrders();
+        fetch('/api/shop-packages/my?email='+encodeURIComponent(_myEmail)).then(r=>r.json()).then(m=>{
+      let el=document.getElementById('packageInfo'); if(!el||!m.success) return;
+      let exp=m.expiry?new Date(m.expiry*1000).toLocaleDateString():'-';
+      el.innerHTML='📦 '+m.package_name+' • '+String(m.status).toUpperCase()+'<br><span style="color:#fff;font-size:13px">'+m.used+' / '+m.limit+' products • Expires: '+exp+'</span>';
+    }).catch(()=>{});
   }
   if(_isOwner){
     document.getElementById('shopActions').innerHTML=`
