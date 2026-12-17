@@ -71,7 +71,7 @@ def livekit_token():
     ).to_jwt()
     return {"token": token, "url": os.getenv("LIVEKIT_URL"), "room": room, "name": name}
     
-app.secret_key = os.environ.get('SECRET_KEY', 'sannlas-secret-2026-boss-key')
+app.secret_key = os.environ.get('SECRET_KEY')
 # ===== STEP 2 SPEED BOOST =====
 Compress(app)
 
@@ -92,7 +92,7 @@ def add_speed_headers(response):
 CLIENT_KEY = os.environ.get("TIKTOK_CLIENT_KEY")
 CLIENT_SECRET = os.environ.get("TIKTOK_CLIENT_SECRET")
 REDIRECT_URI = "https://sannlas.store/auth/tiktok/callback"
-print(f"DEBUG TIKTOK KEY LOADED: {CLIENT_KEY}")
+
 from broadcast import broadcast_bp
 app.register_blueprint(broadcast_bp)
 
@@ -289,12 +289,12 @@ app.config['SEND_FILE_MAX_AGE_DEFAULT'] = 0
 PRODUCTS_CACHE = {"data": None, "time": 0}
 COIN_CONFIG_CACHE = {"data": None, "time": 0}
 CACHE_TTL = 10
-ADMIN_PASSWORD = os.environ.get('ADMIN_PASSWORD', 'SannlasBoss123')
+ADMIN_PASSWORD = os.environ.get('ADMIN_PASSWORD', '')
 
 # === FORGOT PASSWORD SYSTEM CONFIG ===
-OWNER_EMAIL = "natelieabigail@gmail.com"
-EMAIL_FROM = "natelieabigail@gmail.com"
-EMAIL_APP_PASSWORD = "dcli zmaq dala xmxo"
+OWNER_EMAIL = os.environ.get('OWNER_EMAIL', '')
+EMAIL_FROM = os.environ.get('EMAIL_FROM', '')
+EMAIL_APP_PASSWORD = os.environ.get('EMAIL_APP_PASSWORD', '')
 OWNER_MOMO = "0795712326"
 COIN_PRICE = 599
 UPLOAD_COST = 0 # <-- CHANGED TO FREE! Was 3
@@ -446,7 +446,7 @@ def save_db(file, data):
 def hash_pwd(p): return hashlib.sha256(p.encode()).hexdigest()
 
 # ================= KASSAG SEPARATE ADMIN - NEW! =================
-KASSAG_ADMIN_PASSWORD = "KASSAG2024"  # CHANGE THIS! Give to treasurer
+KASSAG_ADMIN_PASSWORD = os.environ.get('KASSAG_ADMIN_PASSWORD', '')
 
 def kassag_admin_required(f):
     @wraps(f)
