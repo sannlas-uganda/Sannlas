@@ -928,7 +928,6 @@ async function searchPhoneReels(){
   if(!q) return;
   closePhoneSearch();
   var c=document.getElementById('reelsFeedContainer');
-  if(!window.savedHomeHTML){ window.savedHomeHTML=c.innerHTML; window.savedHomeScroll=c.scrollTop; }
   c.innerHTML='<div style="padding:80px 20px;text-align:center;color:#FFCC02;font-weight:900">🔍 Searching reels for "'+q+'"...</div>';
   try{
     var email=(typeof getHomeViewerEmail==='function')?getHomeViewerEmail():'';
