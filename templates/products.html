@@ -224,17 +224,31 @@ function openProduct(id){
   let biz = p.business || p.business_name || 'SANNLAS Seller';
   let isFash = isFashion(p);
   let sizeHtml = '';
-  if(isFash){
+  let txtSize = ((p.main_category||'')+' '+(p.category||'')+' '+(p.name||'')).toLowerCase();
+  if(txtSize.includes('shoe')||txtSize.includes('sneaker')||txtSize.includes('sandal')||txtSize.includes('heel')||txtSize.includes('boot')){
+    sizeHtml = `<div class="size-label">Choose shoe size</div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap">
+      <button class="size-btn" onclick="pickSize(this,'39')">39</button>
+      <button class="size-btn" onclick="pickSize(this,'40')">40</button>
+      <button class="size-btn" onclick="pickSize(this,'41')">41</button>
+      <button class="size-btn active" onclick="pickSize(this,'42')">42</button>
+      <button class="size-btn" onclick="pickSize(this,'43')">43</button>
+      <button class="size-btn" onclick="pickSize(this,'44')">44</button>
+      <button class="size-btn" onclick="pickSize(this,'45')">45</button>
+    </div>`;
+    selectedSize='42';
+  } else if(isFash){
     sizeHtml = `<div class="size-label">Choose your size</div>
     <div style="display:flex;gap:8px;justify-content:flex-end">
-      <button class="size-btn active" onclick="pickSize(this,'XL')">XL</button>
-      <button class="size-btn" onclick="pickSize(this,'2XL')">2XL</button>
-      <button class="size-btn" onclick="pickSize(this,'3XL')">3XL</button>
-      <button class="size-btn" onclick="pickSize(this,'4XL')">4XL</button>
+      <button class="size-btn" onclick="pickSize(this,'S')">S</button>
+      <button class="size-btn active" onclick="pickSize(this,'M')">M</button>
+      <button class="size-btn" onclick="pickSize(this,'L')">L</button>
+      <button class="size-btn" onclick="pickSize(this,'XL')">XL</button>
     </div>`;
-    selectedSize='XL';
+    selectedSize='M';
   } else {
     sizeHtml = `<div class="size-label">🏪 ${biz}<br>📞 ${phone}</div>`;
+    selectedSize='';
   }
   let theme = getProductTheme(p);
   let nextIdx = (currentIdx+1) % currentImgs.length;
