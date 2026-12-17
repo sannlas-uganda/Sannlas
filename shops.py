@@ -1,4 +1,4 @@
-from flask import Blueprint, jsonify, request
+from flask import Blueprint, jsonify, request, session, redirect
 import os, json, re, time
 from urllib.parse import unquote
 
@@ -971,6 +971,20 @@ function closeNotifPanel(){ document.getElementById('notifPanel').style.display=
 loadNotifs(); setInterval(loadNotifs, 30000);
 </script></body></html>
 """
+@shops_bp.route('/my-shop')
+def my_shop_redirect():
+    email = (session.get('user_email') or session.get('email') or '').lower().strip()
+    if not email:
+        return redirect('/login?next=/my-shop')
+    shops = load_db('shops.json', []) or []
+    shop = next((s for s in shops if str(s.get('owner_email','')).lower().strip() == email), None)
+    if shop and (shop.get('shop_slug') or shop.get('slug')):
+        return redirect('/shop/' + (shop.get('shop_slug') or shop.get('slug')))
+    users = load_db('users.json', []) or []
+    user = next((u for u in users if str(u.get('email','')).lower().strip() == email), None)
+    if user and user.get('business'):
+        return redirect('/shop/' + clean_slug_fix(user.get('business')))
+    return redirect('/all-shops')
 
 @shops_bp.route('/all-shops')
 @shops_bp.route('/shops')
