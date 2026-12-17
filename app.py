@@ -112,6 +112,9 @@ app.register_blueprint(products_bp)
 from shops import shops_bp
 app.register_blueprint(shops_bp)
 
+from sannlas_shop_packages import shop_packages_bp
+app.register_blueprint(shop_packages_bp)
+
 from admin import admin_bp
 app.register_blueprint(admin_bp)
 
