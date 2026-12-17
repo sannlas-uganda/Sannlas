@@ -337,7 +337,7 @@ def reels_feed():
                     liked_categories = set([r[0].lower() for r in cur.fetchall() if r[0]])
                 except:
                     pass
-                        if search_q:
+            if search_q:
                 cur.execute("""
                     SELECT id, user_email, user_name, shop_name, shop_slug, caption,
                            description, product_id, video_url, likes, views, shares,
