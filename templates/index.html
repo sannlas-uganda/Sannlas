@@ -899,8 +899,8 @@ window.addEventListener('appinstalled', ()=>{
     <div style="background: rgba(255,255,255,0.85); backdrop-filter: blur(18px); padding:12px; border-radius:20px; border:1px solid #eee; margin-bottom:12px; display:flex; gap:8px; align-items:center;">
       <button onclick="toggleSideMenu()" style="background:#000;color:#FFCC02;border:none;padding:10px 14px;border-radius:12px;font-weight:900;cursor:pointer;font-size:20px;line-height:1">☰</button>
       <span style="font-size:18px;opacity:0.6">🔍</span>
-      <input id="searchInput" type="text" placeholder="Search for electronics, fashion, groceries..." oninput="showSuggestions(this.value); debouncedFilter()" autocomplete="off" style="flex:1;border:none;background:transparent;padding:10px;font-size:13px;outline:none;color:#111">
-      <button type="button" id="searchBtnFix" onclick="document.getElementById('searchSuggestions').style.display='none'; doFilter();" style="background:#111!important;color:#fff!important;border:none;padding:10px 20px;border-radius:20px;font-weight:900;cursor:pointer">Search</button>
+      <input id="searchInput" type="text" placeholder="Search reels: shoes, dress, phone..." autocomplete="off" style="flex:1;border:none;background:transparent;padding:10px;font-size:13px;outline:none;color:#111" onkeydown="if(event.key==='Enter') searchDesktopReels()">      
+      <button type="button" id="searchBtnFix" onclick="searchDesktopReels()" style="background:#111!important;color:#fff!important;border:none;padding:10px 20px;border-radius:20px;font-weight:900;cursor:pointer">Search</button>
       <button onclick="startVoiceSearch()" id="micBtn" style="background:#fff;color:#111;border:1px solid #eee;border-radius:50%;padding:9px 11px;cursor:pointer">🎤</button>
     </div>
     <div id="tiktokLayout" style="background:transparent;min-height:88vh;display:flex;justify-content:center;box-shadow:none;border:none;position:relative;">
@@ -945,6 +945,12 @@ async function searchPhoneReels(){
   }catch(e){
     c.innerHTML='<div style="padding:100px 20px;text-align:center;color:#fff">Search failed, try again<br><br><button onclick="clearPhoneSearch()" style="background:#FFCC02;border:none;padding:12px 20px;border-radius:20px;font-weight:900">Back</button></div>';
   }
+}
+function searchDesktopReels(){
+  var q=document.getElementById('searchInput').value.trim();
+  if(!q) return;
+  document.getElementById('phoneSearchInput').value=q;
+  searchPhoneReels();
 }
 function clearPhoneSearch(){
   document.getElementById('phoneSearchChip').style.display='none';
