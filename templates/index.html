@@ -915,13 +915,44 @@ window.addEventListener('appinstalled', ()=>{
         <button id="phoneSearchBtn" onclick="openPhoneSearch()" style="display:none;position:fixed;top:58px;right:10px;z-index:101;width:44px;height:44px;border-radius:50%;background:rgba(0,0,0,0.7);backdrop-filter:blur(12px);color:#fff;border:1px solid rgba(255,255,255,0.35);font-size:19px;cursor:pointer">🔍</button>
 <div id="phoneSearchBar" style="display:none;position:fixed;top:52px;left:10px;right:10px;z-index:102;background:rgba(0,0,0,0.85);backdrop-filter:blur(14px);border:1px solid rgba(255,204,2,0.5);border-radius:28px;padding:6px 6px 6px 16px;align-items:center;gap:8px">
   <span>🔍</span>
-  <input id="phoneSearchInput" type="text" placeholder="Search products, shops, wants..." autocomplete="off" style="flex:1;border:none;background:transparent;color:#fff;padding:10px 0;font-size:14px;outline:none" oninput="document.getElementById('searchInput').value=this.value;showSuggestions(this.value);debouncedFilter()" onkeydown="if(event.key==='Enter'){document.getElementById('searchInput').value=this.value;doFilter();closePhoneSearch()}">
-  <button onclick="document.getElementById('searchInput').value=document.getElementById('phoneSearchInput').value;doFilter();closePhoneSearch()" style="background:#FFCC02;color:#000;border:none;padding:10px 16px;border-radius:20px;font-weight:900;cursor:pointer">Search</button>
+  <input id="phoneSearchInput" type="text" placeholder="Search reels: shoes, dress, phone..." autocomplete="off" style="flex:1;border:none;background:transparent;color:#fff;padding:10px 0;font-size:14px;outline:none" onkeydown="if(event.key==='Enter') searchPhoneReels()">  
+  <button onclick="searchPhoneReels()" style="background:#FFCC02;color:#000;border:none;padding:10px 16px;border-radius:20px;font-weight:900;cursor:pointer">Search</button>
   <button onclick="closePhoneSearch()" style="background:none;border:none;color:#fff;font-size:18px;cursor:pointer;padding:0 6px">✕</button>
 </div>
+<div id="phoneSearchChip" style="display:none;position:fixed;top:58px;left:10px;z-index:101;background:#FFCC02;color:#000;border-radius:20px;padding:8px 12px;font-weight:900;font-size:12px;cursor:pointer" onclick="clearPhoneSearch()"></div>
 <script>
-function openPhoneSearch(){var b=document.getElementById('phoneSearchBar');b.style.display='flex';setTimeout(function(){document.getElementById('phoneSearchInput').focus()},50)}
-function closePhoneSearch(){document.getElementById('phoneSearchBar').style.display='none'}
+function openPhoneSearch(){ var b=document.getElementById('phoneSearchBar'); b.style.display='flex'; setTimeout(function(){ document.getElementById('phoneSearchInput').focus() },50) }
+function closePhoneSearch(){ document.getElementById('phoneSearchBar').style.display='none' }
+async function searchPhoneReels(){
+  var q=document.getElementById('phoneSearchInput').value.trim();
+  if(!q) return;
+  closePhoneSearch();
+  var c=document.getElementById('reelsFeedContainer');
+  c.innerHTML='<div style="padding:80px 20px;text-align:center;color:#FFCC02;font-weight:900">🔍 Searching reels for "'+q+'"...</div>';
+  try{
+    var email=(typeof getHomeViewerEmail==='function')?getHomeViewerEmail():'';
+    var r=await fetch('/api/sannlas/reels/feed?search='+encodeURIComponent(q)+'&page=1&limit=20&user_email='+encodeURIComponent(email));
+    var data=await r.json();
+    var chip=document.getElementById('phoneSearchChip');
+    chip.style.display='block'; chip.innerText='🔍 '+q+' ('+data.length+')  ✕ Clear';
+    if(!data.length){
+      c.innerHTML='<div style="padding:100px 20px;text-align:center;color:#fff"><div style="font-size:40px">🔍</div><b>No reels for "'+q+'" yet</b><br><br><button onclick="clearPhoneSearch()" style="background:#FFCC02;border:none;padding:12px 20px;border-radius:20px;font-weight:900">Back to Home Reels</button></div>';
+      return;
+    }
+    window.homePage=1; window.homeSeenIds=new Set();
+    renderReels(data,true);
+    c.scrollTop=0;
+  }catch(e){
+    c.innerHTML='<div style="padding:100px 20px;text-align:center;color:#fff">Search failed, try again<br><br><button onclick="clearPhoneSearch()" style="background:#FFCC02;border:none;padding:12px 20px;border-radius:20px;font-weight:900">Back</button></div>';
+  }
+}
+function clearPhoneSearch(){
+  document.getElementById('phoneSearchChip').style.display='none';
+  document.getElementById('phoneSearchInput').value='';
+  window.homePage=1; window.homeSeenIds=new Set(); window.homeIsLoading=false;
+  localStorage.removeItem('sannlas_reels_cache');
+  loadHomeReels();
+}
 </script>
 <style>@media(max-width:768px){ #phoneSearchBtn{display:block!important} }</style>
         <div id="reelsFeedContainer" style="height:100%;overflow-y:scroll;scroll-snap-type:y mandatory;background:#000;">
