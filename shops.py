@@ -983,7 +983,7 @@ loadNotifs(); setInterval(loadNotifs, 30000);
 def my_shop_redirect():
     email = (session.get('user_email') or session.get('email') or '').lower().strip()
     if not email:
-        return redirect('/login?next=/my-shop')
+        return redirect('/?login=1&next=/my-shop')
     shops = load_db('shops.json', []) or []
     shop = next((s for s in shops if str(s.get('owner_email','')).lower().strip() == email), None)
     if shop and (shop.get('shop_slug') or shop.get('slug')):
