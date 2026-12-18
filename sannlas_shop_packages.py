@@ -101,6 +101,16 @@ def submit_payment():
         return jsonify({'success':False,'message':'MoMo code already used'}),400
     shops=load_db('shops.json',[]) or []
     shop=next((s for s in shops if str(s.get('owner_email','')).lower()==email),{})
+    used=0
+    try:
+        conn=_conn(); cur=conn.cursor()
+        cur.execute("SELECT COUNT(*) FROM products WHERE LOWER(data->>'seller_email')=%s",(email,))
+        used=int(cur.fetchone()[0]); cur.close(); conn.close()
+    except: pass
+    if pkg['product_limit'] < used:
+        return jsonify({'success':False,'message':f"You have {used} products. {pkg['name']} allows {pkg['product_limit']}. Choose a bigger package."}),400
+    if any(p.get('email')==email and p.get('status')=='pending' for p in payments):
+        return jsonify({'success':False,'message':'You already have a pending payment. Wait for admin approval.'}),400
     pay={'id':int(time.time()*1000),'email':email,'phone':phone,'shop_slug':shop.get('shop_slug',''),'package':package_id,'amount':pkg['price'],'days':pkg['days'],'product_limit':pkg['product_limit'],'momo_code':code,'status':'pending','created':time.time()}
     payments.append(pay); save_db('shop_payments.json',payments)
     return jsonify({'success':True,'message':'Payment submitted. Admin will verify and activate your shop.','payment':pay})
@@ -173,14 +183,14 @@ let pkgs=[],selected=null,me={};try{me=JSON.parse(localStorage.getItem('sannlas_
 async function load(){let r=await fetch('/api/shop-packages');let d=await r.json();pkgs=d.packages;window._momo=d.momo_number;
 document.getElementById('grid').innerHTML=pkgs.map(p=>`<div class="card ${p.recommended?'rec':''}">${p.recommended?'<span class="badge">⭐ RECOMMENDED</span>':''}<h2>${p.name}</h2><div class="price">${p.custom?'Custom':'UGX '+Number(p.price).toLocaleString()+'<small>/month</small>'}</div><b>${p.custom?'Custom products':p.product_limit+' products'}</b><ul>${p.features.map(f=>'<li>✅ '+f+'</li>').join('')}</ul><button class="btn" onclick="selectPkg('${p.id}')">${p.custom?'📞 Contact Admin':'Select Package'}</button></div>`).join('');
 if(me.email){let m=await fetch('/api/shop-packages/my?email='+encodeURIComponent(me.email)).then(r=>r.json()).catch(()=>null);
-if(m&&m.success){
+if(m&&m.success){window._my=m;
 let exp=m.expiry?new Date(m.expiry*1000).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}):'—';
 document.getElementById('myPkg').innerHTML='🏪 Your Shop: '+m.business_name+' • '+m.used+'/'+m.limit+' products • Current: '+m.package_name+' • '+m.status+' • Expires: '+exp;
 let cur=document.createElement('div');cur.className='card';cur.style.borderColor='#00aa00';
 cur.innerHTML=`<span class="badge" style="background:#00aa00;color:#fff">✅ YOUR CURRENT SHOP</span><h2>${m.business_name}</h2><div class="price">${m.package=='free'?'FREE':'ACTIVE'}<small> ${m.status}</small></div><b>${m.used}/${m.limit} products used</b><ul><li>✅ Package: ${m.package_name}</li><li>📅 Expires: ${exp}</li><li>✅ Products preserved</li><li>⬆️ Upgrade for more products</li></ul><button class="btn" onclick="location.href='/my-shop'">Open My Shop</button>`;
 document.getElementById('grid').prepend(cur);
 }}}
-function selectPkg(id){selected=pkgs.find(p=>p.id===id);if(selected.custom){location.href='/contact';return;}
+function selectPkg(id){selected=pkgs.find(p=>p.id===id);if(window._my && !selected.custom && selected.product_limit < window._my.used){alert('You have '+window._my.used+' products. '+selected.name+' allows '+selected.product_limit+'. Choose a bigger package Boss.');return;}if(selected.custom){location.href='/contact';return;}
 if(!me.email){alert('Login first Boss');location.href='/?login=1&next=/shop-packages';return;}
 document.getElementById('payBox').style.display='block';document.getElementById('payTitle').innerText=selected.name;
 document.getElementById('momoNum').innerText=window._momo||'Ask admin';document.getElementById('payAmount').innerText='UGX '+Number(selected.price).toLocaleString();
