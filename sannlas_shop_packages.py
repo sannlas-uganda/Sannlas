@@ -141,7 +141,7 @@ def admin_decide():
     shop=next((s for s in shops if str(s.get('owner_email','')).lower()==str(pay.get('email','')).lower()),None)
     if not shop: return jsonify({'success':False,'message':'Shop not found for '+str(pay.get('email'))}),404
     now=int(time.time()); old=int(shop.get('subscription_expiry') or 0)
-    base=old if old>now and shop.get('package')==pay.get('package') else now
+    base=old if old>now else now
     shop['package']=pay['package']; shop['subscription_status']='active'
     shop['subscription_expiry']=base+int(pay.get('days',30))*24*60*60
     shop['product_limit_custom']=int(pay.get('product_limit',0))
