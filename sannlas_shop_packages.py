@@ -40,9 +40,8 @@ def get_packages():
     return pkgs
 
 def my_email():
-    d=request.get_json(silent=True) or {}
-    return (session.get('email') or session.get('user_email') or d.get('email') or request.args.get('email') or '').lower().strip()
-
+    return (session.get('email') or session.get('user_email') or '').lower().strip()
+ 
 @shop_packages_bp.route('/api/shop-packages')
 def api_packages():
     return jsonify({'success':True,'packages':[p for p in get_packages() if p.get('active',True)],'momo_number':os.environ.get('OWNER_MOMO','')})
@@ -114,7 +113,7 @@ cur.innerHTML=`<span class="badge" style="background:#00aa00;color:#fff">✅ YOU
 document.getElementById('grid').prepend(cur);
 }}}
 function selectPkg(id){selected=pkgs.find(p=>p.id===id);if(selected.custom){location.href='/contact';return;}
-if(!me.email){alert('Login first Boss');location.href='/login?next=/shop-packages';return;}
+if(!me.email){alert('Login first Boss');location.href='/?login=1&next=/shop-packages';return;}
 document.getElementById('payBox').style.display='block';document.getElementById('payTitle').innerText=selected.name;
 document.getElementById('momoNum').innerText=window._momo||'Ask admin';document.getElementById('payAmount').innerText='UGX '+Number(selected.price).toLocaleString();
 document.getElementById('payPhone').value=me.phone||'';document.getElementById('payBox').scrollIntoView({behavior:'smooth'});}
