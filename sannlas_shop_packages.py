@@ -112,7 +112,7 @@ def submit_payment():
     if shop.get('subscription_status')=='active' and float(shop.get('subscription_expiry') or 0) > time.time():
         _cur = int(shop.get('product_limit_custom') or 0)
     if _cur and pkg['product_limit'] < _cur:
-            return jsonify({'success':False,'message':'You already have a bigger active package. Downgrade not allowed.'}),400
+        return jsonify({'success':False,'message':'You already have a bigger active package. Downgrade not allowed.'}),400
     if any(p.get('email')==email and p.get('status')=='pending' for p in payments):
         return jsonify({'success':False,'message':'You already have a pending payment. Wait for admin approval.'}),400
     pay={'id':int(time.time()*1000),'email':email,'phone':phone,'shop_slug':shop.get('shop_slug',''),'package':package_id,'amount':pkg['price'],'days':pkg['days'],'product_limit':pkg['product_limit'],'momo_code':code,'status':'pending','created':time.time()}
@@ -200,7 +200,7 @@ document.getElementById('payBox').style.display='block';document.getElementById(
 document.getElementById('momoNum').innerText=window._momo||'Ask admin';document.getElementById('payAmount').innerText='UGX '+Number(selected.price).toLocaleString();
 document.getElementById('payPhone').value=me.phone||'';document.getElementById('payBox').scrollIntoView({behavior:'smooth'});}
 async function submitPay(){let code=document.getElementById('payCode').value.trim();if(!code){alert('Enter MoMo code');return;}
-let r=await fetch('/api/shop-packages/submit-payment',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:me.email,phone:document.getElementById('payPhone').value,package:selected.id,momo_code:code})});
-let d=await r.json();document.getElementById('payMsg').innerText=d.message||'Done';}
+try{let r=await fetch('/api/shop-packages/submit-payment',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:me.email,phone:document.getElementById('payPhone').value,package:selected.id,momo_code:code})});
+let d=await r.json();document.getElementById('payMsg').innerText=d.message||'Done';alert(d.message||'Done');}catch(e){alert('Submit failed: '+e.message);}}
 load();
 </script></body></html>"""
