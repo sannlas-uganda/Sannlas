@@ -85,7 +85,7 @@ def api_my_package():
             pkg_id='none'; pkg_name='No Package'; status='pending'; limit=0; shop_expiry=0
     else:
         shop_expiry = shop.get('subscription_expiry',0)
-    return jsonify({'success':True,'shop_slug':shop.get('shop_slug'),'business_name':shop.get('business_name') or shop.get('name','My Shop'),'logo':shop.get('logo') or shop.get('logo_url',''),'package':pkg_id,'package_name':pkg_name,'status':status,'expiry':shop_expiry,'used':used,'limit':limit})
+    return jsonify({'success':True,'shop_slug':shop.get('shop_slug'),'business_name':shop.get('business_name') or shop.get('name','My Shop'),'logo':(shop.get('logo') if str(shop.get('logo','')).startswith('http') else ''),'package':pkg_id,'package_name':pkg_name,'status':status,'expiry':shop_expiry,'used':used,'limit':limit})
 @shop_packages_bp.route('/api/shop-packages/submit-payment',methods=['POST'])
 def submit_payment():
     d=request.get_json() or {}
@@ -123,9 +123,10 @@ async function load(){let r=await fetch('/api/shop-packages');let d=await r.json
 document.getElementById('grid').innerHTML=pkgs.map(p=>`<div class="card ${p.recommended?'rec':''}">${p.recommended?'<span class="badge">⭐ RECOMMENDED</span>':''}<h2>${p.name}</h2><div class="price">${p.custom?'Custom':'UGX '+Number(p.price).toLocaleString()+'<small>/month</small>'}</div><b>${p.custom?'Custom products':p.product_limit+' products'}</b><ul>${p.features.map(f=>'<li>✅ '+f+'</li>').join('')}</ul><button class="btn" onclick="selectPkg('${p.id}')">${p.custom?'📞 Contact Admin':'Select Package'}</button></div>`).join('');
 if(me.email){let m=await fetch('/api/shop-packages/my?email='+encodeURIComponent(me.email)).then(r=>r.json()).catch(()=>null);
 if(m&&m.success){
-document.getElementById('myPkg').innerHTML='🏪 Your Shop: '+m.business_name+' • '+m.used+' products • Current: '+m.package_name+' • '+m.status;
+let exp=m.expiry?new Date(m.expiry*1000).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}):'—';
+document.getElementById('myPkg').innerHTML='🏪 Your Shop: '+m.business_name+' • '+m.used+'/'+m.limit+' products • Current: '+m.package_name+' • '+m.status+' • Expires: '+exp;
 let cur=document.createElement('div');cur.className='card';cur.style.borderColor='#00aa00';
-cur.innerHTML=`<span class="badge" style="background:#00aa00;color:#fff">✅ YOUR CURRENT SHOP</span><h2>${m.business_name}</h2><div class="price">FREE<small> existing</small></div><b>${m.used} products already</b><ul><li>✅ Shop already created</li><li>✅ Products preserved</li><li>✅ Package: ${m.package_name}</li><li>⬆️ Upgrade for more products</li></ul><button class="btn" onclick="location.href='/my-shop'">Open My Shop</button>`;
+cur.innerHTML=`<span class="badge" style="background:#00aa00;color:#fff">✅ YOUR CURRENT SHOP</span><h2>${m.business_name}</h2><div class="price">${m.package=='free'?'FREE':'ACTIVE'}<small> ${m.status}</small></div><b>${m.used}/${m.limit} products used</b><ul><li>✅ Package: ${m.package_name}</li><li>📅 Expires: ${exp}</li><li>✅ Products preserved</li><li>⬆️ Upgrade for more products</li></ul><button class="btn" onclick="location.href='/my-shop'">Open My Shop</button>`;
 document.getElementById('grid').prepend(cur);
 }}}
 function selectPkg(id){selected=pkgs.find(p=>p.id===id);if(selected.custom){location.href='/contact';return;}
