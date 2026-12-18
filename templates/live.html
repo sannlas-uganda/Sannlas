@@ -553,7 +553,7 @@ function requestCallin(){let n=prompt('Your name for Call-in:','Moses');alert('�
 function viewerTranslation(){let l=prompt('Translation: English / Luganda / Swahili','Luganda');alert('Translation set to '+l);}
 function watchTogether(){alert('👥 Watch Together: Invite link copied! Watch with friends!');}
 function viewerVoteProgramme(){let p=prompt('Vote Programme: News / Sports / Talk','News');alert('🗳️ Voted for '+p+'!');}
-function seeAllChannels(){alert('📺 All Channels: SANNLAS, NTV, UBC, Dbs, Bukedde');}
+function seeAllChannels(){alert('📺 SANNLAS TV - The only channel 👑');}
 function openFullGuide(){alert('📅 Full Guide: 9PM News, 10PM Business, 11PM Sports, 12AM Entertainment');}
 function pauseVideo(){alert('⏸️ Paused - Tap again to play');}
 function toggleVolume(){alert('🔊 Volume: Mute / Unmute toggled');}
@@ -581,5 +581,6 @@ function openTickets(){alert('🎟️ Tickets: Event Ticket UGX 20K - Buy now!')
 function goHome(){window.location.href='/';}
 function createRoom(){alert('🏠 Room Created! Invite friends to join your room!');}
 function openMessages(){alert('💬 Messages: 8 unread - Open Messages page');}
+document.querySelectorAll('.tv-channel,.desk2-channel').forEach(e=>{if(/NTV|UBC|Dbs|Bukedde/i.test(e.innerText))e.remove();});
 loadLives();
 </script></body></html>
