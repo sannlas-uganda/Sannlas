@@ -105,6 +105,57 @@ def submit_payment():
     payments.append(pay); save_db('shop_payments.json',payments)
     return jsonify({'success':True,'message':'Payment submitted. Admin will verify and activate your shop.','payment':pay})
 
+def is_admin():
+    admins=[x.strip().lower() for x in os.environ.get('ADMIN_EMAIL','').split(',') if x.strip()]
+    return bool(session.get('is_admin')) or my_email() in admins
+
+@shop_packages_bp.route('/api/shop-packages/admin/payments')
+def admin_payments():
+    if not is_admin(): return jsonify({'success':False,'message':'Admin only'}),403
+    pays=load_db('shop_payments.json',[]) or []
+    return jsonify({'success':True,'payments':sorted(pays,key=lambda x:x.get('created',0),reverse=True)})
+
+@shop_packages_bp.route('/api/shop-packages/admin/decide',methods=['POST'])
+def admin_decide():
+    if not is_admin(): return jsonify({'success':False,'message':'Admin only'}),403
+    d=request.get_json() or {}; pid=d.get('id'); action=d.get('action')
+    pays=load_db('shop_payments.json',[]) or []
+    pay=next((p for p in pays if str(p.get('id'))==str(pid)),None)
+    if not pay: return jsonify({'success':False,'message':'Payment not found'}),404
+    if pay.get('status')!='pending': return jsonify({'success':False,'message':'Already '+str(pay.get('status'))}),400
+    if action=='reject':
+        pay['status']='rejected'; save_db('shop_payments.json',pays)
+        return jsonify({'success':True,'message':'Rejected'})
+    if action!='approve': return jsonify({'success':False,'message':'Bad action'}),400
+    shops=load_db('shops.json',[]) or []
+    shop=next((s for s in shops if str(s.get('owner_email','')).lower()==str(pay.get('email','')).lower()),None)
+    if not shop: return jsonify({'success':False,'message':'Shop not found for '+str(pay.get('email'))}),404
+    now=int(time.time()); old=int(shop.get('subscription_expiry') or 0)
+    base=old if old>now and shop.get('package')==pay.get('package') else now
+    shop['package']=pay['package']; shop['subscription_status']='active'
+    shop['subscription_expiry']=base+int(pay.get('days',30))*24*60*60
+    shop['product_limit_custom']=int(pay.get('product_limit',0))
+    save_db('shops.json',shops)
+    pay['status']='approved'; pay['approved_at']=now; save_db('shop_payments.json',pays)
+    return jsonify({'success':True,'message':'Approved: '+str(shop.get('business_name') or shop.get('name','shop'))+' now '+pay['package']})
+
+@shop_packages_bp.route('/admin/shop-payments')
+def admin_payments_page():
+    return Response(ADMIN_HTML,mimetype='text/html')
+
+ADMIN_HTML="""<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>Shop Payments</title>
+<style>body{font-family:Arial;background:#f8fafc;margin:0;padding:14px}.card{background:#fff;border-radius:14px;padding:14px;margin:12px auto;max-width:700px;border:2px solid #eee}button{padding:11px 16px;border:none;border-radius:10px;font-weight:900;cursor:pointer}.ok{background:#00aa00;color:#fff}.no{background:#eee;color:#c00}</style></head>
+<body><h2 style="text-align:center">💰 Shop Package Payments</h2><div id="list">Loading...</div>
+<script>
+async function load(){let r=await fetch('/api/shop-packages/admin/payments');let d=await r.json();
+if(!d.success){document.getElementById('list').innerHTML='<p style="text-align:center;font-weight:900">'+d.message+' — login as admin first</p>';return;}
+document.getElementById('list').innerHTML=d.payments.length?d.payments.map(p=>`<div class="card"><b>${p.shop_slug||p.email}</b> • ${p.package} • UGX ${Number(p.amount).toLocaleString()}<br>📧 ${p.email}<br>📱 ${p.phone||'-'}<br>🧾 MoMo: <b>${p.momo_code}</b><br>Status: <b>${p.status}</b> • ${new Date(p.created*1000).toLocaleString()}<br><br>${p.status=='pending'?`<button class="ok" onclick="decide(${p.id},'approve')">✅ Approve</button> <button class="no" onclick="decide(${p.id},'reject')">❌ Reject</button>`:''}</div>`).join(''):'<p style="text-align:center">No payments yet</p>';}
+async function decide(id,action){if(!confirm(action+' this payment?'))return;
+let r=await fetch('/api/shop-packages/admin/decide',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:id,action:action})});
+let d=await r.json();alert(d.message);load();}
+load();
+</script></body></html>"""
+
 @shop_packages_bp.route('/shop-packages')
 def packages_page():
     return Response(PAGE_HTML,mimetype='text/html')
