@@ -69,7 +69,7 @@ def api_my_package():
     pkg_id=shop.get('package','none')
     status=shop.get('subscription_status','pending')
     limit=shop.get('product_limit_custom') or pkg.get('product_limit',0)
-    pkg_name=pkg.get('name','No Package')
+    pkg_name='Free Trial (14 days)' if pkg_id=='trial' else pkg.get('name','No Package')
     if pkg_id in ('none','',None):
         created = shop.get('created_at') or shop.get('created') or 0
         try: created = float(created)
@@ -118,6 +118,19 @@ def submit_payment():
     pay={'id':int(time.time()*1000),'email':email,'phone':phone,'shop_slug':shop.get('shop_slug',''),'package':package_id,'amount':pkg['price'],'days':pkg['days'],'product_limit':pkg['product_limit'],'momo_code':code,'status':'pending','created':time.time()}
     payments.append(pay); save_db('shop_payments.json',payments)
     return jsonify({'success':True,'message':'Payment submitted. Admin will verify and activate your shop.','payment':pay})
+
+@shop_packages_bp.route('/api/shop-packages/start-trial',methods=['POST'])
+def start_trial():
+    email=my_email()
+    if not email: return jsonify({'success':False,'message':'Login first'}),401
+    shops=load_db('shops.json',[]) or []
+    shop=next((s for s in shops if str(s.get('owner_email','')).lower()==email),None)
+    if not shop: return jsonify({'success':False,'message':'Shop not found'}),404
+    if shop.get('trial_used'): return jsonify({'success':False,'message':'Free trial already used. Choose a paid package.'}),400
+    if shop.get('subscription_status')=='active' and float(shop.get('subscription_expiry') or 0)>time.time(): return jsonify({'success':False,'message':'You already have an active package.'}),400
+    shop['package']='trial'; shop['subscription_status']='active'; shop['subscription_expiry']=int(time.time())+14*24*60*60; shop['product_limit_custom']=20; shop['trial_used']=True
+    save_db('shops.json',shops)
+    return jsonify({'success':True,'message':'🎉 14-day free trial started! 20 products.'})
 
 def is_admin():
     admins=[x.strip().lower() for x in os.environ.get('ADMIN_EMAIL','').split(',') if x.strip()]
@@ -178,7 +191,7 @@ PAGE_HTML="""<!DOCTYPE html><html><head><meta name="viewport" content="width=dev
 <style>body{font-family:Arial;background:#f8fafc;margin:0;padding-bottom:30px}.top{background:#000;color:#FFCC02;padding:14px;display:flex;justify-content:space-between}.top a{color:#FFCC02;text-decoration:none;font-weight:900}h1{text-align:center;margin:20px 10px 4px}.sub{text-align:center;color:#666;margin:0 16px 16px}.grid{display:grid;grid-template-columns:1fr;gap:14px;padding:14px;max-width:1100px;margin:auto}@media(min-width:700px){.grid{grid-template-columns:1fr 1fr}}@media(min-width:1000px){.grid{grid-template-columns:repeat(4,1fr)}}.card{background:#fff;border-radius:18px;padding:18px;border:2px solid #eee;position:relative}.card.rec{border-color:#FFCC02;box-shadow:0 8px 24px rgba(0,0,0,.12)}.badge{position:absolute;top:-11px;right:14px;background:#FFCC02;padding:4px 10px;border-radius:20px;font-size:11px;font-weight:900}.price{font-size:26px;font-weight:900;margin:10px 0}.card li{margin:7px 0;color:#444}.btn{width:100%;padding:13px;border:none;border-radius:12px;background:#000;color:#FFCC02;font-weight:900;cursor:pointer}.box{background:#fff;margin:14px auto;max-width:520px;padding:18px;border-radius:18px;border:2px solid #FFCC02;display:none}.box input{width:100%;padding:12px;margin:7px 0;border:1px solid #ddd;border-radius:10px;box-sizing:border-box}</style></head>
 <body><div class="top"><a href="/my-shop">← My Shop</a><b>SANNLAS</b><a href="/">Home</a></div>
 <h1>CHOOSE YOUR SHOP PACKAGE</h1><p class="sub">Choose the right package and grow your business with Sannlas.</p>
-<div id="myPkg" style="text-align:center;font-weight:900"></div><div class="grid" id="grid">Loading...</div>
+<div id="myPkg" style="text-align:center;font-weight:900"></div><div style="text-align:center;margin:12px"><button onclick="startTrial()" style="background:#00aa00;color:#fff;border:none;padding:14px 22px;border-radius:14px;font-weight:900;cursor:pointer">🎁 Start 14-Day Free Trial - 20 Products</button></div><div class="grid" id="grid">Loading...</div>
 <div class="box" id="payBox"><h3 id="payTitle"></h3><p>Send MoMo to: <b id="momoNum"></b></p><p>Amount: <b id="payAmount"></b></p>
 <input id="payPhone" placeholder="Your MoMo phone number"><input id="payCode" placeholder="Enter MoMo transaction code">
 <button class="btn" onclick="submitPay()">✅ Submit Payment</button><p id="payMsg" style="text-align:center;font-weight:900"></p></div>
@@ -202,5 +215,6 @@ document.getElementById('payPhone').value=me.phone||'';document.getElementById('
 async function submitPay(){let code=document.getElementById('payCode').value.trim();if(!code){alert('Enter MoMo code');return;}
 try{let r=await fetch('/api/shop-packages/submit-payment',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:me.email,phone:document.getElementById('payPhone').value,package:selected.id,momo_code:code})});
 let d=await r.json();document.getElementById('payMsg').innerText=d.message||'Done';alert(d.message||'Done');}catch(e){alert('Submit failed: '+e.message);}}
+async function startTrial(){if(!me.email){alert('Login first Boss');return;}try{let r=await fetch('/api/shop-packages/start-trial',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});let d=await r.json();alert(d.message);if(d.success)location.reload();}catch(e){alert('Failed: '+e.message);}}
 load();
 </script></body></html>"""
