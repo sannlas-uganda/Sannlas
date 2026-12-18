@@ -67,6 +67,7 @@ table{width:100%;border-collapse:collapse;color:white}th,td{border:1px solid #33
 <div class="t active" onclick="tab('overview',this)">📊 Overview</div>
 <div class="t" style="background:#FFCC02;color:#000;border:2px solid #fff;font-weight:900" onclick="tab('analytics',this)">📈 Analytics Preview</div>
 <div class="t" style="background:#000;color:#FFCC02;border:2px solid #FFCC02" onclick="tab('shops',this)">🏪 Shops <span id="cShops" class="badge" style="background:#FFCC02;color:#000">0</span></div>
+<div class="t" style="background:#00aa00;color:#fff;border:2px solid #FFCC02;font-weight:900" onclick="tab('shoppay',this)">💰 Shop Payments <span id="cShopPay" class="badge" style="background:#FFCC02;color:#000">0</span></div>
 <div class="t" onclick="tab('users',this)">🔐 Users <span id="cUsers" class="badge">0</span></div>
 <div class="t" style="background:#FFCC02;color:#000;border:2px solid #000" onclick="tab('coins',this)">🪙 Coins <span id="cCoins" class="badge" style="background:#000;color:#FFCC02">0</span></div>
 <div class="t" style="background:#ff00ff;color:#fff;border:2px solid #fff;font-weight:900" onclick="tab('shares',this)">🔄 Shares <span id="cShares" class="badge" style="background:#fff;color:#ff00ff">0</span></div>
@@ -168,6 +169,7 @@ table{width:100%;border-collapse:collapse;color:white}th,td{border:1px solid #33
 </div>
 
 <div id="shops" class="tabPane" style="display:none"><div class="card" style="border:3px solid #FFCC02"><h2>🏪 All Shops — Sorted by Products DESC</h2><div id="shopsBox">Loading...</div></div></div>
+<div id="shoppay" class="tabPane" style="display:none"><div class="card" style="border:3px solid #00aa00"><h2>💰 Shop Package Payments</h2><button onclick="loadShopPayments()" style="background:#FFCC02;color:#000">🔄 Refresh</button><div id="shopPayBox" style="margin-top:10px">Loading...</div></div></div>
 <div id="users" class="tabPane" style="display:none"><div class="card"><h2>🔐 Users</h2><div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:8px"><button onclick="filterUsers('all')" style="background:#333">All</button><button onclick="filterUsers('pending')" style="background:#ff0000">⏳ Expired</button><button onclick="filterUsers('active')" style="background:green">✅ Active</button></div><div id="usersBox">Loading...</div></div></div>
 
 <div id="coins" class="tabPane" style="display:none">
@@ -285,7 +287,7 @@ function showErrorTop(msg){
   el.style.display='block';
   el.innerText=msg;
 }
-function tab(id,el){document.querySelectorAll('.tabPane').forEach(p=>p.style.display='none');document.getElementById(id).style.display='block';document.querySelectorAll('.t').forEach(t=>t.classList.remove('active'));if(el) el.classList.add('active'); if(id==='shops') renderShops(); if(id==='coins') loadCoinsTab(); if(id==='shares') renderShares(); if(id==='withdraws') loadWithdraws(); if(id==='billboard') loadBillboard(); if(id==='wants') renderWants(); if(id==='analytics'){drawAnalyticsCharts(); setTimeout(drawCoinsEconomy,300);} if(id==='products') renderProductsSorted(); if(id==='ai'){ let f=document.getElementById('aiFrame'); if(f) f.src='/admin/ai-knowledge'; fetch('/api/admin/ai-knowledge').then(r=>r.json()).then(d=>{ let b=document.getElementById('cAI'); if(b) b.innerText=d.length; }).catch(e=>{}); }}
+function tab(id,el){document.querySelectorAll('.tabPane').forEach(p=>p.style.display='none');document.getElementById(id).style.display='block';document.querySelectorAll('.t').forEach(t=>t.classList.remove('active'));if(el) el.classList.add('active'); if(id==='shops') renderShops(); if(id==='shoppay') loadShopPayments(); if(id==='coins') loadCoinsTab(); if(id==='shares') renderShares(); if(id==='withdraws') loadWithdraws(); if(id==='billboard') loadBillboard(); if(id==='wants') renderWants(); if(id==='analytics'){drawAnalyticsCharts(); setTimeout(drawCoinsEconomy,300);} if(id==='products') renderProductsSorted(); if(id==='ai'){ let f=document.getElementById('aiFrame'); if(f) f.src='/admin/ai-knowledge'; fetch('/api/admin/ai-knowledge').then(r=>r.json()).then(d=>{ let b=document.getElementById('cAI'); if(b) b.innerText=d.length; }).catch(e=>{}); }}
 async function login(){
  let pwd=document.getElementById('pass').value.trim();
  if(!pwd){document.getElementById('msg').innerText='Enter password';return;}
@@ -765,7 +767,7 @@ async function loadData(){
  let wantsHeader=document.getElementById('wantsTotalHeader'); if(wantsHeader) wantsHeader.innerText=wantsCount;
  document.getElementById('stats').innerHTML=`<div class="stat">Users<br><b>${usersCount}</b></div><div class="stat">Products<br><b>${prodsCount}</b></div><div class="stat">Shops<br><b style="color:#FFCC02">${shopsCount}</b></div><div class="stat">Orders<br><b>${ordersCount}</b></div><div class="stat" style="background:#FFCC02;color:#000">Coins Left<br><b>${Number(coinCfg.remaining||1000000000).toLocaleString()}</b></div>`;
  document.getElementById('overviewData').innerHTML=`<div class="card"><h3>Owner: natelieabigail@gmail.com</h3><p>Active: ${users.filter(u=>u.subscription_expires>Date.now()/1000 && u.paid).length} / ${users.length} (Total: ${usersCount})</p><p style="color:#00FF00;font-weight:900">✅ CONTROL CENTRE CONNECTED - Real Website Data: ${prodsCount} Products, ${shopsCount} Shops, ${ordersCount} Orders, ${usersCount} Users</p><p style="font-size:11px;color:#aaa">Showing last 50 products (light) but counts are FULL</p></div>`;
- renderUsers(); renderShops(); loadCoinsTab(); loadWithdraws(); loadBillboard(); renderWants(); renderProductsSorted();
+ renderUsers(); renderShops(); loadShopPayments(); loadCoinsTab(); loadWithdraws(); loadBillboard(); renderWants(); renderProductsSorted();
  document.getElementById('contactsBox').innerHTML=contacts.length?contacts.slice().reverse().map(c=>`<div style="border-bottom:1px solid #333;padding:8px 0"><b>${c.name}</b> - ${c.email}<br>${c.message}</div>`).join(''):'No messages';
  document.getElementById('ordersBox').innerHTML=orders.length?'<table><tr><th>ID</th><th>Buyer</th></tr>'+orders.slice().reverse().map(o=>`<tr><td>${o.id}</td><td>${o.buyer?.names||''}</td></tr>`).join('')+'</table>':'No orders';
 }
@@ -776,6 +778,20 @@ function renderWants(){
  box.innerHTML=wants.slice().reverse().map(w=>{ let date=w.created? new Date(w.created*1000).toLocaleString() : ''; return `<div style="background:#111;border:2px solid #00FF00;border-radius:12px;padding:12px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px"><div style="flex:1"><b style="color:#00FF00;font-size:15px">🎯 ${w.item}</b><br><small style="color:white">📦 ${w.quantity||'Any qty'} | 📍 ${w.district||'Uganda'}</small><br><small style="color:#FFCC02">📞 <b>${w.phone||''}</b></small></div><div style="display:flex;flex-direction:column;gap:5px;min-width:120px"><a href="tel:${w.phone}" style="background:#00FF00;color:#000;padding:8px 12px;border-radius:20px;text-decoration:none;font-weight:bold;text-align:center;font-size:12px">📞 Call</a><button onclick="closeWantAdmin(${w.id})" style="background:red;color:white;padding:6px 10px;border-radius:10px;border:none;font-weight:bold;cursor:pointer;font-size:11px">❌ Close</button></div></div>`; }).join('');
 }
 function closeWantAdmin(id){ if(!confirm('Close this WANT?')) return; fetch('/api/want/'+id+'/close',{method:'POST'}).then(()=>{ ALL.wants=(ALL.wants||[]).map(w=>w.id==id?{...w,status:'closed'}:w); renderWants(); loadData(); });}
+async function loadShopPayments(){
+ let d=await safeFetchJson('/api/shop-packages/admin/payments');
+ let box=document.getElementById('shopPayBox');
+ if(!d||!d.success){ if(box) box.innerHTML='<p style="color:#ff6666;font-weight:900">Admin only — logout and login again</p>'; return; }
+ let pending=d.payments.filter(p=>p.status=='pending').length;
+ let b=document.getElementById('cShopPay'); if(b) b.innerText=pending;
+ if(!box) return;
+ box.innerHTML=d.payments.length?d.payments.map(p=>`<div style="background:#111;border:2px solid ${p.status=='pending'?'orange':'#333'};padding:12px;margin:8px 0;border-radius:10px"><b style="color:#FFCC02">${p.shop_slug||p.email}</b> • ${p.package} • UGX ${Number(p.amount).toLocaleString()}<br>📧 ${p.email} | 📱 ${p.phone||'-'}<br>🧾 MoMo: <b style="color:#00FF00">${p.momo_code}</b><br>Status: <b>${p.status}</b> • ${new Date(p.created*1000).toLocaleString()}<br>${p.status=='pending'?`<button style="background:green" onclick="decideShopPay(${p.id},'approve')">✅ Approve</button><button style="background:red" onclick="decideShopPay(${p.id},'reject')">❌ Reject</button>`:''}</div>`).join(''):'<p>No shop payments yet</p>';
+}
+async function decideShopPay(id,action){
+ if(!confirm(action+' this shop payment?'))return;
+ let d=await safeFetchJson('/api/shop-packages/admin/decide',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:id,action:action})});
+ alert(d?d.message:'Server waking, retry'); loadShopPayments(); loadData();
+}
 if(localStorage.getItem('sannlas_admin')==='ok')showAdmin();
 </script>
 </body>
