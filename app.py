@@ -301,8 +301,6 @@ UPLOAD_COST = 0 # <-- CHANGED TO FREE! Was 3
 ORDER_VIEW_COST = 2 # NEW - Seller pays 2 coins to see buyer
 TOTAL_COINS = 1000000000
 WITHDRAW_MIN_COINS = 50
-FREE_TRIAL = 10
-PLANS = {"free14":{"days":14,"price":0,"name":"14 Days FREE"},"30":{"days":30,"price":6540,"name":"30 Days"},"60":{"days":60,"price":13090,"name":"2 Months"},"180":{"days":180,"price":39500,"name":"6 Months"},"365":{"days":365,"price":80000,"name":"1 Year"}}
 COIN_PACKS = {"10":{"coins":10,"price":5990,"name":"Starter"},"30":{"coins":30,"price":17970,"name":"Popular"},"60":{"coins":60,"price":35940,"name":"Business"},"150":{"coins":150,"price":89850,"name":"Boss Pro"}}
 DATABASE_URL = os.environ.get('DATABASE_URL')
 if DATABASE_URL and DATABASE_URL.startswith("postgres://"):
@@ -629,7 +627,7 @@ def register():
         return jsonify({'success':False,'message':'Email exists - Login'}),400
     import random, string
     my_ref_code = f"SANN-{phone[-4:]}-{''.join(random.choices(string.ascii_uppercase+string.digits, k=4))}"
-    user={'id':int(time.time()*1000),'email':email,'phone':phone,'password':hash_pwd(pwd),'business':biz,'created':time.time(),'plan':'free14','plan_name':'14 Days FREE','subscription_expires':time.time()+14*86400,'paid':True,'verified':False,'followers':0,'total_likes':0,'total_stars':0,'coins':10,'bought':0,'earned':10,'spent':0,'bought_coins':0,'earned_coins':10,'trial_given':True,'referral_code':my_ref_code,'invited_by':ref_code}
+    user={'id':int(time.time()*1000),'email':email,'phone':phone,'password':hash_pwd(pwd),'business':biz,'created':time.time(),'plan':'none','plan_name':'No Package','subscription_expires':0,'paid':False,'verified':False,'followers':0,'total_likes':0,'total_stars':0,'coins':10,'bought':0,'earned':10,'spent':0,'bought_coins':0,'earned_coins':10,'trial_given':True,'referral_code':my_ref_code,'invited_by':ref_code}
     users.append(user)
     if ref_code:
         for ru in users:
@@ -821,7 +819,7 @@ def login():
         ensure_shop_for_user(u)
     except: pass
     safe={k:v for k,v in u.items() if k!='password'}
-    safe['subscription_active']=safe.get('subscription_expires',0)>time.time()
+    safe['subscription_active']=False
     session['phone']=u.get('phone'); session['email']=u.get('email')
     return jsonify({'success':True,'user':safe})
           
