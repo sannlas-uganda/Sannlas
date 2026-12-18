@@ -2,7 +2,7 @@
 KNOWLEDGE_BASE = {
     "about": [
         {"q": "what is sannlas", "a": "Boss! Sannlas is Uganda's #1 online marketplace! 🛍️ We have 31 REAL products, 3+ shops like Kafeco (15 products) in Kampala, Sann in Kawempe. Buy & sell anything! Like Jumia but for Uganda! Products stored in Neon DB sannlas-db, images on Cloudinary!"},
-        {"q": "who owns sannlas", "a": "Sannlas is built for Ugandan sellers! Owned by Sannlas team - helping sellers like ndyomugishasteven@gmail.com (Sann 2) and shimrace100@gmail.com (Electrics) sell online! Free 14 days plan!"},
+        {"q": "who owns sannlas", "a": "Sannlas is built for Ugandan sellers! Owned by Sannlas team - helping Ugandan shops sell online! Sellers choose a shop package at sannlas.store/shop-packages!"},
         {"q": "how many shops", "a": "Boss! We have 3+ REAL shops in Neon shops.json! Kafeco - Kampala - 15 products - 0754689353 - Welcome to Kafeco shop! Sann - Kampala/Kawempe - 0769431266 - owner joelabaho180@gmail.com! Hardware - Kampala! All verified false now but real!"},
         {"q": "how many products", "a": "Boss! 31 REAL products in Neon products table! Latest: Chunky black shoes UGX 125k (original 150k) from Sann shop in Kawempe - ⭐5.0 rating - stock 10 - Cloudinary image res.cloudinary.com/y9z9p6ws!"},
         {"q": "where is sannlas located", "a": "Sannlas is online Boss! But shops are in Kampala, Kawempe, Wakiso! Kafeco in Kampala, Sann in Kawempe! We deliver all over Kampala! Database Neon sannlas-db ep-lively-brook ad7b8i7q!"},
@@ -15,17 +15,15 @@ KNOWLEDGE_BASE = {
         {"q": "how to track order", "a": "Boss after order, check orders.json! Order has cart, id 1788426102! Seller will call you on your phone! Delivery in Kampala 1-2 days! Contact seller phone like 0754689353 for Kafeco!"},
     ],
     "selling": [
-        {"q": "how to sell on sannlas", "a": "Boss selling FREE! 🚀 You become seller like Sann 2!\n1. Tap SELL button\n2. Sign up as seller - role seller - plan free14 - 14 Days FREE - 0 UGX - transaction FREE14-1788377440132\n3. Upload product photo - goes to Cloudinary sannlas/products/ chunky-black-shoes_xxx.webp\n4. Set: name (Chunky black shoes), price 125000, original_price 150000, main_category Shoes, location Kawempe, shop Sann, shop_id 1788638623867, business Sannlas, stock 10, description bold style, rating 5.0\n5. Post! Saved to products table - now 31 products!\n6. You get shop in shops.json - id, name, slug, phone, verified false, banner_url, logo_url, owner_email, business_name, total_products\n7. Earn coins! coins 135 example!"},
-        {"q": "how to create shop", "a": "Boss create shop: Sell product → Shop auto created! Like Kafeco shop: id 1788517561442, name Kafeco, slug kafeco, phone 0754689353, user_id 1788517555815, location Kampala, verified false, owner_email simonmusinguzi575@gmail.com, business_name Kafeco, total_products 15!"},
-        {"q": "is selling free", "a": "YES Boss! Selling FREE 14 days! Plan free14 - plan_name 14 Days FREE - plan_price 0 - paid_amount 0 - status verified_free! After 14 days, choose paid plan! Free used true!"},
-        {"q": "how to upload product", "a": "Upload product: SELL → Choose image → Uploads to Cloudinary → Returns URL https://res.cloudinary.com/y9z9p6ws/image/upload/.../sannlas/products/...webp → Save to products table with shop_id!"},
-        {"q": "how much commission", "a": "Boss commission FREE during free14! 14 Days FREE plan! After, small fee! But now 0 UGX! Earn 100%!"},
+        {"q": "how to sell on sannlas", "a": "Boss selling is easy! 🚀\n1. Sign up and login\n2. Choose shop package at sannlas.store/shop-packages - Basic 20 products 10,000 UGX/month, Business 100 products 25,000, Premium 300 products 50,000\n3. Pay by MoMo and submit code, admin approves\n4. Tap SELL, upload up to 4 product photos\n5. Set name, price, category, location, description\n6. Post! Product goes live instantly up to your package limit!"},        {"q": "how to create shop", "a": "Boss create shop: Sell product → Shop auto created! Like Kafeco shop: id 1788517561442, name Kafeco, slug kafeco, phone 0754689353, user_id 1788517555815, location Kampala, verified false, owner_email simonmusinguzi575@gmail.com, business_name Kafeco, total_products 15!"},
+        {"q": "is selling free", "a": "Joining and shopping is FREE Boss! Selling needs a shop package: Basic 20 products 10,000 UGX/month, Business 100 products 25,000, Premium 300 products 50,000. Choose at sannlas.store/shop-packages!"},        {"q": "how to upload product", "a": "Upload product: SELL → Choose image → Uploads to Cloudinary → Returns URL https://res.cloudinary.com/y9z9p6ws/image/upload/.../sannlas/products/...webp → Save to products table with shop_id!"},
+        {"q": "how much commission", "a": "Boss you pay monthly shop package, not commission per sale! Basic 10,000, Business 25,000, Premium 50,000 UGX/month. Promoter commission is separate: seller can set 1-10 coins per sale if they want promotion!"},
     ],
     "payment": [
         {"q": "payment methods", "a": "Boss payment methods: 1. MTN Mobile Money 2. Airtel Money 3. Cash on Delivery (COD)! Pay on delivery in Kampala/Kawempe! Momo phone like 0755830243!"},
         {"q": "how to pay with mtn", "a": "Checkout → Choose MTN Mobile Money → Enter MTN number like 0755830243 → Confirm → Pay! Transaction saved!"},
         {"q": "cash on delivery available", "a": "YES Boss! COD available! Cash on Delivery in Kampala, Kawempe, Wakiso! Pay when product arrives! Seller delivers!"},
-        {"q": "is payment safe", "a": "YES Boss! Payment safe! Neon DB secure! Password encrypted! Transaction_id FREE14-xxx! We use secure checkout!"},
+        {"q": "is payment safe", "a": "YES Boss! Payment safe! Secure database and encrypted passwords! Pay sellers by MTN/Airtel MoMo or Cash on Delivery!"},
     ],
     "delivery": [
         {"q": "delivery time", "a": "Boss delivery 1-2 days in Kampala/Kawempe! Order id 1788426102 example! Seller calls you! Kafeco phone 0754689353!"},
