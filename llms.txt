@@ -9,7 +9,7 @@ Sannlas is a real-time social commerce marketplace in Kampala, Uganda where:
 3. Ugandans post what they want (Wants) and sellers send offers instantly. No middleman.
 4. Affiliates / Promoters earn coins by sharing product links
 5. Sannlas AI assistant helps in English, Luganda, Swahili with voice search
-Built for Kampala shoppers. Free to join, free to upload products.
+Built for Kampala shoppers. Free to join and shop. Sellers choose a shop package to upload products.
 
 ## Main Pages
 - [Home - Reels Feed](https://sannlas.store/)
@@ -19,6 +19,7 @@ Built for Kampala shoppers. Free to join, free to upload products.
 - [Shops - All Shops](https://sannlas.store/shop)
 - [Shop Page](https://sannlas.store/shop/[shop-slug])
 - [My Shop](https://sannlas.store/my-shop)
+- [Shop Packages](https://sannlas.store/shop-packages)
 - [Wants - Request Anything](https://sannlas.store/wants)
 - [Want Page](https://sannlas.store/wants/[id])
 - [Sell / Upload Product](https://sannlas.store/sell)
@@ -78,16 +79,16 @@ Built for Kampala shoppers. Free to join, free to upload products.
 3. Buyer accepts best offer, sees lowest offer, chats with seller
 4. Want auto-deletes after expiry time
 
-## How It Works - Sell / Upload Product - FREE
+## How It Works - Sell / Upload Product - Shop Package Required
 1. Seller opens https://sannlas.store/sell - Business Name, Location, Category, Phone
 2. Uploads up to 4 photos: Front (Main), Side, Sole / Bottom, Texture / Logo
 3. Sets Selling Price UGX, Original Price, Description
 4. Sets Commission for promoters: 1 to 10 coins
-5. Upload is FREE - 0 coins! Product goes LIVE instantly, shop auto-created
+5. Seller chooses a shop package at https://sannlas.store/shop-packages, then uploads up to the package product limit. Product goes LIVE instantly.
 
 ## How It Works - Coins, Balance, Promote & Earn
 - 1 coin = 599 UGX
-- Upload Product: FREE - 0 coins
+- Upload Product: Shop package required, from UGX 10,000/month
 - Unlock WhatsApp Chat with Shop: 1 coin - Pay ONCE, chat FOREVER
 - Unlock Buyer Phone for Seller (Order): 2 coins
 - Promote / Affiliate: Seller sets 1-10 coins per sale. Promoter applies, copies promo link like https://sannlas.store/?promo=PROMO...&product=... , shares on WhatsApp / TikTok / Status, earns coins per sale
@@ -95,7 +96,7 @@ Built for Kampala shoppers. Free to join, free to upload products.
 - New User Bonus: 10 free coins on register
 - Withdraw: Formula Total - 10 free. Min Withdraw 50 coins = UGX 29,950 at https://sannlas.store/balance
 - Coin Packs: Starter 10 coins = 5,990 UGX, Popular 30 coins = 17,970 UGX, Business 60 coins = 35,940 UGX, Boss Pro 150 coins = 89,850 UGX
-- Plans: 14 Days FREE trial, 30 Days = 6,540 UGX, 2 Months = 13,090 UGX, 6 Months = 39,500 UGX, 1 Year = 80,000 UGX
+- Shop Packages: Basic 20 products = 10,000 UGX/month, Business 100 products = 25,000 UGX/month, Premium 300 products = 50,000 UGX/month, Enterprise = custom
 
 ## How It Works - Sannlas AI
 - Sannlas AI is Uganda's Shopping Assistant on homepage - floating 🧠 button
