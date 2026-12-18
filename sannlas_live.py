@@ -128,6 +128,8 @@ def start_live():
         category = data.get('category') or 'All Products'
         live_type = data.get('type') or 'shopping' # shopping / social / tv
         phone = data.get('phone') or ''
+        if live_type=='tv' and (data.get('tv_code') or '')!=os.environ.get('SANNLAS_TV_CODE','__none__'):
+            return jsonify({"success": False, "message": "🔒 Sannlas TV locked. Wrong passcode."}), 403
         user_name = data.get('name') or 'Seller'
         if not email or not title:
             return jsonify({"success": False, "message": "Login + Title required"}), 400
