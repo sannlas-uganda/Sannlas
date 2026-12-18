@@ -400,6 +400,29 @@ def sell():
     if not user_email: return jsonify({'success':False,'message':'Login first'}),401
     users=load_db('users.json',[]); seller=next((u for u in users if (u.get('email') or '').lower().strip()==user_email),None)
     if not seller: return jsonify({'success':False,'message':'Register first'}),402
+        # ===== SHOP PACKAGE LIMIT CHECK =====
+    _shops = load_db('shops.json', []) or []
+    _shop = next((s for s in _shops if str(s.get('owner_email','')).lower().strip() == user_email), None)
+    _used = sum(1 for p in get_all_products_neon() if str(p.get('seller_email','')).lower().strip() == user_email)
+    _limits = {'basic':20, 'business':100, 'premium':300}
+    if not _shop or _shop.get('package') in ('none','',None):
+        _created = 0
+        if _shop:
+            try: _created = float(_shop.get('created_at') or _shop.get('created') or 0)
+            except: _created = 0
+        if _shop and (not _created or _created <= 1797552000):
+            if time.time() > 1797552000 + 30*24*60*60:
+                return jsonify({'success':False,'message':'Your free shop period expired. Choose a package at /shop-packages to add products.'}),403
+            _limit = max(_used, 20)
+        else:
+            return jsonify({'success':False,'message':'Choose a shop package at /shop-packages before adding products.'}),403
+    else:
+        if _shop.get('subscription_status') != 'active' or float(_shop.get('subscription_expiry') or 0) <= time.time():
+            return jsonify({'success':False,'message':'Your shop package expired. Renew at /shop-packages to add products.'}),403
+        _limit = int(_shop.get('product_limit_custom') or _limits.get(_shop.get('package'), 0))
+    if _used >= _limit:
+        return jsonify({'success':False,'message':f'Product limit reached: {_used}/{_limit}. Upgrade your package at /shop-packages.'}),403
+    # ===== END LIMIT CHECK =====
     images=[]
     image_count = int(request.form.get('image_count','0') or '0')
     if image_count > 0:
