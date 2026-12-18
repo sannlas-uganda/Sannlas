@@ -11,6 +11,9 @@ DEFAULT_PACKAGES = [
  {"id":"enterprise","name":"Enterprise Shop","price":0,"days":30,"product_limit":0,"active":True,"custom":True,"features":["Custom product limit","Dedicated support","Custom tools","Account manager"]}
 ]
 
+FREE_EXISTING_CUTOFF = 1797552000
+FREE_EXISTING_EXPIRY = FREE_EXISTING_CUTOFF + (30*24*60*60)
+
 def _conn():
     import psycopg2
     return psycopg2.connect(DATABASE_URL, sslmode='require', connect_timeout=10)
