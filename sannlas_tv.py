@@ -47,7 +47,19 @@ TV_HTML = r"""<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta n
 .desk2-channel.active{border:2px solid #FFCC02}
 }
 @media (max-width:767px){.desk-tv2{display:none !important}}
-</style></head><body class="bg-black text-white min-h-screen">
+@media (min-width:768px){
+html,body{overflow-x:hidden}
+.desk-tv2{overflow:hidden;height:100dvh}
+.desk2-top{padding:6px 12px}
+.desk2-grid-tv{height:calc(100dvh - 58px);grid-template-columns:200px minmax(0,1fr) 300px;padding:8px;gap:8px}
+.desk2-left,.desk2-right{overflow-y:auto;max-height:100%}
+.desk2-grid-tv>div:nth-child(2){overflow:hidden;min-width:0}
+.desk2-video{aspect-ratio:auto;height:calc(100dvh - 275px)}
+.desk2-grid-tv>div:nth-child(2)>div:nth-child(2){flex-wrap:wrap;overflow:visible !important}
+.desk2-grid-tv>div:nth-child(2)>div:nth-child(2) button{padding:6px 10px !important;font-size:12px}
+}
+</style></head>
+<body class="bg-black text-white min-h-screen">
 <div class="sticky top-0 z-20 bg-black/90 p-4 flex items-center gap-3 border-b border-white/10"><a href="/live" class="text-xl"><i class="fas fa-arrow-left"></i></a><h1 class="font-black text-lg">📺 SANNLAS <span style="color:#FFCC02">TV</span></h1><span class="ml-auto bg-[#ff0000] px-3 py-1 rounded-full text-xs font-black"><span id="cnt">0 LIVE</span></span></div>
 <div class="p-4 max-w-2xl mx-auto">
 <div class="bg-zinc-900 rounded-2xl p-5"><h2 class="font-black text-lg text-center">👑 GO LIVE ON SANNLAS TV</h2><p class="text-xs text-zinc-400 text-center mb-4">Locked - passcode required</p>
