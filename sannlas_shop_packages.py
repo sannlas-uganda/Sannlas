@@ -112,7 +112,7 @@ def submit_payment():
        _cur=0
     if shop.get('subscription_status')=='active' and float(shop.get('subscription_expiry') or 0) > time.time():
         _cur = int(shop.get('product_limit_custom') or 0)
-    if _cur and pkg['product_limit'] < _cur:
+    if shop.get('subscription_status')=='active' and float(shop.get('subscription_expiry') or 0)>time.time() and pkg['product_limit'] < int(shop.get('product_limit_custom') or 0):
         return jsonify({'success':False,'message':'You already have a bigger active package. Downgrade not allowed.'}),400
     if any(p.get('email')==email and p.get('status')=='pending' for p in payments):
         return jsonify({'success':False,'message':'You already have a pending payment. Wait for admin approval.'}),400
