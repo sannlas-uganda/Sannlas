@@ -1,4 +1,4 @@
-from flask import Blueprint, request, jsonify, render_template, Response, make_response
+from flask import Blueprint, request, jsonify, render_template, Response, make_response, session
 import os, json, time, re, uuid, random
 from datetime import datetime
 from yottasrc_storage import save_image_to_yottasrc
@@ -281,36 +281,42 @@ def get_biz_key(name):
     return re.sub(r'[^a-z0-9]+', '', name.lower())
 
 def ensure_shop_for_user(user):
-    shops = load_db('shops.json', [])
-    biz = (user.get('business') or '').strip()
-    if not biz: biz = 'Shop'
-    biz_key = get_biz_key(biz)
-    slug = make_shop_slug(biz)
-    email = (user.get('email') or '').lower()
-    for s in shops:
-        s_biz = s.get('business_name') or s.get('name') or ''
-        if get_biz_key(s_biz) == biz_key and biz_key:
-            s['shop_slug'] = slug
-            s['slug'] = slug
-            s['business_name'] = biz
-            s['name'] = biz
-            if email: s['owner_email'] = email
-            if user.get('phone'): s['phone'] = user.get('phone')
-            save_db('shops.json', shops)
-            return s
-    existing = next((s for s in shops if (s.get('shop_slug')==slug or s.get('slug')==slug)), None)
-    if existing:
-        existing['business_name'] = biz
-        existing['name'] = biz
-        existing['shop_slug'] = slug
-        existing['slug'] = slug
+    shops = load_db('shops.json', []) or []
+    biz = (user.get('business') or '').strip() or 'Shop'
+    email = (user.get('email') or '').lower().strip()
+    uid = user.get('id')
+
+    mine = None
+    if email:
+        mine = next((s for s in shops if (s.get('owner_email') or s.get('email') or '').lower().strip() == email), None)
+    if not mine and uid:
+        mine = next((s for s in shops if s.get('user_id') == uid), None)
+
+    if mine:
+        slug = mine.get('shop_slug') or mine.get('slug') or make_shop_slug(biz)
+        mine['shop_slug'] = slug
+        mine['slug'] = slug
+        mine['business_name'] = biz
+        mine['name'] = biz
+        if email: mine['owner_email'] = email
+        if uid: mine['user_id'] = uid
+        if user.get('phone'): mine['phone'] = user.get('phone')
         save_db('shops.json', shops)
-        return existing
-    shop = {"id": int(time.time()*1000),"user_id": user.get('id'),"business_name": biz,"name": biz,"shop_slug": slug,"slug": slug,"phone": user.get('phone',''),"owner_email": email,"location": "Kampala","description": "Welcome to " + biz + " shop!","logo_url": "","banner_url": "","verified": False,"total_products": 0,"product_count": 0,"created_at": time.time()}
+        return mine
+
+    base = make_shop_slug(biz)
+    taken = {(s.get('shop_slug') or s.get('slug') or '').lower() for s in shops}
+    slug = base
+    n = 2
+    while slug in taken:
+        slug = f"{base}-{n}"
+        n += 1
+
+    shop = {"id": int(time.time()*1000), "user_id": uid, "business_name": biz, "name": biz, "shop_slug": slug, "slug": slug, "phone": user.get('phone',''), "owner_email": email, "location": "Kampala", "description": "Welcome to " + biz + " shop!", "logo_url": "", "banner_url": "", "verified": False, "total_products": 0, "product_count": 0, "created_at": time.time()}
     shops.append(shop)
     save_db('shops.json', shops)
     return shop
-
+    
 # ===== ROUTES =====
 @products_bp.route('/products')
 def products_page():
@@ -390,8 +396,9 @@ def sell():
     smart_keywords = raw_input.lower() + " " + smart_cat.lower()
     stock=int(request.form.get('stock',10))
     promo_commission = int(request.form.get('promo_commission','3'))
-    user_email=request.form.get('user_email','').lower().strip()
-    users=load_db('users.json',[]); seller=next((u for u in users if u['phone']==phone or u['email']==user_email),None)
+    user_email=(session.get('email') or session.get('user_email') or '').lower().strip()
+    if not user_email: return jsonify({'success':False,'message':'Login first'}),401
+    users=load_db('users.json',[]); seller=next((u for u in users if (u.get('email') or '').lower().strip()==user_email),None)
     if not seller: return jsonify({'success':False,'message':'Register first'}),402
     images=[]
     image_count = int(request.form.get('image_count','0') or '0')
@@ -446,12 +453,19 @@ def sell():
 
 @products_bp.route('/api/delete-product/<int:pid>', methods=['DELETE'])
 def delete_prod(pid):
+    email=(session.get('email') or session.get('user_email') or '').lower().strip()
+    if not email: return jsonify({'success':False,'message':'Login first'}),401
+    prod=next((p for p in get_all_products_neon() if str(p.get('id'))==str(pid)),None)
+    if not prod: return jsonify({'success':False,'message':'Product not found'}),404
+    owner=(prod.get('seller_email') or prod.get('owner_email') or prod.get('shop_email') or prod.get('email') or '').lower().strip()
+    if owner!=email and not session.get('is_admin'):
+        return jsonify({'success':False,'message':'Not your product'}),403
     delete_product_neon(pid)
     PRODUCTS_CACHE["data"] = None
     return jsonify({'success':True})
-
 @products_bp.route('/api/fix-slugs')
 def fix_slugs():
+    return jsonify({'success':False,'message':'Disabled'}),403
     products = get_all_products_neon()
     for p in products:
         b = p.get('business') or ''
@@ -463,6 +477,7 @@ def fix_slugs():
 
 @products_bp.route('/api/fix-all-old-products')
 def fix_all_old():
+    return jsonify({'success':False,'message':'Disabled'}),403
     products = get_all_products_neon()
     shops = load_db('shops.json', [])
     users = load_db('users.json', [])
