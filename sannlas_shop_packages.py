@@ -67,7 +67,7 @@ def api_my_package():
     status=shop.get('subscription_status','pending')
     limit=shop.get('product_limit_custom') or pkg.get('product_limit',0)
     pkg_name=pkg.get('name','No Package')
-        if pkg_id in ('none','',None):
+    if pkg_id in ('none','',None):
         created = shop.get('created_at') or shop.get('created') or 0
         try: created = float(created)
         except: created = 0
