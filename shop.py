@@ -91,44 +91,43 @@ def get_live_shop_stats(shop_email, shop_slug=""):
     except Exception as e:
         print("get_live_shop_stats fail:", e)
     return {'followers': counts['followers'], 'following': counts['following'], 'likes': likes, 'views': views, 'total_likes': likes, 'total_views': views}
-
 def ensure_shop_for_user(user):
-    # Lazy import to avoid circular import with app.py
     from app import load_db, save_db
-    shops = load_db('shops.json', [])
-    biz = (user.get('business') or '').strip()
-    if not biz: biz = 'Shop'
-    biz_key = get_biz_key(biz)
-    slug = make_shop_slug(biz)
-    email = (user.get('email') or '').lower()
-    for s in shops:
-        s_biz = s.get('business_name') or s.get('name') or ''
-        if get_biz_key(s_biz) == biz_key and biz_key:
-            s['shop_slug'] = slug
-            s['slug'] = slug
-            s['business_name'] = biz
-            s['name'] = biz
-            if email: s['owner_email'] = email
-            if user.get('phone'): s['phone'] = user.get('phone')
-            save_db('shops.json', shops)
-            return s
-    existing = next((s for s in shops if (s.get('shop_slug')==slug or s.get('slug')==slug)), None)
-    if existing:
-        existing['business_name'] = biz
-        existing['name'] = biz
-        existing['shop_slug'] = slug
-        existing['slug'] = slug
+    shops = load_db('shops.json', []) or []
+    biz = (user.get('business') or '').strip() or 'Shop'
+    email = (user.get('email') or '').lower().strip()
+    uid = user.get('id')
+
+    # 1. OWNER FIRST: email, then user_id. Never business/slug.
+    mine = None
+    if email:
+        mine = next((s for s in shops if (s.get('owner_email') or s.get('email') or '').lower().strip() == email), None)
+    if not mine and uid:
+        mine = next((s for s in shops if s.get('user_id') == uid), None)
+
+    if mine:
+        # Keep existing slug forever, do not rename/hijack
+        slug = mine.get('shop_slug') or mine.get('slug') or make_shop_slug(biz)
+        mine['shop_slug'] = slug
+        mine['slug'] = slug
+        mine['business_name'] = biz
+        mine['name'] = biz
+        if email: mine['owner_email'] = email
+        if uid: mine['user_id'] = uid
+        if user.get('phone'): mine['phone'] = user.get('phone')
         save_db('shops.json', shops)
-        return existing
-    existing2 = next((s for s in shops if s.get('user_id')==user.get('id')), None)
-    if existing2:
-        existing2['business_name'] = biz
-        existing2['name'] = biz
-        existing2['shop_slug'] = slug
-        existing2['slug'] = slug
-        save_db('shops.json', shops)
-        return existing2
-    shop = {"id": int(time.time()*1000),"user_id": user.get('id'),"business_name": biz,"name": biz,"shop_slug": slug,"slug": slug,"phone": user.get('phone',''),"owner_email": email,"location": "Kampala","description": "Welcome to " + biz + " shop!","logo_url": "","banner_url": "","verified": False,"total_products": 0,"product_count": 0,"created_at": time.time()}
+        return mine
+
+    # 2. NEW SHOP: unique slug sann, sann-2, sann-3
+    base = make_shop_slug(biz)
+    taken = {(s.get('shop_slug') or s.get('slug') or '').lower() for s in shops}
+    slug = base
+    n = 2
+    while slug in taken:
+        slug = f"{base}-{n}"
+        n += 1
+
+    shop = {"id": int(time.time()*1000), "user_id": uid, "business_name": biz, "name": biz, "shop_slug": slug, "slug": slug, "phone": user.get('phone',''), "owner_email": email, "location": "Kampala", "description": "Welcome to " + biz + " shop!", "logo_url": "", "banner_url": "", "verified": False, "total_products": 0, "product_count": 0, "created_at": time.time()}
     shops.append(shop)
     save_db('shops.json', shops)
     return shop
