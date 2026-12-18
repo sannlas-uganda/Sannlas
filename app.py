@@ -653,6 +653,8 @@ def register():
     safe={k:v for k,v in user.items() if k!='password'}
     if shop:
         safe['shop']=shop
+    session['email']=email
+    session['phone']=phone
     return jsonify({'success':True,'user':safe})
     
 @app.route('/api/account/set-password', methods=['POST'])
