@@ -237,6 +237,7 @@ def api_single(pid):
 
 @sannlas_sell_bp.route('/api/products/create', methods=['POST'])
 def api_create():
+    return jsonify({'success':False,'message':'Use main upload on homepage. Product limit applies.'}),403
     name = request.form.get('name','').strip()
     description = request.form.get('description','')
     price = request.form.get('price','0')
