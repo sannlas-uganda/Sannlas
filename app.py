@@ -127,6 +127,9 @@ app.register_blueprint(manufacturers_bp)
 from sannlas_live import live_bp
 app.register_blueprint(live_bp)
 
+from sannlas_tv import sannlas_tv_bp
+app.register_blueprint(sannlas_tv_bp)
+
 from sannlas_calls import calls_bp
 app.register_blueprint(calls_bp)
 
