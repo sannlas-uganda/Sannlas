@@ -85,7 +85,7 @@ def api_my_package():
             pkg_id='none'; pkg_name='No Package'; status='pending'; limit=0; shop_expiry=0
     else:
         shop_expiry = shop.get('subscription_expiry',0)
-    return jsonify({'success':True,'shop_slug':shop.get('shop_slug'),'business_name':shop.get('business_name') or shop.get('name','My Shop'),'logo':(shop.get('logo') if str(shop.get('logo','')).startswith('http') else ''),'package':pkg_id,'package_name':pkg_name,'status':status,'expiry':shop_expiry,'used':used,'limit':limit})
+    return jsonify({'success':True,'shop_slug':shop.get('shop_slug'),'business_name':shop.get('business_name') or shop.get('name','My Shop'),'logo':(shop.get('logo') if str(shop.get('logo','')).startswith('http') else ''),'package':pkg_id,'package_name':pkg_name,'status':status,'expiry':shop_expiry,'used':used,'limit':limit,'trial_used':bool(shop.get('trial_used'))})
 @shop_packages_bp.route('/api/shop-packages/submit-payment',methods=['POST'])
 def submit_payment():
     d=request.get_json() or {}
@@ -191,7 +191,7 @@ PAGE_HTML="""<!DOCTYPE html><html><head><meta name="viewport" content="width=dev
 <style>body{font-family:Arial;background:#f8fafc;margin:0;padding-bottom:30px}.top{background:#000;color:#FFCC02;padding:14px;display:flex;justify-content:space-between}.top a{color:#FFCC02;text-decoration:none;font-weight:900}h1{text-align:center;margin:20px 10px 4px}.sub{text-align:center;color:#666;margin:0 16px 16px}.grid{display:grid;grid-template-columns:1fr;gap:14px;padding:14px;max-width:1100px;margin:auto}@media(min-width:700px){.grid{grid-template-columns:1fr 1fr}}@media(min-width:1000px){.grid{grid-template-columns:repeat(4,1fr)}}.card{background:#fff;border-radius:18px;padding:18px;border:2px solid #eee;position:relative}.card.rec{border-color:#FFCC02;box-shadow:0 8px 24px rgba(0,0,0,.12)}.badge{position:absolute;top:-11px;right:14px;background:#FFCC02;padding:4px 10px;border-radius:20px;font-size:11px;font-weight:900}.price{font-size:26px;font-weight:900;margin:10px 0}.card li{margin:7px 0;color:#444}.btn{width:100%;padding:13px;border:none;border-radius:12px;background:#000;color:#FFCC02;font-weight:900;cursor:pointer}.box{background:#fff;margin:14px auto;max-width:520px;padding:18px;border-radius:18px;border:2px solid #FFCC02;display:none}.box input{width:100%;padding:12px;margin:7px 0;border:1px solid #ddd;border-radius:10px;box-sizing:border-box}</style></head>
 <body><div class="top"><a href="/my-shop">← My Shop</a><b>SANNLAS</b><a href="/">Home</a></div>
 <h1>CHOOSE YOUR SHOP PACKAGE</h1><p class="sub">Choose the right package and grow your business with Sannlas.</p>
-<div id="myPkg" style="text-align:center;font-weight:900"></div><div style="text-align:center;margin:12px"><button onclick="startTrial()" style="background:#00aa00;color:#fff;border:none;padding:14px 22px;border-radius:14px;font-weight:900;cursor:pointer">🎁 Start 14-Day Free Trial - 20 Products</button></div><div class="grid" id="grid">Loading...</div>
+<div id="myPkg" style="text-align:center;font-weight:900"></div><div style="text-align:center;margin:12px"><button id="trialBtn" onclick="startTrial()" style="background:#00aa00;color:#fff;border:none;padding:14px 22px;border-radius:14px;font-weight:900;cursor:pointer">🎁 Start 14-Day Free Trial - 20 Products</button></div><div class="grid" id="grid">Loading...</div>
 <div class="box" id="payBox"><h3 id="payTitle"></h3><p>Send MoMo to: <b id="momoNum"></b></p><p>Amount: <b id="payAmount"></b></p>
 <input id="payPhone" placeholder="Your MoMo phone number"><input id="payCode" placeholder="Enter MoMo transaction code">
 <button class="btn" onclick="submitPay()">✅ Submit Payment</button><p id="payMsg" style="text-align:center;font-weight:900"></p></div>
@@ -203,6 +203,7 @@ if(me.email){let m=await fetch('/api/shop-packages/my?email='+encodeURIComponent
 if(m&&m.success){window._my=m;
 let exp=m.expiry?new Date(m.expiry*1000).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}):'—';
 document.getElementById('myPkg').innerHTML='🏪 Your Shop: '+m.business_name+' • '+m.used+'/'+m.limit+' products • Current: '+m.package_name+' • '+m.status+' • Expires: '+exp;
+if(m.trial_used||m.status=='active')document.getElementById('trialBtn').style.display='none';
 let cur=document.createElement('div');cur.className='card';cur.style.borderColor='#00aa00';
 cur.innerHTML=`<span class="badge" style="background:#00aa00;color:#fff">✅ YOUR CURRENT SHOP</span><h2>${m.business_name}</h2><div class="price">${m.package=='free'?'FREE':'ACTIVE'}<small> ${m.status}</small></div><b>${m.used}/${m.limit} products used</b><ul><li>✅ Package: ${m.package_name}</li><li>📅 Expires: ${exp}</li><li>✅ Products preserved</li><li>⬆️ Upgrade for more products</li></ul><button class="btn" onclick="location.href='/my-shop'">Open My Shop</button>`;
 document.getElementById('grid').prepend(cur);
