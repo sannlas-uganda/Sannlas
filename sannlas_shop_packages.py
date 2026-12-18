@@ -85,6 +85,7 @@ def api_my_package():
             pkg_id='none'; pkg_name='No Package'; status='pending'; limit=0; shop_expiry=0
     else:
         shop_expiry = shop.get('subscription_expiry',0)
+    if pkg_id not in ('none','free') and shop_expiry and float(shop_expiry)<=time.time(): status='expired'
     return jsonify({'success':True,'shop_slug':shop.get('shop_slug'),'business_name':shop.get('business_name') or shop.get('name','My Shop'),'logo':(shop.get('logo') if str(shop.get('logo','')).startswith('http') else ''),'package':pkg_id,'package_name':pkg_name,'status':status,'expiry':shop_expiry,'used':used,'limit':limit,'trial_used':bool(shop.get('trial_used'))})
 @shop_packages_bp.route('/api/shop-packages/submit-payment',methods=['POST'])
 def submit_payment():
