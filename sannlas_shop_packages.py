@@ -109,7 +109,6 @@ def submit_payment():
     except: pass
     if pkg['product_limit'] < used:
         return jsonify({'success':False,'message':f"You have {used} products. {pkg['name']} allows {pkg['product_limit']}. Choose a bigger package."}),400
-       _cur=0
     if shop.get('subscription_status')=='active' and float(shop.get('subscription_expiry') or 0) > time.time():
         _cur = int(shop.get('product_limit_custom') or 0)
     if shop.get('subscription_status')=='active' and float(shop.get('subscription_expiry') or 0)>time.time() and pkg['product_limit'] < int(shop.get('product_limit_custom') or 0):
