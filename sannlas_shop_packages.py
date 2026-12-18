@@ -67,9 +67,22 @@ def api_my_package():
     status=shop.get('subscription_status','pending')
     limit=shop.get('product_limit_custom') or pkg.get('product_limit',0)
     pkg_name=pkg.get('name','No Package')
-    if pkg_id in ('none','',None) or not limit:
-        pkg_id='free'; pkg_name='Free Existing Shop'; status='active'; limit=max(used,20)
-    return jsonify({'success':True,'shop_slug':shop.get('shop_slug'),'business_name':shop.get('business_name') or shop.get('name','My Shop'),'logo':shop.get('logo') or shop.get('logo_url',''),'package':pkg_id,'package_name':pkg_name,'status':status,'expiry':shop.get('subscription_expiry',0),'used':used,'limit':limit})
+        if pkg_id in ('none','',None):
+        created = shop.get('created_at') or shop.get('created') or 0
+        try: created = float(created)
+        except: created = 0
+        if not created or created <= FREE_EXISTING_CUTOFF:
+            pkg_id='free'; pkg_name='Free Existing Shop (30 days)'
+            if time.time() <= FREE_EXISTING_EXPIRY:
+                status='active'; limit=max(used,20)
+            else:
+                status='expired'; limit=0
+            shop_expiry = FREE_EXISTING_EXPIRY
+        else:
+            pkg_id='none'; pkg_name='No Package'; status='pending'; limit=0; shop_expiry=0
+    else:
+        shop_expiry = shop.get('subscription_expiry',0)
+    return jsonify({'success':True,'shop_slug':shop.get('shop_slug'),'business_name':shop.get('business_name') or shop.get('name','My Shop'),'logo':shop.get('logo') or shop.get('logo_url',''),'package':pkg_id,'package_name':pkg_name,'status':status,'expiry':shop_expiry,'used':used,'limit':limit})
 @shop_packages_bp.route('/api/shop-packages/submit-payment',methods=['POST'])
 def submit_payment():
     d=request.get_json() or {}
