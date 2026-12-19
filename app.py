@@ -24,6 +24,25 @@ except Exception as e:
     print(f"LiveKit not installed: {e}")
 
 app = Flask(__name__)
+# ===== STAGING LOCK + NOINDEX =====
+@app.before_request
+def staging_lock():
+    if os.environ.get('APP_ENV') != 'staging':
+        return None
+    if request.path in ('/health', '/ping'):
+        return None
+    password = os.environ.get('STAGING_PASSWORD', '')
+    auth = request.authorization
+    if not password or not auth or not secrets.compare_digest(auth.password or '', password):
+        return Response('Staging login required', 401, {'WWW-Authenticate': 'Basic realm="Sannlas Staging"'})
+    return None
+
+@app.after_request
+def staging_noindex(response):
+    if os.environ.get('APP_ENV') == 'staging':
+        response.headers['X-Robots-Tag'] = 'noindex, nofollow'
+    return response
+# ===== END STAGING LOCK =====
 register_seo(app)
 
 # ===== ONE BRAIN - GOOGLE USES BRAIN NOW! =====
