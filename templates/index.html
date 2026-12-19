@@ -3008,6 +3008,11 @@ async function enableUserPush(){
   }catch(e){ console.log('User Push error', e); }
 }
 function urlBase64ToUint8Array(b64){ const p='='.repeat((4-b64.length%4)%4); const b=(b64+p).replace(/\-/g,'+').replace(/_/g,'/'); const r=window.atob(b); const o=new Uint8Array(r.length); for(let i=0;i<r.length;++i) o[i]=r.charCodeAt(i); return o; }
+if('serviceWorker' in navigator){
+  navigator.serviceWorker.register('/sw.js')
+    .then(()=>console.log('✅ SANNLAS SW registered'))
+    .catch(e=>console.log('SW error',e));
+}
 setTimeout(enableUserPush, 3000);
 </script>
   <!-- ===== 🔔 SANNLAS SHOP GATEWAY BELL - ON REELS HOME ===== -->
