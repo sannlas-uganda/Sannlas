@@ -38,3 +38,12 @@ self.addEventListener('notificationclick', function(e){
     })
   );
 });
+// --- PWA INSTALL ---
+self.addEventListener('fetch', function(e){
+  if(e.request.method !== 'GET') return;
+  e.respondWith(
+    fetch(e.request).catch(function(){
+      return caches.match(e.request);
+    })
+  );
+});
