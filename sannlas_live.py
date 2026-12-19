@@ -159,6 +159,7 @@ def start_live():
             "comments_count": 0,
             "created_at": datetime.now().isoformat(),
             "timestamp": int(time.time()),
+            "last_seen": int(time.time()),
             "viewer_ids": [], # Real viewer emails - NO FAKE!
         }
         lives.insert(0, live)
@@ -198,6 +199,15 @@ def join_live(live_id):
     except Exception as e:
         return jsonify({"success": False, "message": str(e)}), 500
 
+@live_bp.route('/api/live/heartbeat/<live_id>', methods=['POST'])
+def heartbeat_live(live_id):
+    lives = get_lives()
+    for l in lives:
+        if l.get('id')==live_id and l.get('status')=='LIVE':
+            l['last_seen']=int(time.time())
+    save_lives(lives)
+    return jsonify({"success": True})
+
 # ===== API: LEAVE LIVE =====
 @live_bp.route('/api/live/leave/<live_id>', methods=['POST'])
 def leave_live(live_id):
@@ -220,7 +230,7 @@ def get_active_lives():
     ltype = request.args.get('type','').lower()
     lives = get_lives()
     now = int(time.time())
-    active = [l for l in lives if l.get('status')=='LIVE' and now - l.get('timestamp',0) < 14400]
+    active = [l for l in lives if l.get('status')=='LIVE' and now - l.get('last_seen',0) < 90]
     if cat and cat!='all':
         active = [l for l in active if cat in l.get('category','').lower() or cat in l.get('title','').lower()]
     if ltype:
@@ -485,6 +495,7 @@ async function openStudio(url,token,live){
     v.srcObject=stream; v.play();
     await room.localParticipant.publishTrack(stream.getVideoTracks()[0]);
     await room.localParticipant.publishTrack(stream.getAudioTracks()[0]);
+    let beat=()=>fetch('/api/live/heartbeat/'+live.id,{method:'POST'});beat();setInterval(beat,15000);
   }catch(e){
     alert('LiveKit error: '+e.message);
   }
