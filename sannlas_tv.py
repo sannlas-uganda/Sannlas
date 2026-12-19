@@ -58,6 +58,13 @@ html,body{overflow-x:hidden}
 .desk2-grid-tv>div:nth-child(2)>div:nth-child(2){flex-wrap:wrap;overflow:visible !important}
 .desk2-grid-tv>div:nth-child(2)>div:nth-child(2) button{padding:6px 10px !important;font-size:12px}
 }
+#viewer-tv-view .tv-main:fullscreen,#viewer-desktop-tv2 .desk2-video:fullscreen{width:100%;height:100%;aspect-ratio:auto;background:#000}
+#viewer-tv-view .tv-main:fullscreen video,#viewer-desktop-tv2 .desk2-video:fullscreen video{object-fit:contain}
+@media (orientation:landscape) and (max-height:500px){
+#viewer-tv-view .tv-header,#viewer-tv-view .tv-ticker,#viewer-tv-view .tv-section,#viewer-tv-view .tv-guide,#viewer-tv-view .tv-controls,#viewer-tv-view .tv-banner{display:none !important}
+#viewer-tv-view .tv-main{position:fixed;inset:0;width:100dvw;height:100dvh;aspect-ratio:auto;z-index:60;background:#000}
+#viewer-tv-view #watch-video-tv{object-fit:contain}
+}
 </style></head>
 <body class="bg-black text-white min-h-screen">
 <div class="sticky top-0 z-20 bg-black/90 p-4 flex items-center gap-3 border-b border-white/10"><a href="/live" class="text-xl"><i class="fas fa-arrow-left"></i></a><h1 class="font-black text-lg">📺 SANNLAS <span style="color:#FFCC02">TV</span></h1><span class="ml-auto bg-[#ff0000] px-3 py-1 rounded-full text-xs font-black"><span id="cnt">0 LIVE</span></span></div>
@@ -108,7 +115,7 @@ html,body{overflow-x:hidden}
 <div style="display:flex;gap:6px;padding:10px;overflow-x:auto"><button onclick="viewerChooseCamera()" style="background:#FFCC02;color:#000;border:none;padding:8px 12px;border-radius:20px;font-weight:900;font-size:12px;white-space:nowrap">📷 Choose Camera</button><button onclick="requestCallin()" style="background:#2563eb;color:#fff;border:none;padding:8px 12px;border-radius:20px;font-size:12px;white-space:nowrap">📞 Request Call-in</button><button onclick="toggleCaptions()" style="background:#222;color:#fff;border:none;padding:8px 12px;border-radius:20px;font-size:12px">CC Captions</button><button onclick="viewerTranslation()" style="background:#222;color:#fff;border:none;padding:8px 12px;border-radius:20px;font-size:12px">🌍 Translation</button><button onclick="hostReplay()" style="background:#222;color:#fff;border:none;padding:8px 12px;border-radius:20px;font-size:12px">⏪ Replay 30s</button><button onclick="watchTogether()" style="background:#7c3aed;color:#fff;border:none;padding:8px 12px;border-radius:20px;font-size:12px">👥 Watch Together</button><button onclick="viewerVoteProgramme()" style="background:#ec4899;color:#fff;border:none;padding:8px 12px;border-radius:20px;font-size:12px">🗳️ Vote Programme</button><button onclick="viewerAskAI()" style="background:#6d28d9;color:#fff;border:none;padding:8px 12px;border-radius:20px;font-size:12px;white-space:nowrap">🤖 Ask AI</button></div>
 <div class="tv-section"><div style="display:flex;justify-content:space-between;align-items:center"><b>📺 TV Channels</b><button onclick="seeAllChannels()" style="background:none;border:none;color:#FFCC02;font-weight:700">See All →</button></div><div class="tv-channels"><div class="tv-channel active" onclick="switchChannel('SANNLAS')">🏆<br><b>SANNLAS</b><br><span style="background:red;padding:2px 6px;border-radius:10px;font-size:10px">Now Playing</span><br>Sannlas TV</div><div class="tv-channel" onclick="switchChannel('NTV')">🇺🇬<br><b style="font-size:16px;color:#00a">NTV</b><br>UGANDA<br>NTV Uganda</div><div class="tv-channel" onclick="switchChannel('UBC')">📺<br><b>UBC</b><br><small>INSPIRING UGANDA</small><br>UBC TV</div><div class="tv-channel" onclick="switchChannel('Dbs')">📡<br><b style="color:#0af">dbs</b><br>Dbs TV</div><div class="tv-channel" onclick="switchChannel('Bukedde')">📰<br><b style="background:#c00;padding:2px 4px">Bukedde 1</b><br>Bukedde TV</div></div></div>
 <div class="tv-guide"><div style="display:flex;justify-content:space-between"><b>📅 Now & Next</b><button onclick="openFullGuide()" style="background:#FFCC02;border:none;padding:6px 10px;border-radius:20px;font-weight:900;font-size:12px">Full Guide ›</button></div><div style="display:flex;gap:10px;margin-top:10px"><div style="font-size:12px;color:#FFCC02;min-width:58px"><b>09:00 PM</b><br><br>10:00 PM<br><br>11:00 PM</div><div style="flex:1;font-size:13px"><b>Sannlas News Live</b> <span style="background:red;padding:2px 6px;border-radius:8px;font-size:10px">LIVE</span><br><div style="background:#333;height:6px;border-radius:3px;margin:6px 0"><div style="background:#FFCC02;width:60%;height:6px;border-radius:3px"></div></div>Business Today &nbsp; 🕐 Next<br><br>Sports Update &nbsp; 🕐 Later</div><img src="https://via.placeholder.com/90x70" style="border-radius:10px"></div></div>
-<div class="tv-controls"><button onclick="pauseVideo()">⏸️</button><button onclick="toggleVolume()">🔊</button><button onclick="toggleCaptions()">CC</button><button onclick="setQuality()">📺</button><button onclick="castTV()">📡</button><button onclick="shareLive()">↗</button></div>
+<div class="tv-controls"><button onclick="enterTvFullscreen()">⛶</button><button onclick="pauseVideo()">⏸️</button><button onclick="toggleVolume()">🔊</button><button onclick="toggleCaptions()">CC</button><button onclick="setQuality()">📺</button><button onclick="castTV()">📡</button><button onclick="shareLive()">↗</button></div>
 <div id="tv-chat" class="tv-guide" style="font-size:12px"><b>💬 Live Chat</b><div>👩 <b>Jane</b> Great news! 🇺🇬</div><div>👨 <b>Moses</b> Sannlas TV is the best!</div></div>
 <div class="tv-banner"><div><div class="font-black text-xl">SANNLAS <span style="color:#FFCC02">TV</span></div><small>Bringing You Closer to What Matters</small></div><button onclick="openShop()" style="background:#FFCC02;border:none;padding:10px 12px;border-radius:12px;font-weight:900;font-size:12px">Watch More<br>on Sannlas.store →</button></div>
 <div style="height:20px"></div>
@@ -282,5 +289,19 @@ document.querySelectorAll('.desk2-right').forEach(el=>{let box=el.querySelector(
 async function switchChannel(ch){let r=await fetch('/api/live/active?type=tv');let d=await r.json();let lives=(d.lives||[]).filter(l=>(l.category||'')==ch);if(!lives.length){alert('📺 '+ch+'\nNo programme live now on this channel.');return;}joinViewer(lives[0].id);}
 function seeAllChannels(){alert('📺 SANNLAS CHANNELS\n'+CHANNELS.join('\n'));}
 CHANNELS.forEach(c=>{let sel=document.getElementById('l-channel');if(sel&&![...sel.options].some(o=>o.text==c))sel.add(new Option(c));});
+async function enterTvFullscreen(){
+let el=document.querySelector(window.innerWidth>=768?'#viewer-desktop-tv2 .desk2-video':'#viewer-tv-view .tv-main');
+try{
+if(document.fullscreenElement){await document.exitFullscreen();return;}
+await el.requestFullscreen();
+if(screen.orientation&&screen.orientation.lock)await screen.orientation.lock('landscape');
+}catch(e){alert('Rotate your phone sideways Boss 📱');}
+}
+document.addEventListener('click',e=>{
+if(e.target.id=='watch-video-tv'||e.target.id=='watch-video-desktop-tv2')enterTvFullscreen();
+});
+document.addEventListener('fullscreenchange',()=>{
+if(!document.fullscreenElement&&screen.orientation&&screen.orientation.unlock)screen.orientation.unlock();
+});
 loadLives();
 </script></body></html>"""
