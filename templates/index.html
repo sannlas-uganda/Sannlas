@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <script>window.FIRST_PRODUCTS = {{ first_products|tojson|safe if first_products is defined else '[]' }}; console.log("Instant ready:", window.FIRST_PRODUCTS.length);</script>
-<link rel="manifest" href="/manifest.json">
+<link rel="manifest" href="/manifest.json" crossorigin="use-credentials">
 <meta name="theme-color" content="#000000">
 <link rel="apple-touch-icon" href="/icon-192.png">
 <meta charset="utf-8">
