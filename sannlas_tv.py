@@ -165,7 +165,7 @@ await room.localParticipant.publishTrack(t,{source:t.kind=='video'?LivekitClient
 }
 alert('✅ HOST PUBLISHING: '+room.localParticipant.trackPublications.size+' tracks');
 }catch(e){alert('❌ HOST PUBLISH FAILED: '+e.message);}
-startChatPoll();}
+startChatPoll();let beat=()=>fetch('/api/live/heartbeat/'+live.id,{method:'POST'});beat();setInterval(beat,15000);}
 async function joinViewer(id){let r=await fetch('/api/live/join/'+id,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:myEmail||'guest',name:myName})});let res=await r.json();if(!res.success){alert(res.message);return;}curLive=res.live;let isDesk=window.innerWidth>=768;if(isDesk)document.getElementById('viewer-desktop-tv2').classList.add('active');else document.getElementById('viewer-tv-view').classList.remove('hidden');let a=document.getElementById('tv-viewers');if(a)a.innerText=res.live.viewers;let b=document.getElementById('tv-title');if(b)b.innerText=res.live.title;renderComments(res.comments||[],'tv-chat');room=new LivekitClient.Room({adaptiveStream:false});let attachViewerTrack=track=>{
 let vid=document.getElementById(isDesk?'watch-video-desktop-tv2':'watch-video-tv');
 if(track.kind==='video'){track.attach(vid);vid.muted=true;vid.play().catch(()=>{});}
