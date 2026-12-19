@@ -81,9 +81,7 @@ def create_livekit_token(room_name, identity, name, is_publisher):
     # JWT header
     header = {"alg": "HS256", "typ": "JWT"}
     # LiveKit VideoGrant
-    grant = {"room": room_name, "roomJoin": True, "roomPublish": is_publisher, "roomSubscribe": True, "canPublishData": True}
-    if is_publisher:
-        grant["canPublish"] = True
+    grant = {"room": room_name, "roomJoin": True, "canPublish": is_publisher, "canSubscribe": True, "canPublishData": True}
     payload = {
         "iss": LIVEKIT_API_KEY,
         "sub": identity,
