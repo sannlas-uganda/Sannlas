@@ -1,5 +1,5 @@
 // --- SANNLAS MERGED WORKER: OneSignal + User-to-User ---
-importScripts('https://cdn.onesignal.com/sdks/web/v16/OneSignalSDKWorker.js');
+importScripts('https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.sw.js');
 
 self.addEventListener('push', function(e){
   // READ ONCE ONLY!
