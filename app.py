@@ -29,7 +29,7 @@ app = Flask(__name__)
 def staging_lock():
     if os.environ.get('APP_ENV') != 'staging':
         return None
-    if request.path in ('/health', '/ping'):
+    if request.path in ('/health', '/ping', '/manifest.json', '/sw.js', '/icon-192.png', '/icon-512.png', '/favicon.ico'):
         return None
     password = os.environ.get('STAGING_PASSWORD', '')
     auth = request.authorization

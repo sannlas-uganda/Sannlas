@@ -1,15 +1,10 @@
 // --- SANNLAS MERGED WORKER: OneSignal + User-to-User ---
-importScripts('https://cdn.onesignal.com/sdks/web/v16/OneSignalSDKWorker.js');
+importScripts('https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.sw.js');
 
 self.addEventListener('push', function(e){
-  // READ ONCE ONLY!
   let text = '';
   try { text = e.data.text(); } catch(err){ return; }
-  
-  // If it's OneSignal, let OneSignal handle it
   if(text.includes('onesignal') || text.includes('custom')) return;
-
-  // Our User-to-User push
   try{
     let data = JSON.parse(text);
     if(!data.title) return;
@@ -19,7 +14,7 @@ self.addEventListener('push', function(e){
         icon: '/icon-192.png',
         badge: '/icon-192.png',
         vibrate: [200, 100, 200],
-        requireInteraction: true, // STAYS ON TOP until tapped!
+        requireInteraction: true,
         tag: 'sannlas-order',
         renotify: true,
         data: { url: data.url || '/my-shop' }
@@ -35,6 +30,18 @@ self.addEventListener('notificationclick', function(e){
     clients.matchAll({type:'window', includeUncontrolled:true}).then(function(list){
       for(let c of list){ if(c.url.includes(url) && 'focus' in c) return c.focus(); }
       if(clients.openWindow) return clients.openWindow(url);
+    })
+  );
+});
+
+// --- PWA INSTALL ---
+self.addEventListener('fetch', function(e){
+  if(e.request.method !== 'GET') return;
+  if(e.request.headers.has('range')) return;
+  if(e.request.destination === 'video' || e.request.destination === 'audio') return;
+  e.respondWith(
+    fetch(e.request).catch(function(){
+      return caches.match(e.request);
     })
   );
 });

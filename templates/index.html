@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <script>window.FIRST_PRODUCTS = {{ first_products|tojson|safe if first_products is defined else '[]' }}; console.log("Instant ready:", window.FIRST_PRODUCTS.length);</script>
-<link rel="manifest" href="/manifest.json">
+<link rel="manifest" href="/manifest.json" crossorigin="use-credentials">
 <meta name="theme-color" content="#000000">
 <link rel="apple-touch-icon" href="/icon-192.png">
 <meta charset="utf-8">
@@ -798,7 +798,7 @@ div[style*="max-width:780px"]{
     <button onclick="laterSannlasNotify()" style="width:100%; background:#f2f2f2; color:#333; border:none; padding:12px; border-radius:12px; font-weight:600; cursor:pointer;">Maybe Later</button>
   </div>
 </div>
-  <!-- 📲 SANNLAS SUPER INSTANT DOWNLOAD...
+  <!-- 📲 SANNLAS SUPER INSTANT DOWNLOAD...-->
 <div id="downloadBanner" style="background:#000;color:#fff;padding:10px 12px;text-align:center;position:sticky;top:0;z-index:9999;border-bottom:3px solid #FFCC02;display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap">
   <b style="color:#FFCC02;font-size:14px">📲 SANNLAS APP</b>
   <span style="font-size:12px">Faster + Notifications!</span>
@@ -3008,6 +3008,11 @@ async function enableUserPush(){
   }catch(e){ console.log('User Push error', e); }
 }
 function urlBase64ToUint8Array(b64){ const p='='.repeat((4-b64.length%4)%4); const b=(b64+p).replace(/\-/g,'+').replace(/_/g,'/'); const r=window.atob(b); const o=new Uint8Array(r.length); for(let i=0;i<r.length;++i) o[i]=r.charCodeAt(i); return o; }
+if('serviceWorker' in navigator){
+  navigator.serviceWorker.register('/sw.js')
+    .then(()=>console.log('✅ SANNLAS SW registered'))
+    .catch(e=>console.log('SW error',e));
+}
 setTimeout(enableUserPush, 3000);
 </script>
   <!-- ===== 🔔 SANNLAS SHOP GATEWAY BELL - ON REELS HOME ===== -->
