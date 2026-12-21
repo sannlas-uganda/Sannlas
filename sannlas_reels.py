@@ -55,7 +55,7 @@ def load_shops_map():
                 else: users_data = data or []
             cur.close(); conn.close()
         except Exception as e:
-        print("load_shops_map DB fail:", e)
+            print("load_shops_map DB fail:", e)
        m = {}
     try:
         for s in shops_data:
