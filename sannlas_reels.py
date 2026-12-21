@@ -57,7 +57,7 @@ def load_shops_map():
         except Exception as e:
             print("load_shops_map DB fail:", e)
        m = {}
-    try:
+       try:
         for s in shops_data:
             if not isinstance(s, dict):
                 continue
