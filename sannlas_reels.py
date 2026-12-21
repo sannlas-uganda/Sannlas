@@ -40,24 +40,30 @@ def load_products_json():
     return {}
 
 def load_shops_map():
-        shops_data = []
-        users_data = []
-        try:
-            conn = get_conn(); cur = conn.cursor()
-            for key in ['shops.json', 'users.json']:
-                cur.execute("SELECT data FROM kv_store WHERE key=%s", (key,))
-                row = cur.fetchone()
-                data = row[0] if row else []
-                if isinstance(data, str):
-                    try: data = json.loads(data)
-                    except: data = []
-                if key == 'shops.json': shops_data = data or []
-                else: users_data = data or []
-            cur.close(); conn.close()
-        except Exception as e:
-            print("load_shops_map DB fail:", e)
-       m = {}
-       try:
+    shops_data = []
+    users_data = []
+    try:
+        conn = get_conn()
+        cur = conn.cursor()
+        for key in ['shops.json', 'users.json']:
+            cur.execute("SELECT data FROM kv_store WHERE key=%s", (key,))
+            row = cur.fetchone()
+            data = row[0] if row else []
+            if isinstance(data, str):
+                try:
+                    data = json.loads(data)
+                except:
+                    data = []
+            if key == 'shops.json':
+                shops_data = data or []
+            else:
+                users_data = data or []
+        cur.close()
+        conn.close()
+    except Exception as e:
+        print("load_shops_map DB fail:", e)
+    m = {}
+    try:
         for s in shops_data:
             if not isinstance(s, dict):
                 continue
@@ -80,9 +86,9 @@ def load_shops_map():
             u_slug = clean_slug(u_business)
             if u_email:
                 if u_business not in m:
-                    m[u_business] = {'email': u_email, 'owner_email': u_email, 'business_name': u.get('business')}
+                    m[u_business] = {'email': u_email, 'owner_email': u_email, 'business_name': u.get('business'), 'logo': u.get('profile_photo') or u.get('logo') or ''}
                 if u_slug not in m:
-                    m[u_slug] = {'email': u_email, 'owner_email': u_email, 'business_name': u.get('business')}
+                    m[u_slug] = {'email': u_email, 'owner_email': u_email, 'business_name': u.get('business'), 'logo': u.get('profile_photo') or u.get('logo') or ''}
     except Exception as e:
         print("load_shops_map error:", e)
     return m
