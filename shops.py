@@ -1195,7 +1195,8 @@ def shop_owner_update_settings():
             if 'phone' in d: s['phone']=d['phone']
             if 'location' in d: s['location']=d['location']
             if 'description' in d: s['description']=d['description']
-            if d.get('logo'): s['logo']=d['logo']
+            if d.get('logo'):
+                s['logo']=d['logo']; s['logo_url']=d['logo']; s['profile_photo']=d['logo']; s['shop_logo']=d['logo']
             if d.get('banner'): s['banner']=d['banner']
             if d.get('cover'): s['banner']=d['cover']
             found=True

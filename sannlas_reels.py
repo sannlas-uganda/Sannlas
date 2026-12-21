@@ -42,27 +42,33 @@ def load_products_json():
 def load_shops_map():
     shops_data = []
     users_data = []
-    for path in ['data/shops.json', 'shops.json']:
-        if os.path.exists(path):
-            try:
-                with open(path, 'r') as f:
-                    shops_data = json.load(f)
-                    break
-            except:
-                pass
-    for path in ['data/users.json', 'users.json']:
-        if os.path.exists(path):
-            try:
-                with open(path, 'r') as f:
-                    users_data = json.load(f)
-                    break
-            except:
-                pass
+    try:
+        conn = get_conn()
+        cur = conn.cursor()
+        for key in ['shops.json', 'users.json']:
+            cur.execute("SELECT data FROM kv_store WHERE key=%s", (key,))
+            row = cur.fetchone()
+            data = row[0] if row else []
+            if isinstance(data, str):
+                try:
+                    data = json.loads(data)
+                except:
+                    data = []
+            if key == 'shops.json':
+                shops_data = data or []
+            else:
+                users_data = data or []
+        cur.close()
+        conn.close()
+    except Exception as e:
+        print("load_shops_map DB fail:", e)
     m = {}
     try:
         for s in shops_data:
             if not isinstance(s, dict):
                 continue
+            s = dict(s)
+            s['logo'] = s.get('logo') or s.get('logo_url') or s.get('profile_photo') or s.get('shop_logo') or ''
             slug = clean_slug(s.get('shop_slug') or s.get('slug') or s.get('business_name') or '')
             name = (s.get('business_name') or s.get('name') or '').lower().strip()
             email = (s.get('owner_email') or s.get('email') or '').lower().strip()
@@ -80,9 +86,9 @@ def load_shops_map():
             u_slug = clean_slug(u_business)
             if u_email:
                 if u_business not in m:
-                    m[u_business] = {'email': u_email, 'owner_email': u_email, 'business_name': u.get('business')}
+                    m[u_business] = {'email': u_email, 'owner_email': u_email, 'business_name': u.get('business'), 'logo': u.get('profile_photo') or u.get('logo') or ''}
                 if u_slug not in m:
-                    m[u_slug] = {'email': u_email, 'owner_email': u_email, 'business_name': u.get('business')}
+                    m[u_slug] = {'email': u_email, 'owner_email': u_email, 'business_name': u.get('business'), 'logo': u.get('profile_photo') or u.get('logo') or ''}
     except Exception as e:
         print("load_shops_map error:", e)
     return m
@@ -399,8 +405,10 @@ def reels_feed():
                 slug = clean_slug(reel.get('shop_slug') or shop)
                 reel['shop_name'] = shop
                 reel['shop_slug'] = slug
-                shop_obj = shops_map.get(slug) or shops_map.get(shop.lower()) or {}
-                reel['shop_logo'] = shop_obj.get('logo', '')
+                shop_obj = shops_map.get(slug) or shops_map.get(shop.lower()) or shops_map.get((reel.get('user_email') or '').lower()) or {}
+                reel['shop_logo'] = shop_obj.get('logo') or shop_obj.get('logo_url') or shop_obj.get('profile_photo') or ''
+                reel['profile_photo'] = reel['shop_logo']
+                reel['avatar'] = reel['shop_logo']
                 reel['shop_profile_url'] = f"/shop/{slug}"
                 db_email = reel.get('user_email') or ''
                 shop_email = shop_obj.get('email') or shop_obj.get('owner_email') or ''
@@ -486,8 +494,10 @@ def get_user_reels(shop_slug):
             slug = clean_slug(reel.get('shop_slug') or shop)
             reel['shop_name'] = shop
             reel['shop_slug'] = slug
-            shop_obj = shops_map.get(slug) or {}
-            reel['shop_logo'] = shop_obj.get('logo', '')
+            shop_obj = shops_map.get(slug) or shops_map.get((reel.get('user_email') or '').lower()) or {}
+            reel['shop_logo'] = shop_obj.get('logo') or shop_obj.get('logo_url') or shop_obj.get('profile_photo') or ''
+            reel['profile_photo'] = reel['shop_logo']
+            reel['avatar'] = reel['shop_logo']
             reel['shop_profile_url'] = f"/shop/{slug}"
             db_email = reel.get('user_email') or ''
             shop_email = shop_obj.get('email') or ''
