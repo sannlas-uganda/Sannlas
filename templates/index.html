@@ -3107,6 +3107,35 @@ updateSannlasBell();
 setInterval(updateSannlasBell, 15000); // Check every 15s
 </script>
 <!-- ===== END BELL GATEWAY ===== -->
+  
+<!-- 📺 SANNLAS TV - DESKTOP RIGHT EDGE -->
+<a href="/sannlas-tv" id="sannlasTvEdgeBtn">📺 SANNLAS TV <span></span></a>
+<style>
+#sannlasTvEdgeBtn{display:none}
+@media(min-width:901px){
+#sannlasTvEdgeBtn{
+display:flex;align-items:center;gap:10px;
+position:fixed;right:14px;top:50%;
+transform:translateY(-50%) rotate(180deg);
+writing-mode:vertical-rl;
+z-index:9998;
+background:#000;color:#FFCC02;
+border:2.5px solid #FFCC02;border-radius:999px;
+padding:20px 13px;
+font-size:14px;font-weight:900;letter-spacing:3px;
+text-decoration:none;
+box-shadow:0 8px 25px rgba(0,0,0,.35);
+}
+#sannlasTvEdgeBtn span{
+width:10px;height:10px;background:#ff0000;border-radius:50%;
+animation:sannlasTvPulse 1s infinite;
+flex-shrink:0;
+}
+#sannlasTvEdgeBtn:hover{background:#FFCC02;color:#000}
+@keyframes sannlasTvPulse{50%{opacity:.2}}
+}
+</style>
+<!-- ===== END SANNLAS TV BUTTON ===== -->
 <script>
 // ===== AGENT MODE FOR REAL #frontUpload =====
 let _agentParams = new URLSearchParams(location.search);
