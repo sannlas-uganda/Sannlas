@@ -43,17 +43,17 @@ def load_shops_map():
         shops_data = []
         users_data = []
         try:
-        conn = get_conn(); cur = conn.cursor()
-        for key in ['shops.json', 'users.json']:
-            cur.execute("SELECT data FROM kv_store WHERE key=%s", (key,))
-            row = cur.fetchone()
-            data = row[0] if row else []
-            if isinstance(data, str):
-                try: data = json.loads(data)
-                except: data = []
-            if key == 'shops.json': shops_data = data or []
-            else: users_data = data or []
-        cur.close(); conn.close()
+            conn = get_conn(); cur = conn.cursor()
+            for key in ['shops.json', 'users.json']:
+                cur.execute("SELECT data FROM kv_store WHERE key=%s", (key,))
+                row = cur.fetchone()
+                data = row[0] if row else []
+                if isinstance(data, str):
+                    try: data = json.loads(data)
+                    except: data = []
+                if key == 'shops.json': shops_data = data or []
+                else: users_data = data or []
+            cur.close(); conn.close()
         except Exception as e:
         print("load_shops_map DB fail:", e)
        m = {}
