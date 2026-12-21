@@ -41,8 +41,8 @@ def load_products_json():
 
 def load_shops_map():
         shops_data = []
-    users_data = []
-    try:
+        users_data = []
+        try:
         conn = get_conn(); cur = conn.cursor()
         for key in ['shops.json', 'users.json']:
             cur.execute("SELECT data FROM kv_store WHERE key=%s", (key,))
@@ -54,9 +54,9 @@ def load_shops_map():
             if key == 'shops.json': shops_data = data or []
             else: users_data = data or []
         cur.close(); conn.close()
-    except Exception as e:
+        except Exception as e:
         print("load_shops_map DB fail:", e)
-    m = {}
+       m = {}
     try:
         for s in shops_data:
             if not isinstance(s, dict):
