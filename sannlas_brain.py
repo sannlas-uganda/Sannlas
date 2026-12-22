@@ -321,6 +321,23 @@ def find_brain_answer(query):
     return None
 
 # ===== BRAIN CONTEXT - FACTS ONLY, AI WRITES ANSWER =====
+_LLMS_CACHE = {"text": None}
+def llms_facts(query):
+    try:
+        if _LLMS_CACHE["text"] is None:
+            with open("llms.txt", encoding="utf-8") as f:
+                _LLMS_CACHE["text"] = f.read()
+        sections = _LLMS_CACHE["text"].split("\n## ")
+        words = [w.strip('?.,!') for w in query.lower().split() if len(w.strip('?.,!')) > 2]
+        scored = []
+        for s in sections:
+            sl = s.lower()
+            score = sum(3 if w in sl.split('\n')[0] else 1 for w in words if w in sl)
+            if score >= 2:
+                scored.append((score, s.strip()[:1200]))
+        return [{"source":"llms.txt","section":s} for _, s in sorted(scored, reverse=True)[:2]]
+    except Exception:
+        return []
 def brain_context(query):
     q = query.lower().strip()
     if any(w in q for w in ['password','otp','reset code','nin','token','secret','phone number of','email of','address of','profit','withdraw','kassag member','kassag payment','chat of','messages of']):
