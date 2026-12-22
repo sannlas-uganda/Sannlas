@@ -113,19 +113,22 @@ def auto_crawl():
             {"question": "Is Sannlas safe?", "answer": "Check the shop and product details, confirm delivery with the seller, and use Cash on Delivery where available.", "category": "general", "keywords": ["safe", "secure"]},
             {"question": "How to track order?", "answer": "Check your notifications and confirm delivery time directly with the seller.", "category": "delivery", "keywords": ["track", "order"]},
         ]
-        existing_q = {str(k.get('question', '')).lower() for k in all_qa}
+        by_question = {str(k.get('question', '')).lower(): k for k in all_qa}
         next_id = max([int(k.get('id', 0) or 0) for k in all_qa], default=0) + 1
         added = 0
         for qa in default_qa:
-            if qa['question'].lower() not in existing_q:
+            old = by_question.get(qa['question'].lower())
+            if old:
+                old.update(qa)
+                old['source'] = 'default'
+            else:
                 qa['id'] = next_id
                 qa['source'] = 'default'
                 next_id += 1
                 all_qa.append(qa)
-                existing_q.add(qa['question'].lower())
                 added += 1
-        if added:
-            save_knowledge(all_qa)
+        backup_knowledge(all_qa)
+        save_knowledge(all_qa)
         return jsonify({'success': True, 'total_qa': len(all_qa), 'new_added': added, 'message': f'Loaded {len(all_qa)} Q&A, {added} new'})
     except Exception as e:
         import traceback
