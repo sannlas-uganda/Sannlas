@@ -199,6 +199,19 @@ def live_answer(query):
     if any(w in q for w in ['password','otp','reset code','nin','token','secret','private','phone number of','email of','address of','profit','withdraw','kassag member','kassag payment','chat of','messages of']):
         return "That's private information, I can't give you that. If it's your account, login and check your account page, or contact Sannlas support."
 
+    if any(w in q for w in ['how to sell','how do i sell','create shop','open shop','okutunda']):
+        return "Tap SELL, upload a clear photo, add name, price and location, then post. You can start with a 14-day free trial if you have not used it before. Check Shop Packages for paid plans."
+
+    if any(w in q for w in ['how to buy','how do i buy','okugula']):
+        return "Search for a product, tap it, add it to cart, then checkout. Payment and delivery options are shown at checkout."
+
+    if 'want' in q:
+        items = active_items('wants.json')[:5]
+        names = [clean(x.get('title') or x.get('product') or x.get('name') or x.get('message')) for x in items]
+        names = [n for n in names if n]
+        base = "Open Wants page to see what buyers are looking for. Sellers can make an offer there."
+        return base + ((" Latest: " + ", ".join(names) + ".") if names else " No open wants right now.")
+
     if 'how many' in q:
         for word, key, label in [('users','users.json','registered users'),('orders','orders_v2.json','orders'),('follow','follows.json','follows'),('cart','carts.json','carts')]:
             if word in q:
@@ -207,9 +220,8 @@ def live_answer(query):
                     return f"Sannlas has {n:,} {label}."
 
     if 'shop' in q and any(w in q for w in ['have','sell','selling','with']):
-        term = q
-        for w in ['which','shops','shop','have','sell','selling','with','do','does','in','uganda']:
-            term = term.replace(w, ' ')
+        import re
+        term = re.sub(r'\b(which|shops|shop|have|selling|sell|sells|with|do|does|in|uganda)\b', ' ', q)
         term = ' '.join(term.split()).strip(' ?')
         found = []
         for p in get_live_products():
