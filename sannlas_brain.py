@@ -148,8 +148,32 @@ def search_brain(query, max_price=None, location=""):
 
 # ===== SMART ADMIN - YOUR ADMIN Q&A IS BOSS HERE! =====
 # This keeps your old find_from_admin_knowledge logic EXACTLY!
+def package_answer(query):
+    q = query.lower()
+    if not any(w in q for w in ['package','selling free','sell free','is selling','shop price','cost to sell','trial','how much to sell']):
+        return None
+    try:
+        conn = get_conn()
+        cur = conn.cursor()
+        cur.execute("SELECT data FROM kv_store WHERE key='shop_packages.json' LIMIT 1")
+        row = cur.fetchone()
+        cur.close(); conn.close()
+        pkgs = row[0] if row else []
+        if isinstance(pkgs, str):
+            pkgs = json.loads(pkgs)
+    except Exception:
+        pkgs = []
+    lines = ["You can start with a 14-day free trial, 20 products, if you have not used it before."]
+    for p in pkgs:
+        if p.get('active', True) and not p.get('custom'):
+            lines.append(f"{p.get('name')}: UGX {int(p.get('price',0)):,} for {p.get('days',30)} days, {p.get('product_limit',0)} products.")
+    lines.append("See Shop Packages page to choose.")
+    return " ".join(lines)
 def find_brain_answer(query):
     q = query.lower().strip()
+        live = package_answer(q)
+    if live:
+        return live
     admin_list = get_live_admin_knowledge()
     for item in admin_list:
         if str(item.get('question', '')).lower().strip() == q:
