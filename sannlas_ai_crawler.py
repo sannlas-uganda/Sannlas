@@ -1,10 +1,15 @@
 # sannlas_ai_crawler.py - A+B+C - WITH PRODUCTS & SHOPS AUTO
-from flask import Blueprint, request, jsonify
+from flask import Blueprint, request, jsonify, session
 import os, json, re
 import urllib.request
 from html.parser import HTMLParser
 
 crawler_bp = Blueprint('crawler', __name__)
+
+@crawler_bp.before_request
+def require_admin():
+    if not session.get('is_admin'):
+        return jsonify({'success': False, 'message': 'Admin login required'}), 401
 
 DATABASE_URL = os.environ.get('DATABASE_URL')
 if DATABASE_URL and DATABASE_URL.startswith("postgres://"):
