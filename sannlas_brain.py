@@ -328,7 +328,8 @@ def llms_facts(query):
             with open("llms.txt", encoding="utf-8") as f:
                 _LLMS_CACHE["text"] = f.read()
         sections = _LLMS_CACHE["text"].split("\n## ")
-        words = [w.strip('?.,!') for w in query.lower().split() if len(w.strip('?.,!')) > 2]
+        stop = {'what','are','how','the','can','you','tell','about','show','give','please','does','is'}
+        words = [w.strip('?.,!') for w in query.lower().split() if len(w.strip('?.,!')) > 2 and w.strip('?.,!') not in stop]
         scored = []
         for s in sections:
             sl = s.lower()
