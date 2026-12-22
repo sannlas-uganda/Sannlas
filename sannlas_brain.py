@@ -319,3 +319,59 @@ def find_brain_answer(query):
         if any(k in q for k in item["keywords"]):
             return item["answer"]
     return None
+
+# ===== BRAIN CONTEXT - FACTS ONLY, AI WRITES ANSWER =====
+def brain_context(query):
+    q = query.lower().strip()
+    if any(w in q for w in ['password','otp','reset code','nin','token','secret','phone number of','email of','address of','profit','withdraw','kassag member','kassag payment','chat of','messages of']):
+        return {"private": True, "facts": [], "products": []}
+
+    facts = []
+
+    if any(w in q for w in ['package','sell','selling','trial','shop price','cost to sell']):
+        pkgs = get_safe_kv('shop_packages.json') or []
+        facts.append({"source":"shop_packages.json","trial":"14 days free, 20 products, if not used before",
+                      "packages":[{"name":clean(p.get('name')),"price_ugx":p.get('price'),"days":p.get('days'),"product_limit":p.get('product_limit')} for p in pkgs if isinstance(p,dict) and p.get('active',True) and not p.get('custom')]})
+
+    if any(w in q for w in ['coin','upload cost','share profit']):
+        cfg = get_safe_kv('coin_config.json') or {}
+        facts.append({"source":"coin_config.json","price_ugx":cfg.get('price'),"upload_cost_coins":cfg.get('upload_cost'),"share_profit_coins":cfg.get('share_profit_coins'),"share_profit_ugx":cfg.get('share_profit_ugx')})
+
+    if 'want' in q:
+        items = [x for x in (get_safe_kv('wants.json') or []) if isinstance(x,dict) and str(x.get('status','')).lower() not in ('closed','completed','deleted')][:8]
+        facts.append({"source":"wants.json","page":"Wants page: buyers post what they need, sellers make offers",
+                      "latest_wants":[{"title":clean(x.get('title') or x.get('product') or x.get('name') or x.get('message')),"budget":x.get('budget') or x.get('price'),"location":clean(x.get('location'))} for x in items]})
+
+    if any(w in q for w in ['live now','live stream','who is live']):
+        facts.append({"source":"live_streams.json","live":[{"title":clean(x.get('title') or x.get('name')),"shop":clean(x.get('shop_name'))} for x in active_items('live_streams.json')[:8]]})
+
+    if any(w in q for w in ['promot','commission','earn by sharing']):
+        facts.append({"source":"promotions.json","promotions":[{"product":clean(x.get('product_name')),"commission_coins":x.get('commission_coins')} for x in active_items('promotions.json')[:8]]})
+
+    if any(w in q for w in ['announcement','billboard','news']):
+        b = get_safe_kv('billboard.json') or {}
+        facts.append({"source":"billboard.json","active":bool(b.get('active')),"text":clean(b.get('text')) if b.get('active') else ""})
+
+    if 'how many' in q:
+        for word,key in [('users','users.json'),('orders','orders_v2.json'),('follow','follows.json')]:
+            if word in q:
+                facts.append({"source":key,"total_count_only":get_count(key)})
+
+    # Admin knowledge = your taught facts, top matches only
+    scored = []
+    for item in get_live_admin_knowledge():
+        score = sum(2 for w in str(item.get('question','')).lower().split() if len(w.strip('?.,!'))>2 and w.strip('?.,!') in q)
+        score += sum(2 for kw in (item.get('keywords') or []) if str(kw).lower() in q)
+        if score >= 4:
+            scored.append((score, {"source":"ai_knowledge.json","question":clean(item.get('question')),"answer":clean(item.get('answer'))}))
+    facts.extend([f for _,f in sorted(scored, reverse=True)[:3]])
+
+    for item in BRAIN_KNOWLEDGE:
+        if any(k in q for k in item["keywords"]):
+            facts.append({"source":"static_knowledge","topic":item["key"],"fact":item["answer"]})
+
+    products = search_brain(query).get("products", [])
+    if products:
+        facts.append({"source":"products","matching_products":products})
+
+    return {"private": False, "facts": facts, "products": products}
