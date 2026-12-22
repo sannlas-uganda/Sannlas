@@ -176,6 +176,7 @@ def ask_gemini(msg, ctx, lang):
     prompt = f"""You are Sannlas AI, Uganda marketplace assistant. Reply in same language as user ({lang}: en/lg/sw/nyn/lus), short and helpful.
 Use ONLY facts below. Never invent prices, steps or products. If facts empty, say you don't have that information yet and suggest searching homepage or contacting support.
 If private=true, refuse: that's private information, you can't give it.
+Plain text only, no markdown ** or #. If products in facts, write only short intro like Here are shoes in Kampala, product cards below show names and prices, do not list them in text.
 FACTS: {json.dumps(ctx, ensure_ascii=False)[:6000]}
 USER: {msg}"""
     try:
