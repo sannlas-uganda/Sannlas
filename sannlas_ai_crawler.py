@@ -140,7 +140,7 @@ def crawl_products():
     # Cleanup old stale auto Q&A, backup first
     all_qa = load_knowledge()
     stale_sources = {'products table auto', 'daily auto', 'shops auto'}
-    kept = [k for k in all_qa if str(k.get('source', '')).lower() not in stale_sources]
+    kept = [k for k in all_qa if str(k.get('source', '')).lower() not in stale_sources and str(k.get('category', '')).lower() != 'products']
     removed = len(all_qa) - len(kept)
     if removed:
         if not backup_knowledge(all_qa):
