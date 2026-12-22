@@ -252,11 +252,7 @@ def daily_product_sync():
             time.sleep(3600)
 
 # Start daily thread (only once)
-try:
-    thread = threading.Thread(target=daily_product_sync, daemon=True)
-    thread.start()
-    print("✅ Daily product sync thread started - will run every 24h")
-except: pass
+print("Daily product Q&A sync disabled - live search used")
 # === END AUTO-ADD DAILY ===
 
 def get_smart_category(text):
