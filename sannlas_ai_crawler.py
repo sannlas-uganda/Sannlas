@@ -73,6 +73,29 @@ def save_knowledge(data_list):
             pass
         return False
 
+def backup_knowledge(data_list):
+    conn = get_conn()
+    if not conn:
+        return False
+    try:
+        cur = conn.cursor()
+        cur.execute(
+            "INSERT INTO kv_store (key, data) VALUES (%s, %s) "
+            "ON CONFLICT (key) DO UPDATE SET data = EXCLUDED.data",
+            ('ai_knowledge_backup.json', json.dumps(data_list))
+        )
+        conn.commit()
+        cur.close()
+        conn.close()
+        return True
+    except Exception as e:
+        print(f"Backup error {e}")
+        try:
+            conn.close()
+        except Exception:
+            pass
+        return False
+
 @crawler_bp.route('/api/admin/crawl/auto', methods=['GET'])
 def auto_crawl():
     try:
@@ -111,7 +134,16 @@ def auto_crawl():
 
 @crawler_bp.route('/api/admin/crawl/products', methods=['POST'])
 def crawl_products():
-    return jsonify({'success': True, 'new_added': 0, 'total_qa': len(load_knowledge()), 'message': 'Disabled - live product search used'})
+    # Cleanup old stale auto Q&A, backup first
+    all_qa = load_knowledge()
+    stale_sources = {'products table auto', 'daily auto', 'shops auto'}
+    kept = [k for k in all_qa if str(k.get('source', '')).lower() not in stale_sources]
+    removed = len(all_qa) - len(kept)
+    if removed:
+        if not backup_knowledge(all_qa):
+            return jsonify({'success': False, 'message': 'Backup failed, nothing deleted'}), 500
+        save_knowledge(kept)
+    return jsonify({'success': True, 'new_added': -removed, 'removed': removed, 'total_qa': len(kept), 'message': f'Removed {removed} stale Q&A'})
 
 @crawler_bp.route('/api/admin/crawl/shops', methods=['POST'])
 def crawl_shops():
