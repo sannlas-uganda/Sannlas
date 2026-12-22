@@ -21,28 +21,17 @@ def get_conn():
 
 # ===== STATIC KNOWLEDGE - What SANNLAS is =====
 BRAIN_KNOWLEDGE = [
-    {"key": "what_is_sannlas", "keywords": ["what is sannlas", "about sannlas", "who are you", "sannlas"],
-     "answer": "SANNLAS is Uganda's #1 Reels Shopping App in Kampala! Buy, Sell, Request (Want), Book Transport, Find Manufacturers. All in ONE app at sannlas.store"},
-    {"key": "how_to_sell", "keywords": ["how to sell", "sell", "create shop", "open shop", "okutunda", "kuuza"],
-     "answer": "To SELL FREE on SANNLAS: 1) Create account 2) Click Create Shop FREE 3) Upload product + photo + price 4) Upload Reel. Buyers will find you! Listing is FREE."},
-    {"key": "how_to_buy", "keywords": ["how to buy", "buy", "purchase", "order", "okugula", "kununua"],
-     "answer": "To BUY: Browse Reels or Shops on sannlas.store, click Buy, chat seller, arrange delivery in Kampala. Pay on delivery or Mobile Money."},
-    {"key": "what_is_want", "keywords": ["want", "request", "cant find"],
-     "answer": "WANT = Request. Can't find it? Post a WANT FREE! Example: 'I want iPhone 13, 1.2M, Kampala'. Sellers send you offers. Cheapest wins!"},
-    {"key": "transport", "keywords": ["transport", "boda", "taxi", "bus", "ride", "delivery"],
-     "answer": "SANNLAS Transport: Book Boda Boda, Taxi, Bus in Kampala. Go to Transport on sannlas.store, pick Boda/Taxi/Bus, enter location. Fast & cheap!"},
-    {"key": "agency", "keywords": ["agency", "earn", "400"],
-     "answer": "SANNLAS AGENCY: Earn 400 UGX per shop you bring! Help shops join Sannlas FREE, you earn. Join Agency on sannlas.store"},
-    {"key": "payment", "keywords": ["pay", "payment", "momo", "mobile money", "cash"],
-     "answer": "Pay with MTN MoMo, Airtel Money, or Cash on Delivery in Kampala. Safe & easy."},
-    {"key": "is_free", "keywords": ["free", "cost", "charge"],
-     "answer": "YES! Buying FREE, Posting Want FREE, Creating Shop FREE, Uploading Product FREE. Sannlas is FREE to start!"},
-    {"key": "manufacturer", "keywords": ["manufacturer", "factory", "wholesale"],
-     "answer": "Find Manufacturers in Uganda on SANNLAS! Buy direct from factory, no middleman. Go to Manufacturers, search cement, furniture, clothes."},
-    {"key": "location", "keywords": ["where", "location", "kampala", "address"],
-     "answer": "SANNLAS is in Kampala, Uganda. We deliver all over Uganda. Main areas: Kampala, Wakiso, Kawempe, Mukono, Jinja, Mbarara."},
+    {"key": "what_is_sannlas", "keywords": ["what is sannlas", "about sannlas", "who are you"],
+     "answer": "Sannlas is Uganda's marketplace. Buy and sell products from shops around Uganda. Tell me what you are looking for."},
+    {"key": "how_to_sell", "keywords": ["how to sell", "create shop", "open shop", "okutunda", "kuuza"],
+     "answer": "Tap SELL, upload a clear photo, add name, price and location, then post. Check the Sell page for the current package."},
+    {"key": "how_to_buy", "keywords": ["how to buy", "how do i buy", "okugula", "kununua"],
+     "answer": "Search for a product, tap it, add it to cart, then checkout. Payment and delivery options are shown at checkout."},
+    {"key": "payment", "keywords": ["payment", "momo", "mobile money"],
+     "answer": "MTN Mobile Money, Airtel Money, and Cash on Delivery where the seller offers it."},
+    {"key": "coins", "keywords": ["coins", "coin"],
+     "answer": "Coins are rewards used for features like boosting products. Check your coin balance in your account."},
 ]
-
 # ===== LIVE DATA - Reads your REAL database =====
 def get_live_products(limit=1000):
     try:
