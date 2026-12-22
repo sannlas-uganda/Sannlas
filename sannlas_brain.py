@@ -151,33 +151,26 @@ def search_brain(query, max_price=None, location=""):
 def find_brain_answer(query):
     q = query.lower().strip()
     admin_list = get_live_admin_knowledge()
-    # 1. Exact match - your admin Q&A first!
     for item in admin_list:
-        if item.get('question', '').lower().strip() == q:
+        if str(item.get('question', '')).lower().strip() == q:
             return item.get('answer')
-    # 2. Score match - smart like before
     best = None
     best_score = 0
     for item in admin_list:
         score = 0
-        qq = item.get('question', '').lower()
+        qq = str(item.get('question', '')).lower()
         for word in qq.split():
-            if len(word) > 2 and word in q:
+            w = word.strip('?.,!')
+            if len(w) > 2 and w in q:
                 score += 2
-        for kw in item.get('keywords', []):
-            if kw.lower() in q:
+        for kw in item.get('keywords', []) or []:
+            if str(kw).lower() in q:
                 score += 2
         if score > best_score:
             best_score = score
             best = item.get('answer')
-    if best_score >= 1.5:
+    if best_score >= 4:
         return best
-    # 3. Contains match
-    for item in admin_list:
-        qq = item.get('question', '').lower().strip()
-        if qq and (qq in q or q in qq) and len(qq) > 2:
-            return item.get('answer')
-    # 4. Static Brain - only if Admin has no answer
     for item in BRAIN_KNOWLEDGE:
         if any(k in q for k in item["keywords"]):
             return item["answer"]
