@@ -1,8 +1,13 @@
 # sannlas_ai_admin.py - WITH CRAWL BUTTONS + AUTO PRODUCTS - FINAL
-from flask import Blueprint, request, jsonify, render_template_string
+from flask import Blueprint, request, jsonify, render_template_string, session
 import os, json
 
 admin_ai_bp = Blueprint('admin_ai', __name__)
+
+@admin_ai_bp.before_request
+def require_admin():
+    if not session.get('is_admin'):
+        return jsonify({'success': False, 'message': 'Admin login required'}), 401
 
 DATABASE_URL = os.environ.get('DATABASE_URL')
 if DATABASE_URL and DATABASE_URL.startswith("postgres://"):
