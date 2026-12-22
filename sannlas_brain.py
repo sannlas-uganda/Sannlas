@@ -146,32 +146,140 @@ def search_brain(query, max_price=None, location=""):
     scored.sort(key=lambda x: x[0], reverse=True)
     return {"answer": None, "products": [p for _, p in scored[:6]]}
 
-# ===== SMART ADMIN - YOUR ADMIN Q&A IS BOSS HERE! =====
-# This keeps your old find_from_admin_knowledge logic EXACTLY!
-def package_answer(query):
-    q = query.lower()
-    if not any(w in q for w in ['package','selling free','sell free','is selling','shop price','cost to sell','trial','how much to sell']):
+# ===== ALL KEYS REGISTRY - PUBLIC / FILTERED / AGGREGATE / PRIVATE =====
+KEY_REGISTRY = {
+ 'ai_knowledge.json':'public','billboard.json':'public','coin_config.json':'public','hero_stories.json':'public','shop_packages.json':'public',
+ 'live_streams.json':'filtered','offers.json':'filtered','promotions.json':'filtered','sannlas_agents.json':'filtered','shops.json':'filtered','wants.json':'filtered',
+ 'carts.json':'aggregate','follows.json':'aggregate','live_comments.json':'aggregate','orders.json':'aggregate','orders_v2.json':'aggregate','promo_clicks.json':'aggregate','spins.json':'aggregate','users.json':'aggregate',
+ 'chat_unlocks.json':'private','chats.json':'private','coin_config':'private','coin_transactions.json':'private','contacts.json':'private','kassag_info.json':'private','kassag_members.json':'private','kassag_payments.json':'private','notifications.json':'private','password_resets.json':'private','products_backup.json':'private','push_subs.json':'private','sannlas_calls.json':'private','sannlas_commissions.json':'private','sannlas_permissions.json':'private','sannlas_profit.json':'private','sellers.json':'private','share_transactions.json':'private','shop_payments.json':'private','social_tokens.json':'private','support_ideas.json':'private','withdraws.json':'private',
+}
+SAFE_KEYS = {k for k, v in KEY_REGISTRY.items() if v in ('public', 'filtered')}
+
+def get_safe_kv(key):
+    if key not in SAFE_KEYS:
         return None
     try:
-        conn = get_conn()
-        cur = conn.cursor()
-        cur.execute("SELECT data FROM kv_store WHERE key='shop_packages.json' LIMIT 1")
-        row = cur.fetchone()
-        cur.close(); conn.close()
-        pkgs = row[0] if row else []
-        if isinstance(pkgs, str):
-            pkgs = json.loads(pkgs)
+        conn = get_conn(); cur = conn.cursor()
+        cur.execute("SELECT data FROM kv_store WHERE key=%s LIMIT 1", (key,))
+        row = cur.fetchone(); cur.close(); conn.close()
+        if not row:
+            return None
+        d = row[0]
+        return json.loads(d) if isinstance(d, str) else d
     except Exception:
-        pkgs = []
-    lines = ["You can start with a 14-day free trial, 20 products, if you have not used it before."]
-    for p in pkgs:
-        if p.get('active', True) and not p.get('custom'):
-            lines.append(f"{p.get('name')}: UGX {int(p.get('price',0)):,} for {p.get('days',30)} days, {p.get('product_limit',0)} products.")
-    lines.append("See Shop Packages page to choose.")
-    return " ".join(lines)
+        return None
+
+def get_count(key):
+    if KEY_REGISTRY.get(key) != 'aggregate':
+        return None
+    try:
+        conn = get_conn(); cur = conn.cursor()
+        cur.execute("SELECT CASE WHEN jsonb_typeof(data)='array' THEN jsonb_array_length(data) WHEN jsonb_typeof(data)='object' THEN (SELECT count(*) FROM jsonb_object_keys(data)) ELSE 0 END FROM kv_store WHERE key=%s", (key,))
+        row = cur.fetchone(); cur.close(); conn.close()
+        return int(row[0]) if row else 0
+    except Exception:
+        return None
+
+def clean(v):
+    import re
+    s = str(v or '').strip()
+    s = re.sub(r'\S+@\S+', '', s)
+    s = re.sub(r'\b0\d{9}\b', '', s)
+    return s[:120]
+
+def active_items(key):
+    d = get_safe_kv(key)
+    if not isinstance(d, list):
+        return []
+    return [x for x in d if isinstance(x, dict) and str(x.get('status', 'active')).lower() in ('active', 'approved', 'live', 'open', '')]
+
+def live_answer(query):
+    q = query.lower().strip()
+
+    if any(w in q for w in ['password','otp','reset code','nin','token','secret','private','phone number of','email of','address of','profit','withdraw','kassag member','kassag payment','chat of','messages of']):
+        return "That's private information, I can't give you that. If it's your account, login and check your account page, or contact Sannlas support."
+
+    if 'how many' in q:
+        for word, key, label in [('users','users.json','registered users'),('orders','orders_v2.json','orders'),('follow','follows.json','follows'),('cart','carts.json','carts')]:
+            if word in q:
+                n = get_count(key)
+                if n is not None:
+                    return f"Sannlas has {n:,} {label}."
+
+    if 'shop' in q and any(w in q for w in ['have','sell','selling','with']):
+        term = q
+        for w in ['which','shops','shop','have','sell','selling','with','do','does','in','uganda']:
+            term = term.replace(w, ' ')
+        term = ' '.join(term.split()).strip(' ?')
+        found = []
+        for p in get_live_products():
+            if term and (term in str(p.get('name','')).lower() or term in str(p.get('category','')).lower()):
+                shop = clean(p.get('shop_name') or p.get('shop') or p.get('business') or p.get('seller_name') or '')
+                loc = clean(p.get('location') or '')
+                label = f"{shop} ({loc})" if shop and loc else (shop or loc)
+                if label and label not in found:
+                    found.append(label)
+        if found:
+            return f"Shops with {term}: " + ", ".join(found[:10]) + ". Search the product to see them."
+        return f"I couldn't find shops with {term} right now. Try searching {term} on homepage."
+
+    if any(w in q for w in ['package','selling free','sell free','is selling','shop price','cost to sell','trial','how much to sell']):
+        pkgs = get_safe_kv('shop_packages.json') or []
+        lines = ["You can start with a 14-day free trial, 20 products, if you have not used it before."]
+        for p in pkgs if isinstance(pkgs, list) else []:
+            if isinstance(p, dict) and p.get('active', True) and not p.get('custom'):
+                lines.append(f"{clean(p.get('name'))}: UGX {int(float(p.get('price',0) or 0)):,} for {p.get('days',30)} days, {p.get('product_limit',0)} products.")
+        lines.append("See Shop Packages page to choose.")
+        return " ".join(lines)
+
+    if any(w in q for w in ['coin','coins','upload cost','share profit']):
+        cfg = get_safe_kv('coin_config.json') or {}
+        return f"1 coin is UGX {int(cfg.get('price',599)):,}. Uploading costs {int(cfg.get('upload_cost',0))} coins. Sharing can earn {int(cfg.get('share_profit_coins',0))} coins (UGX {int(cfg.get('share_profit_ugx',0)):,}). See Coins page for packs."
+
+    if any(w in q for w in ['announcement','billboard','news today']):
+        b = get_safe_kv('billboard.json') or {}
+        if isinstance(b, dict) and b.get('active') and b.get('text'):
+            return clean(b.get('text'))
+        return "No active announcement right now. Check homepage for latest offers."
+
+    if any(w in q for w in ['live now','live stream','who is live','watch live']):
+        items = active_items('live_streams.json')[:5]
+        if not items:
+            return "No one is live right now. Check Live page later."
+        return "Live now: " + ", ".join(clean(x.get('title') or x.get('name') or x.get('shop_name') or 'Seller live') for x in items) + ". Open Live page to watch."
+
+    if any(w in q for w in ['buyer requests','people want','wants page']):
+        items = active_items('wants.json')[:5]
+        names = [clean(x.get('title') or x.get('product') or x.get('name') or x.get('message')) for x in items]
+        names = [n for n in names if n]
+        return ("Buyers are looking for: " + ", ".join(names) + ". Open Wants page to make an offer.") if names else "No open buyer requests right now. Check Wants page."
+
+    if any(w in q for w in ['promote','promotion','commission','earn by sharing','freelancer']):
+        items = active_items('promotions.json')[:5]
+        parts = [f"{clean(x.get('product_name'))} earns {x.get('commission_coins',0)} coins" for x in items if x.get('product_name')]
+        return ("Active promotions: " + ", ".join(parts) + ".") if parts else "No active promotions right now. Check Promotions page to earn coins by sharing products."
+
+    if any(w in q for w in ['shops on sannlas','list shops','which shops','how many shops']):
+        items = get_safe_kv('shops.json')
+        items = items if isinstance(items, list) else []
+        names = [clean(x.get('name') or x.get('shop_name') or x.get('business')) for x in items if isinstance(x, dict)]
+        names = [n for n in names if n][:8]
+        return f"There are {len(items)} shops on Sannlas. Examples: {', '.join(names)}. Search Shops page for more." if names else None
+
+    if any(w in q for w in ['agent','sannlas agent']):
+        items = active_items('sannlas_agents.json')[:5]
+        parts = [clean(x.get('name')) for x in items if x.get('name')]
+        return ("Sannlas agents: " + ", ".join(parts) + ".") if parts else "No active Sannlas agents listed right now."
+
+    if any(w in q for w in ['stories','hero story']):
+        items = get_safe_kv('hero_stories.json')
+        return "Check homepage stories for latest Sannlas highlights." if items else "No stories posted right now."
+
+    return None
+
 def find_brain_answer(query):
     q = query.lower().strip()
-    live = package_answer(q)
+    live = live_answer(q)
     if live:
         return live
     admin_list = get_live_admin_knowledge()
