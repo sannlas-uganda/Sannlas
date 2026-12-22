@@ -126,7 +126,7 @@ def auto_crawl():
 
 @crawler_bp.route('/api/admin/crawl/products', methods=['POST'])
 def crawl_products():
-    """B) AUTO-ADD PRODUCTS Q&A from Neon DB"""
+        """B) AUTO-ADD PRODUCTS Q&A from Neon DB"""
         return jsonify({'success': True, 'new_added': 0, 'total_qa': len(load_knowledge()), 'message': 'Disabled - live search used'})
     try:
         all_qa = load_knowledge()
@@ -183,7 +183,7 @@ def crawl_products():
 
 @crawler_bp.route('/api/admin/crawl/shops', methods=['POST'])
 def crawl_shops():
-    """Auto-add shops Q&A"""
+        """Auto-add shops Q&A"""
     return jsonify({'success': True, 'new_added': 0, 'total_qa': len(load_knowledge()), 'message': 'Disabled - live search used'})
     try:
         all_qa = load_knowledge()
