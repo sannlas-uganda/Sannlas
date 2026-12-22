@@ -171,7 +171,7 @@ def package_answer(query):
     return " ".join(lines)
 def find_brain_answer(query):
     q = query.lower().strip()
-        live = package_answer(q)
+    live = package_answer(q)
     if live:
         return live
     admin_list = get_live_admin_knowledge()
