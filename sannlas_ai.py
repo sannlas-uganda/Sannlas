@@ -1,7 +1,8 @@
 # sannlas_ai.py - 5 LANGUAGES UGANDA + SMART C + ONE BRAIN
 from flask import Blueprint, request, jsonify
 import os, json, re
-from sannlas_brain import search_brain, find_brain_answer, get_live_products
+from sannlas_brain import search_brain, find_brain_answer, get_live_products, brain_context
+import requests
 
 ai_bp = Blueprint('sannlas_ai', __name__)
 
@@ -168,6 +169,28 @@ def parse_price(text):
         return int(m2.group(1)) * 1000
     return None
 
+def ask_gemini(msg, ctx, lang):
+    key = os.environ.get('GEMINI_API_KEY','')
+    if not key:
+        return None
+    prompt = f"""You are Sannlas AI, Uganda marketplace assistant. Reply in same language as user ({lang}: en/lg/sw/nyn/lus), short and helpful.
+Use ONLY facts below. Never invent prices, steps or products. If facts empty, say you don't have that information yet and suggest searching homepage or contacting support.
+If private=true, refuse: that's private information, you can't give it.
+FACTS: {json.dumps(ctx, ensure_ascii=False)[:6000]}
+USER: {msg}"""
+    try:
+        r = requests.post(
+            "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
+            headers={"x-goog-api-key": key, "Content-Type": "application/json"},
+            json={"contents":[{"parts":[{"text":prompt}]}]},
+            timeout=20)
+        print("Gemini status", r.status_code)
+        if r.status_code != 200:
+            print(r.text[:300]); return None
+        return r.json()["candidates"][0]["content"]["parts"][0]["text"].strip()
+    except Exception as e:
+        print("Gemini error", e); return None
+
 @ai_bp.route('/api/ai/chat', methods=['POST', 'OPTIONS', 'GET'])
 def ai_chat():
     if request.method == 'GET':
@@ -186,9 +209,12 @@ def ai_chat():
         # ===== ONE BRAIN - CHECK ADMIN + STATIC FIRST =====
         max_price = parse_price(ml)
         location = "Kawempe" if 'kawempe' in ml else "Kampala" if 'kampala' in ml else ""
+        ctx = brain_context(msg)
+        ai_reply = ask_gemini(msg, ctx, lang)
+        if ai_reply:
+            return jsonify({'reply': ai_reply, 'products': ctx.get('products', []), 'detected_lang': lang})
         ans = find_brain_answer(msg)
         if ans:
-            print(f"ONE BRAIN FOUND for '{msg}' [{lang}]: {ans[:50]}")
             return jsonify({'reply': ans, 'products': [], 'detected_lang': lang})
         result = search_brain(msg, max_price=max_price, location=location)
         if result["products"]:
