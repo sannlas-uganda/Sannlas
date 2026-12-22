@@ -127,30 +127,35 @@ SYNONYMS = {
 
 def search_brain(query, max_price=None, location=""):
     q = query.lower()
-    products = get_live_products()
-    found = []
-    for p in products:
+    stop = {'do','you','have','i','want','need','looking','for','please','show','me','any','the','a','an','is','there','price','how','much','in','at','near'}
+    words = [w.strip('?.,!') for w in q.split() if w.strip('?.,!') not in stop and len(w) > 2]
+    terms = set(words)
+    for main, syns in SYNONYMS.items():
+        if main in words or any(s in words for s in syns):
+            terms.update(syns)
+    scored = []
+    for p in get_live_products():
         name = str(p.get("name", "")).lower()
         cat = str(p.get("category", "")).lower()
-        match = False
-        for main, syns in SYNONYMS.items():
-            if main in q and any(s in name or s in cat for s in syns):
-                match = True
-        if q.split() and q.split()[0] in name:
-            match = True
-        if match:
-            try:
-                price = int(float(str(p.get("price", 0)).replace(",", "").replace("UGX", "").strip()))
-                if max_price and price > max_price:
-                    continue
-            except:
-                pass
-            if location and location.lower() not in str(p.get("location", "")).lower():
+        score = 0
+        for t in terms:
+            if t in name:
+                score += 10
+            elif t in cat:
+                score += 3
+        if not score:
+            continue
+        try:
+            price = int(float(str(p.get("price", 0)).replace(",", "").replace("UGX", "").strip()))
+            if max_price and price > max_price:
                 continue
-            found.append({"name": p.get("name"), "price": p.get("price"), "location": p.get("location", "Kampala"), "image": p.get("image", "")})
-        if len(found) >= 6:
-            break
-    return {"answer": None, "products": found}
+        except Exception:
+            pass
+        if location and location.lower() not in str(p.get("location", "")).lower():
+            continue
+        scored.append((score, {"name": p.get("name"), "price": p.get("price"), "location": p.get("location", "Kampala"), "image": p.get("image", "")}))
+    scored.sort(key=lambda x: x[0], reverse=True)
+    return {"answer": None, "products": [p for _, p in scored[:6]]}
 
 # ===== SMART ADMIN - YOUR ADMIN Q&A IS BOSS HERE! =====
 # This keeps your old find_from_admin_knowledge logic EXACTLY!
