@@ -339,7 +339,7 @@ def brain_context(query):
 
     if 'want' in q:
         items = [x for x in (get_safe_kv('wants.json') or []) if isinstance(x,dict) and str(x.get('status','')).lower() not in ('closed','completed','deleted')][:8]
-        facts.append({"source":"wants.json","page":"Wants page: buyers post what they need, sellers make offers",
+        facts.append({"source":"wants.json","total_open_wants":len([x for x in (get_safe_kv('wants.json') or []) if isinstance(x,dict) and str(x.get('status','')).lower() not in ('closed','completed','deleted')]),"page":"Wants page: buyers post what they need, sellers make offers",
                       "latest_wants":[{"title":clean(x.get('title') or x.get('product') or x.get('name') or x.get('message')),"budget":x.get('budget') or x.get('price'),"location":clean(x.get('location'))} for x in items]})
 
     if any(w in q for w in ['live now','live stream','who is live']):
@@ -370,7 +370,7 @@ def brain_context(query):
         if any(k in q for k in item["keywords"]):
             facts.append({"source":"static_knowledge","topic":item["key"],"fact":item["answer"]})
 
-    products = search_brain(query).get("products", [])
+    products = search_brain(query).get("products", []) if not any(w in q for w in ['how many','want','package','coin','password','announcement','live']) else []
     if products:
         facts.append({"source":"products","matching_products":products})
 
