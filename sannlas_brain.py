@@ -374,6 +374,7 @@ def brain_context(query):
             if word in q:
                 facts.append({"source":key,"total_count_only":get_count(key)})
 
+    facts.extend(llms_facts(q))
     # Admin knowledge = your taught facts, top matches only
     scored = []
     for item in get_live_admin_knowledge():
