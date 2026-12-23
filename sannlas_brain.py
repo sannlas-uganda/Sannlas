@@ -376,7 +376,8 @@ def orders_fact(user_email):
                     continue
                 emails = [str(o.get(k,'')).lower() for k in ('buyer_email','customer_email','email','user_email','seller_email','seller')]
                 if user_email.lower() in emails:
-                    mine.append({"id":str(o.get('id') or o.get('order_id') or '')[-8:],"product":clean(o.get('product_name') or o.get('product') or o.get('name') or o.get('title') or ((o.get('items') or [{}])[0].get('name') or (o.get('items') or [{}])[0].get('title') if isinstance(o.get('items'),list) and o.get('items') and isinstance(o['items'][0],dict) else '')),"status":clean(o.get('status') or 'pending'),"total_ugx":o.get('total') or o.get('amount'),"role":"seller" if user_email.lower() in emails[4:] else "buyer"})        except Exception:
+                    mine.append({"id":str(o.get('id') or o.get('order_id') or '')[-8:],"product":clean(o.get('product_name') or o.get('product') or o.get('name') or o.get('title') or ((o.get('items') or [{}])[0].get('name') or (o.get('items') or [{}])[0].get('title') if isinstance(o.get('items'),list) and o.get('items') and isinstance(o['items'][0],dict) else '')),"status":clean(o.get('status') or 'pending'),"total_ugx":o.get('total') or o.get('amount'),"role":"seller" if user_email.lower() in emails[4:] else "buyer"}) 
+    except Exception:
             pass
     return {"source":"orders","total_my_orders":len(mine),"latest_orders":mine[-5:]}
 def brain_context(query, user_email=None):
