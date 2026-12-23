@@ -393,7 +393,7 @@ def brain_context(query):
         if any(k in q for k in item["keywords"]):
             facts.append({"source":"static_knowledge","topic":item["key"],"fact":item["answer"]})
 
-    products = search_brain(query).get("products", []) if not any(w in q for w in ['how many','want','package','coin','password','announcement','live']) else []
+    products = search_brain(query).get("products", []) if not any(w in q for w in ['how many','package','coin','password','announcement','thank','hello','oli otya','webale','asante']) and q.strip(' ?.!') not in ('hi','ok','okay','bye') else []
     if products:
         facts.append({"source":"products","matching_products":products})
 
