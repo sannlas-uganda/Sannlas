@@ -341,6 +341,17 @@ def llms_facts(query):
         return [{"source":"llms.txt","section":s} for _, s in sorted(scored, reverse=True)[:2]]
     except Exception:
         return []
+def reels_fact():
+    try:
+        conn = get_conn(); cur = conn.cursor()
+        cur.execute("SELECT count(*) FROM sannlas_reels WHERE status='published' AND is_hidden=0")
+        total = cur.fetchone()[0]
+        cur.execute("SELECT caption, shop_name, category, price FROM sannlas_reels WHERE status='published' AND is_hidden=0 ORDER BY id DESC LIMIT 5")
+        latest = [{"caption":clean(r[0]),"shop":clean(r[1]),"category":clean(r[2]),"price":r[3]} for r in cur.fetchall()]
+        cur.close(); conn.close()
+        return {"source":"sannlas_reels table","total_published_reels":int(total),"latest_reels":latest,"page":"https://sannlas.store/reels"}
+    except Exception:
+        return None
 def brain_context(query):
     q = query.lower().strip()
     if any(w in q for w in ['password','otp','reset code','nin','token','secret','phone number of','email of','address of','profit','withdraw','kassag member','kassag payment','chat of','messages of']):
@@ -376,6 +387,11 @@ def brain_context(query):
         for word,key in [('users','users.json'),('orders','orders_v2.json'),('follow','follows.json')]:
             if word in q:
                 facts.append({"source":key,"total_count_only":get_count(key)})
+
+    if 'reel' in q:
+        rf = reels_fact()
+           if rf:
+            facts.append(rf)
 
     facts.extend(llms_facts(q))
     # Admin knowledge = your taught facts, top matches only
