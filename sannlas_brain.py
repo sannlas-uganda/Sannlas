@@ -380,12 +380,44 @@ def orders_fact(user_email):
         except Exception:
             pass
     return {"source":"orders","total_my_orders":len(mine),"latest_orders":mine[-5:]}
+def sales_fact():
+    from collections import Counter
+    prods, cats, shops = Counter(), Counter(), Counter()
+    total = 0
+    for key in ('orders.json','orders_v2.json'):
+        try:
+            conn = get_conn(); cur = conn.cursor()
+            cur.execute("SELECT data FROM kv_store WHERE key=%s LIMIT 1", (key,))
+            row = cur.fetchone(); cur.close(); conn.close()
+            d = json.loads(row[0]) if row and isinstance(row[0], str) else (row[0] if row else [])
+            for o in d if isinstance(d, list) else []:
+                if not isinstance(o, dict) or str(o.get('status','')).lower() in ('cancelled','canceled','deleted','failed'):
+                    continue
+                items = o.get('items') if isinstance(o.get('items'), list) and o.get('items') else [o]
+                for it in items:
+                    if not isinstance(it, dict):
+                        continue
+                    total += 1
+                    name = clean(it.get('name') or it.get('title') or it.get('product_name') or o.get('product_name') or o.get('product'))
+                    cat = clean(it.get('category') or o.get('category'))
+                    shop = clean(it.get('shop_name') or o.get('shop_name') or o.get('shop'))
+                    if name: prods[name] += 1
+                    if cat: cats[cat] += 1
+                    if shop: shops[shop] += 1
+        except Exception:
+            pass
+    return {"source":"orders aggregate only, no buyer details","total_order_items_counted":total,
+            "most_ordered_products":prods.most_common(5),"most_ordered_categories":cats.most_common(5),
+            "most_ordered_shops":shops.most_common(5),
+            "note":"Ranking by order count in Sannlas orders data. If total is 0 or small, say data is still small, do not invent."}
 def brain_context(query, user_email=None):
     q = query.lower().strip()
     if any(w in q for w in ['password','otp','reset code','nin','token','secret','phone number of','email of','address of','profit','withdraw','kassag member','kassag payment','chat of','messages of']):
         return {"private": True, "facts": [], "products": []}
 
     facts = []
+    if any(w in q for w in ['most selling','best selling','top selling','most sold','popular on sannlas','trending on sannlas','top shop','best shop on sannlas']):
+        facts.append(sales_fact())
 
     if q.strip(' ?.!') in ('hi','hello','hey','oli otya','habari','wasuze otya'):
         facts.append({"greeting": True})
