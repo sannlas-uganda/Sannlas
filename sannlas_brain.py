@@ -338,7 +338,7 @@ def llms_facts(query):
             score = sum(min(sl.count(w), 5) + (5 if w in sl.split('\n')[0] else 0) for w in words)
             if score >= 1:
                 scored.append((score, s.strip()[:1200]))
-        return [{"source":"llms.txt","section":s} for _, s in sorted(scored, reverse=True)[:2]]
+        return [{"source":"llms.txt","section":s} for _, s in sorted(scored, key=lambda x: x[0], reverse=True)[:2]]
     except Exception:
         return []
 def reels_fact():
@@ -435,7 +435,7 @@ def brain_context(query, user_email=None):
         score += sum(2 for kw in (item.get('keywords') or []) if str(kw).lower() in q)
         if score >= 4:
             scored.append((score, {"source":"ai_knowledge.json","question":clean(item.get('question')),"answer":clean(item.get('answer'))}))
-    facts.extend([f for _,f in sorted(scored, reverse=True)[:3]])
+    facts.extend([f for _,f in sorted(scored, key=lambda x: x[0], reverse=True)[:3]])
 
     for item in BRAIN_KNOWLEDGE:
         if item["key"] == "what_is_sannlas" and q.strip(' ?') not in ("what is sannlas", "about sannlas", "who are you"):
