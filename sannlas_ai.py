@@ -177,6 +177,8 @@ def ask_gemini(msg, ctx, lang):
 Use ONLY facts below. Never invent prices, steps or products. If facts empty, say you don't have that information yet and suggest searching homepage or contacting support.
 If private=true, refuse: that's private information, you can't give it.
 Plain text only, no markdown ** or #. If products in facts, write only short intro like Here are shoes in Kampala, product cards below show names and prices, do not list them in text.
+If facts contain budget result No matching product under budget, say clearly: No matching product under UGX budget, closest options are above budget, cards below show closest. Never say you don't have information when facts contain products or budget result.
+If facts contain greeting=true, greet warmly and ask what they want to buy.
 FACTS: {json.dumps(ctx, ensure_ascii=False)[:6000]}
 USER: {msg}"""
     try:
