@@ -419,6 +419,27 @@ def opportunity_fact():
             "products_listed_by_category":supply.most_common(8),
             "open_buyer_wants_count":len(wants),"latest_buyer_wants":[w for w in want_titles if w],
             "instruction":"Recommend what to sell using ONLY these facts: high orders or wants + low supply = opportunity. Give top 3 ideas with reason from numbers, warn if data small, never guarantee profit."}
+def price_fact(query):
+    q = query.lower()
+    term = next((k for k, syns in SYNONYMS.items() if k in q or any(s in q for s in syns)), '')
+    rows = []
+    for p in get_live_products():
+        if term and term not in str(p.get('category','')).lower() and not any(s in str(p.get('name','')).lower() for s in SYNONYMS.get(term,[term])):
+            continue
+        try:
+            price = int(float(str(p.get('price',0)).replace(',','').replace('UGX','').strip()))
+        except Exception:
+            continue
+        if price > 0:
+            rows.append({"name":clean(p.get('name')),"price_ugx":price,"location":clean(p.get('location'))})
+    rows.sort(key=lambda x: x['price_ugx'])
+    if not rows:
+        return {"source":"products price analysis","term":term,"result":"No priced products found for this term"}
+    prices = [r['price_ugx'] for r in rows]
+    return {"source":"products price analysis","term":term or "all products","count":len(rows),
+            "cheapest":rows[:3],"most_expensive":rows[-3:][::-1],
+            "average_ugx":round(sum(prices)/len(prices)),"median_ugx":prices[len(prices)//2],
+            "instruction":"Answer price question using only these numbers. Name cheapest/most expensive with UGX price."}
 def brain_context(query, user_email=None):
     q = query.lower().strip()
     if any(w in q for w in ['password','otp','reset code','nin','token','secret','phone number of','email of','address of','profit','withdraw','kassag member','kassag payment','chat of','messages of']):
@@ -430,6 +451,9 @@ def brain_context(query, user_email=None):
 
     if any(w in q for w in ['what should i sell','make money on sannlas','business idea','what to sell','sell to make money']):
         facts.append(opportunity_fact())
+
+    if any(w in q for w in ['cheapest','most expensive','average price','price range','how much are','prices of']):
+        facts.append(price_fact(q))
 
     if q.strip(' ?.!') in ('hi','hello','hey','oli otya','habari','wasuze otya'):
         facts.append({"greeting": True})
