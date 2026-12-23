@@ -215,7 +215,7 @@ def ai_chat():
         max_price = parse_price(ml)
         location = "Kawempe" if 'kawempe' in ml else "Kampala" if 'kampala' in ml else ""
         ctx = brain_context(msg, user_email=session.get('email'))
-        web = (not ctx.get('private')) and any(w in ml for w in ['market price','trending','latest news','news today','outside sannlas','jumia','jiji','competitor','what is happening','price in uganda','prices in uganda','president','uganda market','who is the','weather'])
+        web = False
         ai_reply = ask_gemini(msg, ctx, lang, web=web)
         print("CTX", ctx)
         print("AI_REPLY", ai_reply)
