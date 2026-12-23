@@ -217,6 +217,8 @@ def ai_chat():
         ctx = brain_context(msg, user_email=session.get('email'))
         web = (not ctx.get('private')) and any(w in ml for w in ['market price','trending','latest news','news today','outside sannlas','jumia','jiji','competitor','what is happening','price in uganda','prices in uganda','president','uganda market','who is the','weather'])
         ai_reply = ask_gemini(msg, ctx, lang, web=web)
+        print("CTX", ctx)
+        print("AI_REPLY", ai_reply)
         if ai_reply:
             return jsonify({'reply': ai_reply, 'products': ctx.get('products', []), 'detected_lang': lang})
         ans = find_brain_answer(msg)
