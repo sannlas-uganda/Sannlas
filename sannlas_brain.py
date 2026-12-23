@@ -316,6 +316,8 @@ def find_brain_answer(query):
     if best_score >= 4:
         return best
     for item in BRAIN_KNOWLEDGE:
+        if item["key"] == "what_is_sannlas" and q.strip(' ?') not in ("what is sannlas", "about sannlas", "who are you"):
+            continue
         if any(k in q for k in item["keywords"]):
             return item["answer"]
     return None
@@ -328,13 +330,13 @@ def llms_facts(query):
             with open("llms.txt", encoding="utf-8") as f:
                 _LLMS_CACHE["text"] = f.read()
         sections = _LLMS_CACHE["text"].split("\n## ")
-        stop = {'what','are','how','the','can','you','tell','about','show','give','please','does','is'}
-        words = [w.strip('?.,!') for w in query.lower().split() if len(w.strip('?.,!')) > 2 and w.strip('?.,!') not in stop]
+        stop = {'what','are','how','the','can','you','tell','about','show','give','please','does','is','do','i','sannlas'}
+        words = [w.strip('?.,!') for w in query.lower().split() if len(w.strip('?.,!')) > 1 and w.strip('?.,!') not in stop]
         scored = []
         for s in sections:
             sl = s.lower()
-            score = sum(3 if w in sl.split('\n')[0] else 1 for w in words if w in sl)
-            if score >= 2:
+            score = sum(min(sl.count(w), 5) + (5 if w in sl.split('\n')[0] else 0) for w in words)
+            if score >= 1:
                 scored.append((score, s.strip()[:1200]))
         return [{"source":"llms.txt","section":s} for _, s in sorted(scored, reverse=True)[:2]]
     except Exception:
@@ -386,6 +388,8 @@ def brain_context(query):
     facts.extend([f for _,f in sorted(scored, reverse=True)[:3]])
 
     for item in BRAIN_KNOWLEDGE:
+        if item["key"] == "what_is_sannlas" and q.strip(' ?') not in ("what is sannlas", "about sannlas", "who are you"):
+            continue
         if any(k in q for k in item["keywords"]):
             facts.append({"source":"static_knowledge","topic":item["key"],"fact":item["answer"]})
 
