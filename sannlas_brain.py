@@ -410,6 +410,15 @@ def sales_fact():
             "most_ordered_products":prods.most_common(5),"most_ordered_categories":cats.most_common(5),
             "most_ordered_shops":shops.most_common(5),
             "note":"Ranking by order count in Sannlas orders data. If total is 0 or small, say data is still small, do not invent."}
+def opportunity_fact():
+    from collections import Counter
+    supply = Counter(clean(p.get('category')) for p in get_live_products() if clean(p.get('category')))
+    wants = [x for x in (get_safe_kv('wants.json') or []) if isinstance(x,dict) and str(x.get('status','')).lower() not in ('closed','completed','deleted')]
+    want_titles = [clean(x.get('title') or x.get('product') or x.get('name') or x.get('message')) for x in wants[:10]]
+    return {"source":"opportunity analysis","sales":sales_fact(),
+            "products_listed_by_category":supply.most_common(8),
+            "open_buyer_wants_count":len(wants),"latest_buyer_wants":[w for w in want_titles if w],
+            "instruction":"Recommend what to sell using ONLY these facts: high orders or wants + low supply = opportunity. Give top 3 ideas with reason from numbers, warn if data small, never guarantee profit."}
 def brain_context(query, user_email=None):
     q = query.lower().strip()
     if any(w in q for w in ['password','otp','reset code','nin','token','secret','phone number of','email of','address of','profit','withdraw','kassag member','kassag payment','chat of','messages of']):
@@ -418,6 +427,9 @@ def brain_context(query, user_email=None):
     facts = []
     if any(w in q for w in ['most selling','best selling','top selling','most sold','popular on sannlas','trending on sannlas','top shop','best shop on sannlas']):
         facts.append(sales_fact())
+
+    if any(w in q for w in ['what should i sell','make money on sannlas','business idea','what to sell','sell to make money']):
+        facts.append(opportunity_fact())
 
     if q.strip(' ?.!') in ('hi','hello','hey','oli otya','habari','wasuze otya'):
         facts.append({"greeting": True})
