@@ -390,7 +390,7 @@ def brain_context(query):
 
     if 'reel' in q:
         rf = reels_fact()
-           if rf:
+        if rf:
             facts.append(rf)
 
     facts.extend(llms_facts(q))
