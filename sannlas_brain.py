@@ -368,6 +368,9 @@ def brain_context(query):
 
     facts = []
 
+    if q.strip(' ?.!') in ('hi','hello','hey','oli otya','habari','wasuze otya'):
+        facts.append({"greeting": True})
+
     if any(w in q for w in ['package','sell','selling','trial','shop price','cost to sell']):
         pkgs = get_safe_kv('shop_packages.json') or []
         facts.append({"source":"shop_packages.json","trial":"14 days free, 20 products, if not used before",
@@ -425,7 +428,7 @@ def brain_context(query):
         closest = sorted(search_brain(query).get("products", []), key=lambda p: int(float(str(p.get('price',0)).replace(',','') or 0)))[:3]
         facts.append({"source":"products","budget_ugx":budget,"result":"No matching product under budget","closest_above_budget":closest})
         products = closest
-    if products:
+    elif products:
         facts.append({"source":"products","budget_ugx":budget,"matching_products":products})
 
     return {"private": False, "facts": facts, "products": products}
