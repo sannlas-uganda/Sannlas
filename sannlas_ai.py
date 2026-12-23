@@ -186,7 +186,7 @@ FACTS: {json.dumps(ctx, ensure_ascii=False)[:6000]}
 USER: {msg}"""
     try:
         r = requests.post(
-            "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
+            f"https://generativelanguage.googleapis.com/v1beta/models/{'gemini-2.5-flash' if web else 'gemini-3.5-flash-lite'}:generateContent",
             headers={"x-goog-api-key": key, "Content-Type": "application/json"},
             json={"contents":[{"parts":[{"text":prompt}]}], **({"tools":[{"google_search":{}}]} if web else {})},
             timeout=20)
