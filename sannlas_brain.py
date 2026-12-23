@@ -352,6 +352,15 @@ def reels_fact():
         return {"source":"sannlas_reels table","total_published_reels":int(total),"latest_reels":latest,"page":"https://sannlas.store/reels"}
     except Exception:
         return None
+def parse_budget(q):
+    import re
+    m = re.search(r'(\d[\d,]*)\s*(k|thousand)?', q.replace('ugx',''))
+    if not m:
+        return None
+    n = int(m.group(1).replace(',',''))
+    if m.group(2):
+        n *= 1000
+    return n if n >= 1000 else None
 def brain_context(query):
     q = query.lower().strip()
     if any(w in q for w in ['password','otp','reset code','nin','token','secret','phone number of','email of','address of','profit','withdraw','kassag member','kassag payment','chat of','messages of']):
@@ -409,8 +418,14 @@ def brain_context(query):
         if any(k in q for k in item["keywords"]):
             facts.append({"source":"static_knowledge","topic":item["key"],"fact":item["answer"]})
 
-    products = search_brain(query).get("products", []) if not any(w in q for w in ['how many','package','coin','password','announcement','thank','hello','oli otya','webale','asante']) and q.strip(' ?.!') not in ('hi','ok','okay','bye') else []
+    budget = parse_budget(q)
+    blocked = any(w in q for w in ['how many','package','coin','password','announcement','thank','hello','oli otya','webale','asante']) or q.strip(' ?.!') in ('hi','ok','okay','bye')
+    products = [] if blocked else search_brain(query, max_price=budget).get("products", [])
+    if budget and not products and not blocked:
+        closest = sorted(search_brain(query).get("products", []), key=lambda p: int(float(str(p.get('price',0)).replace(',','') or 0)))[:3]
+        facts.append({"source":"products","budget_ugx":budget,"result":"No matching product under budget","closest_above_budget":closest})
+        products = closest
     if products:
-        facts.append({"source":"products","matching_products":products})
+        facts.append({"source":"products","budget_ugx":budget,"matching_products":products})
 
     return {"private": False, "facts": facts, "products": products}
