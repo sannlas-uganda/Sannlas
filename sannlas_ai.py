@@ -178,6 +178,7 @@ For Sannlas, products, prices, steps use ONLY facts below, never invent. If fact
 Only refuse private if FACTS private is exactly true. Greetings are never private.
 Plain text only, no markdown ** or #. If products in facts, write only short intro like Here are shoes in Kampala, product cards below show names and prices, do not list them in text.
 If facts contain budget result No matching product under budget, say clearly: No matching product under UGX budget, closest options are above budget, cards below show closest. Never say you don't have information when facts contain products or budget result.
+If facts contain location_no_match=true, say: No matching product in requested_location yet, closest alternatives are in cards below, ask if delivery is okay. Never dead-end. Always format money with commas, example UGX 52,000.
 If facts contain greeting=true, greet warmly and ask what they want to buy.
 {"WEB MODE: You MUST use Google Search for this question. Answer from search results, name source. Ignore llms.txt sections that do not answer question." if web else ""}
 HISTORY (previous messages, use for follow-ups like cheapest one, what about Kawempe): {json.dumps((history or [])[-6:], ensure_ascii=False)[:2000]}
@@ -220,6 +221,12 @@ def ai_chat():
         follow = any(w in ml for w in ['cheapest one','that one','what about','and ','those','them','it','cheaper','same']) or len(ml.split()) <= 4
         effective = (prev_users[-1] + ' ' + msg) if (prev_users and follow) else msg
         ctx = brain_context(effective, user_email=session.get('email'))
+        if location and not ctx.get('products'):
+            alt = brain_context(prev_users[-1] if prev_users else effective.replace(location, ''), user_email=session.get('email'))
+            if alt.get('products'):
+                ctx['requested_location'] = location
+                ctx['location_no_match'] = True
+                ctx['products'] = alt['products']
         web = False
         ai_reply = ask_gemini(msg, ctx, lang, web=web, history=history)
         print("CTX", ctx)
