@@ -169,12 +169,12 @@ def parse_price(text):
         return int(m2.group(1)) * 1000
     return None
 
-def ask_gemini(msg, ctx, lang):
+def ask_gemini(msg, ctx, lang, web=False):
     key = os.environ.get('GEMINI_API_KEY','')
     if not key:
         return None
     prompt = f"""You are Sannlas AI, Uganda marketplace assistant. Reply in same language as user ({lang}: en/lg/sw/nyn/lus), short and helpful.
-Use ONLY facts below. Never invent prices, steps or products. If facts empty, say you don't have that information yet and suggest searching homepage or contacting support.
+Use ONLY facts below. Never invent prices, steps or products. If facts empty, say you don't have that information yet and suggest searching homepage or contacting support.If web search results are available, use them only for outside-Uganda-market, trending, news or competitor questions, name the source, and Sannlas FACTS always win over web.
 If private=true, refuse: that's private information, you can't give it.
 Plain text only, no markdown ** or #. If products in facts, write only short intro like Here are shoes in Kampala, product cards below show names and prices, do not list them in text.
 If facts contain budget result No matching product under budget, say clearly: No matching product under UGX budget, closest options are above budget, cards below show closest. Never say you don't have information when facts contain products or budget result.
@@ -185,7 +185,7 @@ USER: {msg}"""
         r = requests.post(
             "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
             headers={"x-goog-api-key": key, "Content-Type": "application/json"},
-            json={"contents":[{"parts":[{"text":prompt}]}]},
+            json={"contents":[{"parts":[{"text":prompt}]}], **({"tools":[{"google_search":{}}]} if web else {})},
             timeout=20)
         print("Gemini status", r.status_code)
         if r.status_code != 200:
@@ -213,7 +213,8 @@ def ai_chat():
         max_price = parse_price(ml)
         location = "Kawempe" if 'kawempe' in ml else "Kampala" if 'kampala' in ml else ""
         ctx = brain_context(msg, user_email=session.get('email'))
-        ai_reply = ask_gemini(msg, ctx, lang)
+        web = (not ctx.get('private')) and any(w in ml for w in ['market price','trending','latest news','news today','outside sannlas','jumia','jiji','competitor','what is happening','price in uganda','prices in uganda'])
+        ai_reply = ask_gemini(msg, ctx, lang, web=web)
         if ai_reply:
             return jsonify({'reply': ai_reply, 'products': ctx.get('products', []), 'detected_lang': lang})
         ans = find_brain_answer(msg)
