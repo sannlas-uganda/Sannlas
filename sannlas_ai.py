@@ -190,7 +190,8 @@ USER: {msg}"""
             timeout=20)
         print("Gemini status", r.status_code)
         if r.status_code != 200:
-            print(r.text[:300]); return None
+            print(r.text[:300])
+        return ask_gemini(msg, ctx, lang, web=False) if web else None
         return r.json()["candidates"][0]["content"]["parts"][0]["text"].strip()
     except Exception as e:
         print("Gemini error", e); return None
