@@ -212,7 +212,7 @@ def ai_chat():
         # ===== ONE BRAIN - CHECK ADMIN + STATIC FIRST =====
         max_price = parse_price(ml)
         location = "Kawempe" if 'kawempe' in ml else "Kampala" if 'kampala' in ml else ""
-        ctx = brain_context(msg, user_email=session.get('email') or data.get('email'))
+        ctx = brain_context(msg, user_email=session.get('email'))
         ai_reply = ask_gemini(msg, ctx, lang)
         if ai_reply:
             return jsonify({'reply': ai_reply, 'products': ctx.get('products', []), 'detected_lang': lang})
