@@ -182,16 +182,16 @@ If facts contain greeting=true, greet warmly and ask what they want to buy.
 {"WEB MODE: You MUST use Google Search for this question. Answer from search results, name source. Ignore llms.txt sections that do not answer question." if web else ""}
 FACTS: {json.dumps(ctx, ensure_ascii=False)[:6000]}
 USER: {msg}"""
-    try:
+        try:
         r = requests.post(
             "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
             headers={"x-goog-api-key": key, "Content-Type": "application/json"},
             json={"contents":[{"parts":[{"text":prompt}]}], **({"tools":[{"google_search":{}}]} if web else {})},
             timeout=20)
         print("Gemini status", r.status_code)
-    if r.status_code != 200:
-        print(r.text[:300])
-        return ask_gemini(msg, ctx, lang, web=False) if web else None
+        if r.status_code != 200:
+            print(r.text[:300])
+            return ask_gemini(msg, ctx, lang, web=False) if web else None
         return r.json()["candidates"][0]["content"]["parts"][0]["text"].strip()
     except Exception as e:
         print("Gemini error", e); return None
