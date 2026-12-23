@@ -169,7 +169,7 @@ def parse_price(text):
         return int(m2.group(1)) * 1000
     return None
 
-def ask_gemini(msg, ctx, lang, web=False):
+def ask_gemini(msg, ctx, lang, web=False, history=None):
     key = os.environ.get('GEMINI_API_KEY','')
     if not key:
         return None
@@ -180,6 +180,7 @@ Plain text only, no markdown ** or #. If products in facts, write only short int
 If facts contain budget result No matching product under budget, say clearly: No matching product under UGX budget, closest options are above budget, cards below show closest. Never say you don't have information when facts contain products or budget result.
 If facts contain greeting=true, greet warmly and ask what they want to buy.
 {"WEB MODE: You MUST use Google Search for this question. Answer from search results, name source. Ignore llms.txt sections that do not answer question." if web else ""}
+HISTORY (previous messages, use for follow-ups like cheapest one, what about Kawempe): {json.dumps((history or [])[-6:], ensure_ascii=False)[:2000]}
 FACTS: {json.dumps(ctx, ensure_ascii=False)[:6000]}
 USER: {msg}"""
     try:
@@ -214,9 +215,13 @@ def ai_chat():
         # ===== ONE BRAIN - CHECK ADMIN + STATIC FIRST =====
         max_price = parse_price(ml)
         location = "Kawempe" if 'kawempe' in ml else "Kampala" if 'kampala' in ml else ""
-        ctx = brain_context(msg, user_email=session.get('email'))
+        history = data.get('history') or []
+        prev_users = [h.get('content','') for h in history if isinstance(h,dict) and h.get('role')=='user' and h.get('content','').strip().lower() != ml]
+        follow = any(w in ml for w in ['cheapest one','that one','what about','and ','those','them','it','cheaper','same']) or len(ml.split()) <= 4
+        effective = (prev_users[-1] + ' ' + msg) if (prev_users and follow) else msg
+        ctx = brain_context(effective, user_email=session.get('email'))
         web = False
-        ai_reply = ask_gemini(msg, ctx, lang, web=web)
+        ai_reply = ask_gemini(msg, ctx, lang, web=web, history=history)
         print("CTX", ctx)
         print("AI_REPLY", ai_reply)
         if ai_reply:
