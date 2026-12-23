@@ -2,7 +2,7 @@
 from flask import Blueprint, request, jsonify, session
 import os, json, re
 from sannlas_brain import search_brain, find_brain_answer, get_live_products, brain_context
-import requests
+import requests 
 
 ai_bp = Blueprint('sannlas_ai', __name__)
 
