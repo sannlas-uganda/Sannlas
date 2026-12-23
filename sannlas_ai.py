@@ -179,6 +179,7 @@ If private=true, refuse: that's private information, you can't give it.
 Plain text only, no markdown ** or #. If products in facts, write only short intro like Here are shoes in Kampala, product cards below show names and prices, do not list them in text.
 If facts contain budget result No matching product under budget, say clearly: No matching product under UGX budget, closest options are above budget, cards below show closest. Never say you don't have information when facts contain products or budget result.
 If facts contain greeting=true, greet warmly and ask what they want to buy.
+{"WEB MODE: You MUST use Google Search for this question. Answer from search results, name source. Ignore llms.txt sections that do not answer question." if web else ""}
 FACTS: {json.dumps(ctx, ensure_ascii=False)[:6000]}
 USER: {msg}"""
     try:
@@ -213,7 +214,7 @@ def ai_chat():
         max_price = parse_price(ml)
         location = "Kawempe" if 'kawempe' in ml else "Kampala" if 'kampala' in ml else ""
         ctx = brain_context(msg, user_email=session.get('email'))
-        web = (not ctx.get('private')) and any(w in ml for w in ['market price','trending','latest news','news today','outside sannlas','jumia','jiji','competitor','what is happening','price in uganda','prices in uganda'])
+        web = (not ctx.get('private')) and any(w in ml for w in ['market price','trending','latest news','news today','outside sannlas','jumia','jiji','competitor','what is happening','price in uganda','prices in uganda','president','uganda market','who is the','weather'])
         ai_reply = ask_gemini(msg, ctx, lang, web=web)
         if ai_reply:
             return jsonify({'reply': ai_reply, 'products': ctx.get('products', []), 'detected_lang': lang})
