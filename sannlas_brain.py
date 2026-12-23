@@ -444,7 +444,7 @@ def brain_context(query, user_email=None):
             facts.append({"source":"static_knowledge","topic":item["key"],"fact":item["answer"]})
 
     budget = parse_budget(q)
-    blocked = any(w in q for w in ['how many','package','coin','password','announcement','thank','hello','oli otya','webale','asante']) or q.strip(' ?.!') in ('hi','ok','okay','bye')
+    blocked = any(w in q for w in ['how many','package','coin','password','announcement','thank','hello','oli otya','webale','asante','order']) or q.strip(' ?.!') in ('hi','ok','okay','bye')
     products = [] if blocked else search_brain(query, max_price=budget).get("products", [])
     if budget and not products and not blocked:
         closest = sorted(search_brain(query).get("products", []), key=lambda p: int(float(str(p.get('price',0)).replace(',','') or 0)))[:3]
