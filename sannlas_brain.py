@@ -361,7 +361,26 @@ def parse_budget(q):
     if m.group(2):
         n *= 1000
     return n if n >= 1000 else None
-def brain_context(query):
+def orders_fact(user_email):
+    if not user_email:
+        return {"source":"orders","login_required":True,"message":"Login first to see your orders, then ask again."}
+    mine = []
+    for key in ('orders.json','orders_v2.json'):
+        try:
+            conn = get_conn(); cur = conn.cursor()
+            cur.execute("SELECT data FROM kv_store WHERE key=%s LIMIT 1", (key,))
+            row = cur.fetchone(); cur.close(); conn.close()
+            d = json.loads(row[0]) if row and isinstance(row[0], str) else (row[0] if row else [])
+            for o in d if isinstance(d, list) else []:
+                if not isinstance(o, dict):
+                    continue
+                emails = [str(o.get(k,'')).lower() for k in ('buyer_email','customer_email','email','user_email','seller_email','seller')]
+                if user_email.lower() in emails:
+                    mine.append({"id":str(o.get('id') or o.get('order_id') or '')[-8:],"product":clean(o.get('product_name') or o.get('product') or o.get('name') or o.get('title')),"status":clean(o.get('status') or 'pending'),"total_ugx":o.get('total') or o.get('amount'),"role":"seller" if user_email.lower() in emails[4:] else "buyer"})
+        except Exception:
+            pass
+    return {"source":"orders","total_my_orders":len(mine),"latest_orders":mine[-5:]}
+def brain_context(query, user_email=None):
     q = query.lower().strip()
     if any(w in q for w in ['password','otp','reset code','nin','token','secret','phone number of','email of','address of','profit','withdraw','kassag member','kassag payment','chat of','messages of']):
         return {"private": True, "facts": [], "products": []}
@@ -404,6 +423,9 @@ def brain_context(query):
         rf = reels_fact()
         if rf:
             facts.append(rf)
+
+    if any(w in q for w in ['my order','my orders','where is my order','order status','track my order']):
+        facts.append(orders_fact(user_email))
 
     facts.extend(llms_facts(q))
     # Admin knowledge = your taught facts, top matches only
