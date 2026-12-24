@@ -397,9 +397,10 @@ def ai_chat():
             if _interest:
                 ctx['products'] = sorted(search_brain(_interest).get('products', []), key=lambda p: int(float(str(p.get('price',0)).replace(',','') or 0)))[:6]
                 ctx['closest_above_budget'] = True
-            for _f in ctx.get('facts', []):
+        for _f in ctx.get('facts', []):
             if isinstance(_f, dict) and _f.get('source_name') and _f.get('verified_at') and _f.get('answer'):
-                return jsonify({'reply': f"{_f['answer']} Source: {_f['source_name']}, verified {_f['verified_at']}.", 'products': [], 'detected_lang': lang})web = any(w in ml for w in ['news','trending','today','latest','current','weather','dollar','dolar','exchange','jumia','jiji','competitor','now','who is','president','inflation','fuel price','maize price','price in uganda','hospital','school','university','job','vacancy','tender','ura','bank of uganda','ministry','law in uganda','register a company','tax','scholarship','football','match','hotel','national park','supplier','wholesale','import','customs','exchange rate'])
+                return jsonify({'reply': f"{_f['answer']} Source: {_f['source_name']}, verified {_f['verified_at']}.", 'products': [], 'detected_lang': lang})
+        web = any(w in ml for w in ['news','trending','today','latest','current','weather','dollar','exchange','now','who is','president','tax','ura','ministry','hospital','university','job','tender','football','hotel','supplier','wholesale','import','customs'])
         if web:
             ctx['web_results'] = web_facts(ml)
         wr = ctx.get('web_results') or {}
