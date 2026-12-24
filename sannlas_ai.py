@@ -311,7 +311,9 @@ def _kv_set(key, value):
     cur.execute("INSERT INTO kv_store(key,data) VALUES(%s,%s) ON CONFLICT(key) DO UPDATE SET data=EXCLUDED.data",(key,json.dumps(value)))
     conn.commit(); cur.close(); conn.close()
 def _is_admin():
-    return session.get('email') and session.get('email')==os.environ.get('ADMIN_EMAIL')
+    admin = (os.environ.get('ADMIN_EMAIL') or '').strip().lower()
+    candidates = [session.get('email'), session.get('user_email'), session.get('user'), session.get('username')]
+    return bool(admin) and any(str(c).strip().lower() == admin for c in candidates if c)
 @ai_bp.route('/api/ai/admin/candidates')
 def admin_candidates():
     if not _is_admin(): return jsonify({'error':'admin only'}),403
