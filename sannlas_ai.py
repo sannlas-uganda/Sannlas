@@ -261,6 +261,9 @@ def ai_chat():
         prev_users = [h.get('content','') for h in history if isinstance(h,dict) and h.get('role')=='user' and h.get('content','').strip().lower() != ml]
         follow = any(w in ml for w in ['cheapest one','that one','what about','and ','those','them','it','cheaper','same']) or len(ml.split()) <= 4
         effective = (prev_users[-1] + ' ' + msg) if (prev_users and follow) else msg
+        _mem = load_memory(session.get('email'))
+        if 'recommend' in ml and _mem.get('interest'):
+        effective = f"{_mem['interest']} under {_mem.get('budget', 80000)} in {_mem.get('location', 'Kampala')}"
         ctx = brain_context(effective, user_email=session.get('email'))
         email = session.get('email')
         mem = load_memory(email)
