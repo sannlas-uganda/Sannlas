@@ -208,6 +208,14 @@ def web_facts(ml):
             x = requests.get('https://news.google.com/rss/search?q=Uganda&hl=en-UG&gl=UG&ceid=UG:en', timeout=8).text
             items = ET.fromstring(x).findall('.//item')[:5]
             return {'source':'Google News Uganda','headlines':[i.findtext('title') for i in items]}
+        if 'weather' in ml:
+            d = requests.get('https://api.open-meteo.com/v1/forecast?latitude=0.3476&longitude=32.5825&current=temperature_2m,weather_code&timezone=Africa%2FKampala', timeout=8).json()
+            return {'source':'Open-Meteo Kampala','temp_c':d['current']['temperature_2m'],'time':d['current']['time']}
+            import xml.etree.ElementTree as ET, urllib.parse
+            q = urllib.parse.quote(ml)
+            x = requests.get(f'https://news.google.com/rss/search?q={q}&hl=en-UG&gl=UG&ceid=UG:en', timeout=8).text
+            items = ET.fromstring(x).findall('.//item')[:5]
+            return {'source':'Google News','headlines':[i.findtext('title') for i in items]}    
     except Exception as e:
         print('web_facts error', e)
     return None
