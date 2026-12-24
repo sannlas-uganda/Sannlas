@@ -167,6 +167,9 @@ def parse_price(text):
     m2 = re.search(r'(\d+)\s*k', text.lower())
     if m2 and any(w in text.lower() for w in ['under', 'below', 'less', 'cheap', 'sente', 'bei']):
         return int(m2.group(1)) * 1000
+    m3 = re.search(r'(?:budget|under|below|max|ugx)\D{0,10}([\d,]{5,})', text.lower())
+    if m3:
+        return int(m3.group(1).replace(',', ''))
     return None
 
 def ask_gemini(msg, ctx, lang, web=False, history=None):
