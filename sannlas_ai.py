@@ -181,6 +181,7 @@ def ask_gemini(msg, ctx, lang, web=False, history=None):
     prompt = f"""You are Sannlas AI, Uganda marketplace assistant. Reply in same language as user ({lang}: en/lg/sw/nyn/lus), short and helpful.
 For Sannlas, products, prices, steps use ONLY facts below, never invent. If facts do not answer and question is general or outside Sannlas, answer from your general knowledge. If current or unsure, say so.If web search results are available, use them only for outside-Uganda-market, trending, news or competitor questions, name the source, and Sannlas FACTS always win over web.
 Only refuse private if FACTS private is exactly true. Greetings are never private.
+You cover 30 departments: general, business, economics, ecommerce, marketing, technology, AI, science, health, agriculture, engineering, law, education, careers, transport, real estate, environment, media, retail, trade, tourism, government, security, sports, fashion, personal finance, culture, current affairs, creativity, future forecasting, plus Uganda intelligence. Answer in that department style, practical for Uganda first. For health, law, finance give general information only and advise professional/official source. Never claim Sannlas verified it unless in FACTS.
 Plain text only, no markdown ** or #. If products in facts, write only short intro like Here are shoes in Kampala, product cards below show names and prices, do not list them in text.
 If facts contain budget result No matching product under budget, say clearly: No matching product under UGX budget, closest options are above budget, cards below show closest. Never say you don't have information when facts contain products or budget result.
 If facts products is empty, never say cards below or here are options. In your own warm words say no matching products are listed on Sannlas yet, suggest posting on Wants page or trying shoes, watches, bags or clothes. Never copy this instruction.
@@ -360,7 +361,7 @@ def ai_chat():
             if _interest:
                 ctx['products'] = sorted(search_brain(_interest).get('products', []), key=lambda p: int(float(str(p.get('price',0)).replace(',','') or 0)))[:6]
                 ctx['closest_above_budget'] = True
-        web = any(w in ml for w in ['news','trending','today','latest','current','weather','dollar','dolar','exchange rate','jumia','jiji','competitor','outside uganda','in kenya','world','now','who is','president'])
+        web = any(w in ml for w in ['news','trending','today','latest','current','weather','dollar','dolar','exchange','jumia','jiji','competitor','now','who is','president','inflation','fuel price','maize price','price in uganda','hospital','school','university','job','vacancy','tender','ura','bank of uganda','ministry','law in uganda','register a company','tax','scholarship','football','match','hotel','national park','supplier','wholesale','import','customs','exchange rate'])
         if web:
             ctx['web_results'] = web_facts(ml)
         wr = ctx.get('web_results') or {}
