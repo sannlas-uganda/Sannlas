@@ -697,3 +697,50 @@ def delete_expenditure(exp_id):
         return jsonify({'success':True})
     except Exception as e:
         return jsonify({'success':False, 'message': str(e)}), 500
+
+# --- AI REVIEW QUEUE ---
+@admin_bp.route('/admin/ai-review')
+@admin_required
+def admin_ai_review():
+    return """<html><head><meta name="viewport" content="width=device-width,initial-scale=1">
+    <style>body{font-family:Arial;background:#111;color:#fff;padding:15px}.card{background:#1e1e1e;padding:14px;margin:12px 0;border-radius:14px;border:1px solid #333}button{padding:10px 16px;border:0;border-radius:10px;font-weight:900;margin:6px 6px 0 0}.ok{background:#16a34a;color:#fff}.no{background:#dc2626;color:#fff}a{color:#facc15}small{color:#bbb}</style></head>
+    <body><h2>🧠 AI Review Queue</h2><p id="log"></p><div id="list">Loading...</div>
+    <script>
+    async function load(){let r=await fetch('/api/admin/ai/candidates');let d=await r.json();
+    document.getElementById('log').textContent='Last monitor: '+JSON.stringify(d.log||{});
+    document.getElementById('list').innerHTML=d.candidates.length?d.candidates.map(c=>`
+    <div class="card"><b>${c.title}</b><br><small>${c.source_name} | ${c.department} | ${c.collected_at}</small>
+    <p>${(c.summary_draft||'').slice(0,250)}</p><a href="${c.source_url}" target="_blank">Open source</a><br>
+    <button class="ok" onclick="act('${c.id}','approve')">Approve</button>
+    <button class="no" onclick="act('${c.id}','reject')">Reject</button></div>`).join(''):'<p>No pending candidates ✅</p>';}
+    async function act(id,a){await fetch('/api/admin/ai/candidate/'+id+'/'+a,{method:'POST'});load();}
+    load();
+    </script></body></html>"""
+
+@admin_bp.route('/api/admin/ai/candidates')
+@admin_required
+def admin_ai_candidates():
+    cands = load_db('ai_candidates.json', []) or []
+    return jsonify({'candidates':[c for c in cands if c.get('status')=='pending'],
+                    'log': load_db('ai_fetch_log.json', {}) or {}})
+
+@admin_bp.route('/api/admin/ai/candidate/<cid>/<action>', methods=['POST'])
+@admin_required
+def admin_ai_candidate_action(cid, action):
+    import datetime
+    cands = load_db('ai_candidates.json', []) or []
+    know = load_db('ai_knowledge.json', []) or []
+    for c in cands:
+        if c.get('id')==cid and c.get('status')=='pending':
+            c['status'] = 'approved' if action=='approve' else 'rejected'
+            if action=='approve':
+                today = datetime.date.today()
+                know.append({'question':c['title'],'answer':c['summary_draft'],
+                    'keywords':c['title'].lower().split()[:8],'department':c['department'],
+                    'source_name':c['source_name'],'source_url':c['source_url'],
+                    'verified_at':today.isoformat(),
+                    'expires_at':(today+datetime.timedelta(days=30)).isoformat(),
+                    'status':'approved'})
+    save_db('ai_candidates.json', cands)
+    save_db('ai_knowledge.json', know)
+    return jsonify({'success':True,'knowledge_count':len(know)})
