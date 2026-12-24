@@ -314,6 +314,9 @@ def _is_admin():
     admin = (os.environ.get('ADMIN_EMAIL') or '').strip().lower()
     candidates = [session.get('email'), session.get('user_email'), session.get('user'), session.get('username')]
     return bool(admin) and any(str(c).strip().lower() == admin for c in candidates if c)
+@ai_bp.route('/api/ai/admin/whoami')
+def admin_whoami():
+    return jsonify({'session_keys': list(session.keys()), 'session': {k: str(v)[:80] for k, v in session.items()}, 'admin_env_set': bool(os.environ.get('ADMIN_EMAIL'))})
 @ai_bp.route('/api/ai/admin/candidates')
 def admin_candidates():
     if not _is_admin(): return jsonify({'error':'admin only'}),403
