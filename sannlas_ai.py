@@ -315,9 +315,6 @@ def _is_admin():
     admin = (os.environ.get('ADMIN_EMAIL') or '').strip().lower()
     candidates = [session.get('email'), session.get('user_email'), session.get('user'), session.get('username')]
     return bool(admin) and any(str(c).strip().lower() == admin for c in candidates if c)
-@ai_bp.route('/api/ai/admin/whoami')
-def admin_whoami():
-    return jsonify({'session_keys': list(session.keys()), 'session': {k: str(v)[:80] for k, v in session.items()}, 'admin_env_set': bool(os.environ.get('ADMIN_EMAIL'))})
 @ai_bp.route('/api/ai/admin/candidates')
 def admin_candidates():
     if not _is_admin(): return jsonify({'error':'admin only'}),403
@@ -335,6 +332,24 @@ def admin_candidate_action(cid, action):
                 know.append({'question':c['title'],'answer':c['summary_draft'],'keywords':c['title'].lower().split()[:8],'department':c['department'],'source_name':c['source_name'],'source_url':c['source_url'],'verified_at':today.isoformat(),'expires_at':(today+datetime.timedelta(days=30)).isoformat(),'status':'approved'})
     _kv_set('ai_candidates.json',cands); _kv_set('ai_knowledge.json',know)
     return jsonify({'ok':True,'knowledge_count':len(know)})
+@ai_bp.route('/api/ai/admin/candidate/<cid>/edit', methods=['POST'])
+def admin_candidate_edit(cid):
+    if not _is_admin(): return jsonify({'error':'admin only'}),403
+    d=request.get_json(silent=True) or {}; cands=_kv('ai_candidates.json',[])
+    for c in cands:
+        if c.get('id')==cid and c.get('status')=='pending':
+            if d.get('title'): c['title']=str(d['title'])[:200]
+            if d.get('summary_draft'): c['summary_draft']=str(d['summary_draft'])[:800]
+            if d.get('department'): c['department']=str(d['department'])[:50]
+    _kv_set('ai_candidates.json',cands); return jsonify({'ok':True})
+@ai_bp.route('/api/ai/feedback', methods=['POST'])
+def ai_feedback():
+    import time
+    d=request.get_json(silent=True) or {}; msg=str(d.get('message',''))[:300]
+    if not msg: return jsonify({'ok':False}),400
+    cands=_kv('ai_candidates.json',[])
+    cands.append({'id':f"fb{int(time.time())}",'title':msg,'summary_draft':str(d.get('reply',''))[:800],'department':'feedback','source_name':'User feedback','source_url':'','status':'pending'})
+    _kv_set('ai_candidates.json',cands); return jsonify({'ok':True})
 @ai_bp.route('/api/ai/chat', methods=['POST', 'OPTIONS', 'GET'])
 def ai_chat():
     if request.method == 'GET':
