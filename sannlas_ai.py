@@ -242,6 +242,62 @@ def save_memory(email, mem):
         conn.commit(); cur.close(); conn.close()
     except Exception as e: print('memory error', e)
 
+def handle_remaining(msg, ml, email, mem, lang, history):
+    # Phase 5: explicit memory
+    m = re.search(r'my name is ([a-z ]+)', ml)
+    if m:
+        mem['name'] = m.group(1).strip().title(); save_memory(email, mem)
+        return f"Saved Boss, I will remember your name is {mem['name']}."
+    m = re.search(r'i live in ([a-z ]+)', ml)
+    if m:
+        mem['location'] = m.group(1).strip().title(); save_memory(email, mem)
+        return f"Saved Boss, your location is {mem['location']}."
+    if 'what do you know about me' in ml:
+        return f"I remember Boss: name {mem.get('name','not set')}, interest {mem.get('interest','not set')}, budget UGX {mem.get('budget',0):,}, location {mem.get('location','not set')}, visits {mem.get('visits',0)}. Say forget me to delete it."
+    # Phase 6: Opportunity Engine
+    if any(w in ml for w in ['what should i sell','business idea','opportunity','make money','grow my shop','seller advice']):
+        from sannlas_brain import opportunity_fact
+        ctx = {'private': False, 'facts': [opportunity_fact()], 'products': []}
+        return ask_gemini(msg, ctx, lang, history=history) or "Data is still small Boss, check Wants page for buyer demand."
+    # Phase 9: Digital Twin of my shop
+    if any(w in ml for w in ['my shop twin','digital twin','analyse my shop','analyze my shop','how is my shop']):
+        if not email:
+            return "Login first Boss, then I can build your shop twin."
+        from sannlas_brain import get_live_products
+        mine = [p for p in get_live_products() if email.lower() in str(p).lower()]
+        if not mine:
+            return "I found no products linked to your email yet Boss. Post a product first, then ask again."
+        prices = []
+        for p in mine:
+            try: prices.append(int(float(str(p.get('price',0)).replace(',',''))))
+            except: pass
+        no_img = sum(1 for p in mine if not p.get('image'))
+        cats = {}
+        for p in mine: cats[str(p.get('category','uncategorised'))] = cats.get(str(p.get('category','uncategorised')),0)+1
+        avg = round(sum(prices)/len(prices)) if prices else 0
+        return (f"Your shop twin Boss: {len(mine)} products, categories {cats}, average price UGX {avg:,}, "
+                f"{no_img} without image. Fix missing images first, then ask: what should i sell, for growth ideas.")
+    # Phase 10: Safe Actions, draft only, never auto-publish
+    if ml.startswith('draft product'):
+        if not email:
+            return "Login first Boss, drafts are saved to your account."
+        draft = {'text': msg, 'status': 'draft', 'email': email}
+        mem['ai_draft'] = draft; save_memory(email, mem)
+        return f"Draft saved Boss, NOT published: {msg}. Say approve draft when ready, or delete draft."
+    if ml.strip() in ('approve draft','publish draft'):
+        d = mem.get('ai_draft')
+        if not d:
+            return "No draft saved Boss. Say: draft product shoes 50000 Kawempe"
+        d['status'] = 'approved'; mem['ai_draft'] = d; save_memory(email, mem)
+        return f"Approved Boss: {d['text']}. Now tap SELL and post it with a photo, I never publish without your photo and final tap."
+    if ml.strip() == 'delete draft':
+        mem.pop('ai_draft', None); save_memory(email, mem)
+        return "Draft deleted Boss."
+    if ml.strip() in ('my draft','show draft'):
+        d = mem.get('ai_draft')
+        return f"Your draft ({d['status']}): {d['text']}" if d else "No draft saved Boss."
+    return None
+
 @ai_bp.route('/api/ai/chat', methods=['POST', 'OPTIONS', 'GET'])
 def ai_chat():
     if request.method == 'GET':
@@ -272,6 +328,9 @@ def ai_chat():
             ctx['memory_recommendation'] = _mem
         email = session.get('email')
         mem = load_memory(email)
+        _r = handle_remaining(msg, ml, email, mem, lang, history)
+        if _r:
+            return jsonify({'reply': _r, 'products': [], 'detected_lang': lang})
         if 'forget me' in ml or 'delete my memory' in ml:
             save_memory(email, {})
             return jsonify({'reply':'Done Boss, I have forgotten your saved memory.','products':[],'detected_lang':lang})
