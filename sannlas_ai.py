@@ -303,7 +303,7 @@ def ai_chat():
         web = any(w in ml for w in ['news','trending','today','latest','current','weather','dollar','dolar','exchange rate','jumia','jiji','competitor','outside uganda','in kenya','world','now','who is','president'])
         if web:
             ctx['web_results'] = web_facts(ml)
-               wr = ctx.get('web_results') or {}
+        wr = ctx.get('web_results') or {}
         if wr.get('usd_ugx'):
             ai_reply = f"1 USD is about UGX {wr['usd_ugx']:,}. Source: {wr['source']}."
         elif wr.get('temp_c') is not None:
