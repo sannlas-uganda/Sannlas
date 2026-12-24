@@ -180,7 +180,7 @@ Plain text only, no markdown ** or #. If products in facts, write only short int
 If facts contain budget result No matching product under budget, say clearly: No matching product under UGX budget, closest options are above budget, cards below show closest. Never say you don't have information when facts contain products or budget result.
 If facts contain location_no_match=true, say: No matching product in requested_location yet, closest alternatives are in cards below, ask if delivery is okay. Never dead-end. Always format money with commas, example UGX 52,000.
 If facts contain greeting=true, greet warmly and ask what they want to buy.
-{"WEB MODE: You MUST use Google Search for this question. Answer from search results, name source. Ignore llms.txt sections that do not answer question." if web else ""}
+{"WEB MODE OVERRIDE: Ignore unsure rule. You MUST use Google Search now and give the actual result with source name. Never say unsure, never say check a bank. If search gives a rate, state it." if web else ""}
 HISTORY (previous messages, use for follow-ups like cheapest one, what about Kawempe): {json.dumps((history or [])[-6:], ensure_ascii=False)[:2000]}
 FACTS: {json.dumps(ctx, ensure_ascii=False)[:6000]}
 USER: {msg}"""
