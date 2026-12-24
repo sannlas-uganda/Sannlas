@@ -500,7 +500,7 @@ def brain_context(query, user_email=None):
     for item in get_live_admin_knowledge():
         score = sum(2 for w in str(item.get('question','')).lower().split() if len(w.strip('?.,!'))>2 and w.strip('?.,!') in q)
         score += sum(2 for kw in (item.get('keywords') or []) if str(kw).lower() in q)
-        if item.get('source_name') and item.get('verified_at'):
+        if item.get('source_name') and item.get('verified_at') and score >= 8:
             score += 10
         if score >= 4:
             import datetime
