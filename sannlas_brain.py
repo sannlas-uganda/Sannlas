@@ -501,7 +501,7 @@ def brain_context(query, user_email=None):
         score = sum(2 for w in str(item.get('question','')).lower().split() if len(w.strip('?.,!'))>2 and w.strip('?.,!') in q)
         score += sum(2 for kw in (item.get('keywords') or []) if str(kw).lower() in q)
         if item.get('source_name') and item.get('verified_at'):
-        score += 10
+            score += 10
         if score >= 4:
             import datetime
             if item.get('status','approved')!='approved': continue
