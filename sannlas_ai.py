@@ -198,6 +198,20 @@ USER: {msg}"""
     except Exception as e:
         print("Gemini error", e); return None
 
+def web_facts(ml):
+    try:
+        if any(w in ml for w in ['dollar','dolar','exchange']):
+            d = requests.get('https://open.er-api.com/v6/latest/USD', timeout=8).json()
+            return {'source':'ExchangeRate-API','usd_ugx':round(d['rates']['UGX']),'date':d.get('time_last_update_utc')}
+        if any(w in ml for w in ['news','trending','latest']):
+            import xml.etree.ElementTree as ET
+            x = requests.get('https://news.google.com/rss/search?q=Uganda&hl=en-UG&gl=UG&ceid=UG:en', timeout=8).text
+            items = ET.fromstring(x).findall('.//item')[:5]
+            return {'source':'Google News Uganda','headlines':[i.findtext('title') for i in items]}
+    except Exception as e:
+        print('web_facts error', e)
+    return None
+
 @ai_bp.route('/api/ai/chat', methods=['POST', 'OPTIONS', 'GET'])
 def ai_chat():
     if request.method == 'GET':
@@ -228,7 +242,9 @@ def ai_chat():
                 ctx['location_no_match'] = True
                 ctx['products'] = alt['products']
         web = any(w in ml for w in ['news','trending','today','latest','current','weather','dollar','dolar','exchange rate','jumia','jiji','competitor','outside uganda','in kenya','world','now','who is','president'])
-        ai_reply = ask_gemini(msg, ctx, lang, web=web, history=history)
+        if web:
+            ctx['web_results'] = web_facts(ml)
+        ai_reply = ask_gemini(msg, ctx, lang, web=False, history=history)
         print("CTX", ctx)
         print("AI_REPLY", ai_reply)
         if ai_reply:
