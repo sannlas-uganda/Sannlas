@@ -303,9 +303,17 @@ def ai_chat():
         web = any(w in ml for w in ['news','trending','today','latest','current','weather','dollar','dolar','exchange rate','jumia','jiji','competitor','outside uganda','in kenya','world','now','who is','president'])
         if web:
             ctx['web_results'] = web_facts(ml)
-        ai_reply = ask_gemini(msg, ctx, lang, web=bool(web and not ctx.get('web_results')), history=history)
-        if ai_reply and ctx.get('web_results'):
-            ai_reply += f" Source: {ctx['web_results'].get('source','web')}."
+               wr = ctx.get('web_results') or {}
+        if wr.get('usd_ugx'):
+            ai_reply = f"1 USD is about UGX {wr['usd_ugx']:,}. Source: {wr['source']}."
+        elif wr.get('temp_c') is not None:
+            ai_reply = f"Kampala is {wr['temp_c']}°C now. Source: {wr['source']}."
+        elif 'weather' in ml:
+            ai_reply = "I couldn't reach the weather service right now Boss, try again in a minute."
+        else:
+            ai_reply = ask_gemini(msg, ctx, lang, web=bool(web and not wr), history=history)
+            if ai_reply and wr.get('source') and wr['source'] not in ai_reply:
+                ai_reply += f" Source: {wr['source']}."
         print("CTX", ctx)
         print("AI_REPLY", ai_reply)
         if ai_reply:
