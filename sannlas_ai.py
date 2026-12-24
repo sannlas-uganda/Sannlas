@@ -298,7 +298,37 @@ def handle_remaining(msg, ml, email, mem, lang, history):
         d = mem.get('ai_draft')
         return f"Your draft ({d['status']}): {d['text']}" if d else "No draft saved Boss."
     return None
-
+def _kv(key, default):
+    try:
+        conn=get_conn(); cur=conn.cursor()
+        cur.execute("SELECT data FROM kv_store WHERE key=%s LIMIT 1",(key,))
+        row=cur.fetchone(); cur.close(); conn.close()
+        if not row: return default
+        d=row[0]; return json.loads(d) if isinstance(d,str) else d
+    except: return default
+def _kv_set(key, value):
+    conn=get_conn(); cur=conn.cursor()
+    cur.execute("INSERT INTO kv_store(key,data) VALUES(%s,%s) ON CONFLICT(key) DO UPDATE SET data=EXCLUDED.data",(key,json.dumps(value)))
+    conn.commit(); cur.close(); conn.close()
+def _is_admin():
+    return session.get('email') and session.get('email')==os.environ.get('ADMIN_EMAIL')
+@ai_bp.route('/api/ai/admin/candidates')
+def admin_candidates():
+    if not _is_admin(): return jsonify({'error':'admin only'}),403
+    return jsonify({'candidates':[c for c in _kv('ai_candidates.json',[]) if c.get('status')=='pending'],'log':_kv('ai_fetch_log.json',{})})
+@ai_bp.route('/api/ai/admin/candidate/<cid>/<action>', methods=['POST'])
+def admin_candidate_action(cid, action):
+    if not _is_admin(): return jsonify({'error':'admin only'}),403
+    import datetime
+    cands=_kv('ai_candidates.json',[]); know=_kv('ai_knowledge.json',[])
+    for c in cands:
+        if c.get('id')==cid and c.get('status')=='pending':
+            c['status']='approved' if action=='approve' else 'rejected'
+            if action=='approve':
+                today=datetime.date.today()
+                know.append({'question':c['title'],'answer':c['summary_draft'],'keywords':c['title'].lower().split()[:8],'department':c['department'],'source_name':c['source_name'],'source_url':c['source_url'],'verified_at':today.isoformat(),'expires_at':(today+datetime.timedelta(days=30)).isoformat(),'status':'approved'})
+    _kv_set('ai_candidates.json',cands); _kv_set('ai_knowledge.json',know)
+    return jsonify({'ok':True,'knowledge_count':len(know)})
 @ai_bp.route('/api/ai/chat', methods=['POST', 'OPTIONS', 'GET'])
 def ai_chat():
     if request.method == 'GET':
