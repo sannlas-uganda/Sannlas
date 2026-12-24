@@ -498,8 +498,9 @@ def brain_context(query, user_email=None):
     # Admin knowledge = your taught facts, top matches only
     scored = []
     for item in get_live_admin_knowledge():
-        score = sum(2 for w in str(item.get('question','')).lower().split() if len(w.strip('?.,!'))>2 and w.strip('?.,!') in q)
-        score += sum(2 for kw in (item.get('keywords') or []) if str(kw).lower() in q)
+        qw = {w.strip('?.,!') for w in q.split()}
+        score = sum(2 for w in str(item.get('question','')).lower().split() if len(w.strip('?.,!'))>2 and w.strip('?.,!') in qw)
+        score += sum(2 for kw in (item.get('keywords') or []) if len(str(kw))>2 and str(kw).lower() in qw)
         if item.get('source_name') and item.get('verified_at') and score >= 8:
             score += 10
         if score >= 4:
