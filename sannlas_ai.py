@@ -268,7 +268,7 @@ def ai_chat():
             save_memory(email, {})
             return jsonify({'reply':'Done Boss, I have forgotten your saved memory.','products':[],'detected_lang':lang})
         if 'remember about me' in ml:
-            if not mem:
+            if not mem.get('interest') and not mem.get('budget') and not mem.get('location'):
                 return jsonify({'reply':'I have no saved memory about you yet Boss. Tell me what you like, your location and budget.','products':[],'detected_lang':lang})
             return jsonify({'reply':f"I remember Boss: interest {mem.get('interest','not set')}, budget UGX {mem.get('budget',0):,}, location {mem.get('location','not set')}, visits {mem.get('visits',0)}. Say forget me to delete it.",'products':[],'detected_lang':lang})
         ctx['user_memory'] = mem
