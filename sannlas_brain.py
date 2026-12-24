@@ -502,7 +502,10 @@ def brain_context(query, user_email=None):
         score = sum(2 for w in str(item.get('question','')).lower().split() if len(w.strip('?.,!'))>2 and w.strip('?.,!') in q)
         score += sum(2 for kw in (item.get('keywords') or []) if str(kw).lower() in q)
         if score >= 4:
-            scored.append((score, {"source":"ai_knowledge.json","question":clean(item.get('question')),"answer":clean(item.get('answer'))}))
+            import datetime
+            if item.get('status','approved')!='approved': continue
+            if item.get('expires_at') and item['expires_at'] < datetime.date.today().isoformat(): continue
+            scored.append((score, {"source":item.get('source_name','ai_knowledge.json'),"source_url":item.get('source_url',''),"department":item.get('department',''),"verified_at":item.get('verified_at',''),"question":clean(item.get('question')),"answer":str(item.get('answer',''))[:800]}))
     facts.extend([f for _,f in sorted(scored, key=lambda x: x[0], reverse=True)[:3]])
 
     for item in BRAIN_KNOWLEDGE:
