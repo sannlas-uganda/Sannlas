@@ -105,6 +105,13 @@ input,textarea,select{width:100%;padding:12px;margin:8px 0;border:2px solid #FFD
 <button class="btn btn-orange" onclick="location.reload()">🔄 Refresh</button>
 <p id="crawlStatus" style="margin-top:10px;font-weight:bold"></p>
 </div>
+<div class="card" style="border-left-color:#059669;background:#ECFDF5">
+<h3>🧠 AI Review Queue</h3>
+<button class="btn btn-green" onclick="loadCands()">🔄 Load Pending</button>
+<button class="btn btn-black" onclick="toggleMonitor()">⏻ Monitor On/Off</button>
+<p id="candStatus"></p><div id="candList"></div>
+<h3>📡 Sources</h3><div id="srcList"></div>
+</div>
 
 <div class="card">
 <h3>➕ Add New Q&A</h3>
@@ -220,6 +227,25 @@ function filterQA(){
   });
   document.getElementById('showCount').innerText = count;
 }
+async function loadCands(){
+ let d=await (await fetch('/api/ai/admin/candidates')).json();
+ document.getElementById('candStatus').innerText='Pending: '+(d.candidates||[]).length+' | Last run: '+JSON.stringify(d.log||{});
+ document.getElementById('candList').innerHTML=(d.candidates||[]).map(c=>`<div class="card"><b>${c.title}</b><p>${c.summary_draft||''}</p><small>${c.source_name} | ${c.department}</small><br>
+ <button class="btn btn-green" onclick="candAct('${c.id}','approve')">✅ Approve</button>
+ <button class="btn btn-blue" onclick="candEdit('${c.id}')">✏️ Edit</button>
+ <button class="btn btn-red" onclick="candAct('${c.id}','reject')">❌ Reject</button></div>`).join('')||'No pending';
+ let s=await (await fetch('/api/admin/ai-sources')).json();
+ document.getElementById('srcList').innerHTML=s.map(x=>`<p>${x.enabled?'🟢':'🔴'} ${x.name} <button class="btn btn-black" onclick="srcToggle('${x.id}')">${x.enabled?'Disable':'Enable'}</button></p>`).join('');
+}
+async function candAct(id,a){await fetch(`/api/ai/admin/candidate/${id}/${a}`,{method:'POST'});loadCands();}
+async function candEdit(id){
+ let title=prompt('Title'); if(!title)return;
+ let summary_draft=prompt('Summary'); if(!summary_draft)return;
+ await fetch(`/api/ai/admin/candidate/${id}/edit`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({title,summary_draft})});loadCands();
+}
+async function srcToggle(id){await fetch('/api/admin/ai-sources/'+id,{method:'POST'});loadCands();}
+async function toggleMonitor(){let d=await (await fetch('/api/admin/ai-monitor/toggle',{method:'POST'})).json();alert('Monitor enabled: '+d.enabled);}
+loadCands();
 </script>
 </body>
 </html>
@@ -278,3 +304,23 @@ def delete_knowledge(qid):
 def init_knowledge():
     # Keep empty - use crawler auto
     return jsonify({'message': 'Use /api/admin/crawl/auto to load Q&A'})
+
+def kv(key,default):
+    try:
+        conn=get_conn();cur=conn.cursor();cur.execute("SELECT data FROM kv_store WHERE key=%s",(key,));row=cur.fetchone();cur.close();conn.close()
+        if not row:return default
+        d=row[0];return json.loads(d) if isinstance(d,str) else d
+    except:return default
+def kv_set(key,val):
+    conn=get_conn();cur=conn.cursor();cur.execute("INSERT INTO kv_store(key,data) VALUES(%s,%s) ON CONFLICT(key) DO UPDATE SET data=EXCLUDED.data",(key,json.dumps(val)));conn.commit();cur.close();conn.close()
+@admin_ai_bp.route('/api/admin/ai-sources')
+def ai_sources(): return jsonify(kv('ai_sources.json',[]))
+@admin_ai_bp.route('/api/admin/ai-sources/<sid>',methods=['POST'])
+def ai_source_toggle(sid):
+    src=kv('ai_sources.json',[])
+    for s in src:
+        if s.get('id')==sid:s['enabled']=not s.get('enabled',True)
+    kv_set('ai_sources.json',src);return jsonify({'ok':True})
+@admin_ai_bp.route('/api/admin/ai-monitor/toggle',methods=['POST'])
+def ai_monitor_toggle():
+    v=not kv('ai_monitor_enabled.json',True);kv_set('ai_monitor_enabled.json',v);return jsonify({'enabled':v})
