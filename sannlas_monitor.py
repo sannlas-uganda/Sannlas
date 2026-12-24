@@ -25,20 +25,32 @@ DEFAULT_SOURCES=[
  {"id":"ubos","name":"UBOS","department":"economics","type":"page","url":"https://www.ubos.org","enabled":True},
  {"id":"ura","name":"URA","department":"law_governance","type":"page","url":"https://ura.go.ug","enabled":True},
  {"id":"maif","name":"Ministry of Agriculture","department":"agriculture","type":"page","url":"https://www.agriculture.go.ug","enabled":True},
+ {"id":"gn_business","name":"Google News Business Uganda","department":"business","type":"rss","url":"https://news.google.com/rss/search?q=Uganda+business+OR+trade+OR+market&hl=en-UG&gl=UG&ceid=UG:en","enabled":True},
+ {"id":"gn_agriculture","name":"Google News Agriculture Uganda","department":"agriculture","type":"rss","url":"https://news.google.com/rss/search?q=Uganda+agriculture+OR+coffee+OR+maize&hl=en-UG&gl=UG&ceid=UG:en","enabled":True},
+ {"id":"gn_health","name":"Google News Health Uganda","department":"health","type":"rss","url":"https://news.google.com/rss/search?q=Uganda+health+OR+hospital+OR+vaccine&hl=en-UG&gl=UG&ceid=UG:en","enabled":True},
+ {"id":"gn_education","name":"Google News Education Uganda","department":"education","type":"rss","url":"https://news.google.com/rss/search?q=Uganda+education+OR+university+OR+school&hl=en-UG&gl=UG&ceid=UG:en","enabled":True},
+ {"id":"gn_sports","name":"Google News Sports Uganda","department":"sports","type":"rss","url":"https://news.google.com/rss/search?q=Uganda+sports+OR+football&hl=en-UG&gl=UG&ceid=UG:en","enabled":True},
 ]
 def fetch(source):
-    r=requests.get(source['url'],timeout=10,headers={'User-Agent':'Mozilla/5.0 SannlasMonitor'})
+    r=requests.get(source['url'],timeout=(3,8),headers={'User-Agent':'Mozilla/5.0 SannlasMonitor'})
     r.raise_for_status()
     if source['type']=='rss':
         items=ET.fromstring(r.text).findall('.//item')[:10]
         return [{'title':i.findtext('title') or '','url':i.findtext('link') or source['url']} for i in items]
     import re
     title=re.search(r'<title[^>]*>(.*?)</title>',r.text,re.I|re.S)
-    text=re.sub(r'<[^>]+>',' ',r.text); text=' '.join(text.split())[:500]
+    body=re.sub(r'<(script|style|noscript)[^>]*>.*?</\1>',' ',r.text,flags=re.I|re.S)
+    text=re.sub(r'<[^>]+>',' ',body); text=' '.join(text.split())
+    text=' '.join(w for w in text.split() if not any(c in w for c in '{}();=<>'))[:500]
+    if len(text)<80: return []
     return [{'title':(title.group(1).strip() if title else source['name']),'url':source['url'],'snippet':text}]
 def main():
     today=datetime.date.today().isoformat()
-    sources=kv_get('ai_sources.json',[]) or DEFAULT_SOURCES
+    if kv_get('ai_monitor_enabled.json',True) is False:
+        print('Monitor disabled by kill switch'); return
+    saved={s['id']:s for s in kv_get('ai_sources.json',[]) if isinstance(s,dict)}
+    sources=[{**d,**saved.get(d['id'],{})} for d in DEFAULT_SOURCES]
+    sources+=[s for i,s in saved.items() if i not in {d['id'] for d in DEFAULT_SOURCES}]
     candidates=kv_get('ai_candidates.json',[])
     known={c.get('hash') for c in candidates}
     new=0; errors={}
