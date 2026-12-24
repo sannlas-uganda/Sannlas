@@ -264,6 +264,9 @@ def ai_chat():
         ctx = brain_context(effective, user_email=session.get('email'))
         email = session.get('email')
         mem = load_memory(email)
+        if 'forget me' in ml or 'delete my memory' in ml:
+            save_memory(email, {})
+            return jsonify({'reply':'Done Boss, I have forgotten your saved memory.','products':[],'detected_lang':lang})
         ctx['user_memory'] = mem
         mem.update({'lang':lang,'last_msg':msg,'visits':mem.get('visits',0)+1})
         if location: mem['location']=location
