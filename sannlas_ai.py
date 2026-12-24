@@ -263,7 +263,7 @@ def ai_chat():
         effective = (prev_users[-1] + ' ' + msg) if (prev_users and follow) else msg
         _mem = load_memory(session.get('email'))
         if 'recommend' in ml and _mem.get('interest'):
-        effective = f"{_mem['interest']} under {_mem.get('budget', 80000)} in {_mem.get('location', 'Kampala')}"
+            effective = f"{_mem['interest']} under {_mem.get('budget', 80000)//1000}k in {_mem.get('location', 'Kampala')}"
         ctx = brain_context(effective, user_email=session.get('email'))
         email = session.get('email')
         mem = load_memory(email)
