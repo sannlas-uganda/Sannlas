@@ -295,6 +295,13 @@ def ai_chat():
                 ctx['requested_location'] = location
                 ctx['location_no_match'] = True
                 ctx['products'] = alt['products']
+        if not ctx.get('products') and (max_price or 'recommend' in ml):
+            _interest = mem.get('interest','')
+            for p in ['shoes','phones','watches','bags','groceries','clothes']:
+                if p in ml or p[:-1] in ml: _interest = p
+            if _interest:
+                ctx['products'] = load_products(search=_interest, limit=6)
+                ctx['closest_above_budget'] = True
         web = any(w in ml for w in ['news','trending','today','latest','current','weather','dollar','dolar','exchange rate','jumia','jiji','competitor','outside uganda','in kenya','world','now','who is','president'])
         if web:
             ctx['web_results'] = web_facts(ml)
