@@ -211,8 +211,9 @@ def web_facts(ml):
             d = requests.get('https://open.er-api.com/v6/latest/USD', timeout=8).json()
             return {'source':'ExchangeRate-API','usd_ugx':round(d['rates']['UGX']),'date':d.get('time_last_update_utc')}
         if 'weather' in ml:
-            d = requests.get('https://api.open-meteo.com/v1/forecast?latitude=0.3476&longitude=32.5825&current=temperature_2m,weather_code&timezone=Africa%2FKampala', timeout=8).json()
-            return {'source':'Open-Meteo Kampala','temp_c':d['current']['temperature_2m'],'time':d['current']['time']}
+            d = requests.get('https://wttr.in/Kampala?format=j1', timeout=8, headers={'User-Agent':'curl/8'}).json()
+            c = d['current_condition'][0]
+            return {'source':'wttr.in Kampala','temp_c':c['temp_C'],'condition':c['weatherDesc'][0]['value']}
         import xml.etree.ElementTree as ET, urllib.parse
         q = urllib.parse.quote('Uganda ' + ml if any(w in ml for w in ['news','trending','latest','president']) else ml)
         x = requests.get(f'https://news.google.com/rss/search?q={q}&hl=en-UG&gl=UG&ceid=UG:en', timeout=8).text
