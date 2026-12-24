@@ -277,6 +277,8 @@ def ai_chat():
             if not mem.get('interest') and not mem.get('budget') and not mem.get('location'):
                 return jsonify({'reply':'I have no saved memory about you yet Boss. Tell me what you like, your location and budget.','products':[],'detected_lang':lang})
             return jsonify({'reply':f"I remember Boss: interest {mem.get('interest','not set')}, budget UGX {mem.get('budget',0):,}, location {mem.get('location','not set')}, visits {mem.get('visits',0)}. Say forget me to delete it.",'products':[],'detected_lang':lang})
+        if ml in ['hi','hello','hey','oli otya','wasuze otya','habari'] and mem.get('interest'):
+            return jsonify({'reply':f"Welcome back Boss! Last time you were looking at {mem['interest']} under UGX {mem.get('budget',0):,} in {mem.get('location','Kampala')}. Say recommend and I will bring fresh options, or tell me something new.",'products':[],'detected_lang':lang})
         ctx['user_memory'] = mem
         mem.update({'lang':lang,'last_msg':msg,'visits':mem.get('visits',0)+1})
         if location: mem['location']=location
