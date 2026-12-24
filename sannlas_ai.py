@@ -227,7 +227,7 @@ def ai_chat():
                 ctx['requested_location'] = location
                 ctx['location_no_match'] = True
                 ctx['products'] = alt['products']
-        web = any(w in ml for w in ['news','trending','today','latest','current','weather','dollar rate','exchange rate','jumia','jiji','competitor','outside uganda','in kenya','world'])
+        web = any(w in ml for w in ['news','trending','today','latest','current','weather','dollar','dolar','exchange rate','jumia','jiji','competitor','outside uganda','in kenya','world','now','who is','president'])
         ai_reply = ask_gemini(msg, ctx, lang, web=web, history=history)
         print("CTX", ctx)
         print("AI_REPLY", ai_reply)
