@@ -300,9 +300,7 @@ def ai_chat():
             for p in ['shoes','phones','watches','bags','groceries','clothes']:
                 if p in ml or p[:-1] in ml: _interest = p
             if _interest:
-                _all = load_products(search=_interest, limit=30)
-                _keys = {'phones':['phone','iphone','samsung','tecno','infinix'],'shoes':['shoe','sneaker','boot'],'watches':['watch'],'bags':['bag','backpack'],'groceries':['royco','rice','flour'],'clothes':['shirt','dress']}.get(_interest, [_interest[:-1]])
-                ctx['products'] = [p for p in _all if any(k in str(p.get('name','')).lower() for k in _keys)][:6] or _all[:6]
+                ctx['products'] = sorted(search_brain(_interest).get('products', []), key=lambda p: int(float(str(p.get('price',0)).replace(',','') or 0)))[:6]
                 ctx['closest_above_budget'] = True
         web = any(w in ml for w in ['news','trending','today','latest','current','weather','dollar','dolar','exchange rate','jumia','jiji','competitor','outside uganda','in kenya','world','now','who is','president'])
         if web:
