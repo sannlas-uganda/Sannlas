@@ -495,7 +495,6 @@ def brain_context(query, user_email=None):
     if any(w in q for w in ['my order','my orders','where is my order','order status','track my order']):
         facts.append(orders_fact(user_email))
 
-    facts.extend(llms_facts(q))
     # Admin knowledge = your taught facts, top matches only
     scored = []
     for item in get_live_admin_knowledge():
@@ -505,8 +504,9 @@ def brain_context(query, user_email=None):
             import datetime
             if item.get('status','approved')!='approved': continue
             if item.get('expires_at') and item['expires_at'] < datetime.date.today().isoformat(): continue
-            scored.append((score, {"source":item.get('source_name','ai_knowledge.json'),"source_url":item.get('source_url',''),"department":item.get('department',''),"verified_at":item.get('verified_at',''),"question":clean(item.get('question')),"answer":str(item.get('answer',''))[:800]}))
+            scored.append((score, {"source_name":item.get('source_name','ai_knowledge.json'),"source_url":item.get('source_url',''),"department":item.get('department',''),"verified_at":item.get('verified_at',''),"question":clean(item.get('question')),"answer":str(item.get('answer',''))[:800]}))
     facts.extend([f for _,f in sorted(scored, key=lambda x: x[0], reverse=True)[:3]])
+    facts.extend(llms_facts(q))
 
     for item in BRAIN_KNOWLEDGE:
         if item["key"] == "what_is_sannlas" and q.strip(' ?') not in ("what is sannlas", "about sannlas", "who are you"):
