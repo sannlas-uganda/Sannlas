@@ -220,6 +220,25 @@ def web_facts(ml):
         print('web_facts error', e)
     return None
 
+def load_memory(email):
+    if not email: return {}
+    try:
+        conn=get_conn(); cur=conn.cursor()
+        cur.execute("SELECT data FROM kv_store WHERE key=%s LIMIT 1", (f'ai_memory_{email}',))
+        row=cur.fetchone(); cur.close(); conn.close()
+        if not row: return {}
+        d=row[0]
+        return json.loads(d) if isinstance(d,str) else d if isinstance(d,dict) else {}
+    except: return {}
+
+def save_memory(email, mem):
+    if not email: return
+    try:
+        conn=get_conn(); cur=conn.cursor()
+        cur.execute("INSERT INTO kv_store(key,data) VALUES(%s,%s) ON CONFLICT(key) DO UPDATE SET data=EXCLUDED.data", (f'ai_memory_{email}', json.dumps(mem)))
+        conn.commit(); cur.close(); conn.close()
+    except Exception as e: print('memory error', e)
+
 @ai_bp.route('/api/ai/chat', methods=['POST', 'OPTIONS', 'GET'])
 def ai_chat():
     if request.method == 'GET':
@@ -243,6 +262,15 @@ def ai_chat():
         follow = any(w in ml for w in ['cheapest one','that one','what about','and ','those','them','it','cheaper','same']) or len(ml.split()) <= 4
         effective = (prev_users[-1] + ' ' + msg) if (prev_users and follow) else msg
         ctx = brain_context(effective, user_email=session.get('email'))
+        email = session.get('email')
+        mem = load_memory(email)
+        ctx['user_memory'] = mem
+        mem.update({'lang':lang,'last_msg':msg,'visits':mem.get('visits',0)+1})
+        if location: mem['location']=location
+        if max_price: mem['budget']=max_price
+        for p in ['shoes','phones','watches','bags','groceries','clothes']:
+            if p in ml or p[:-1] in ml: mem['interest']=p
+        save_memory(email, mem)
         if location and not ctx.get('products'):
             alt = brain_context(prev_users[-1] if prev_users else effective.replace(location, ''), user_email=session.get('email'))
             if alt.get('products'):
