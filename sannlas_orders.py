@@ -858,3 +858,38 @@ def shop_subscription(slug):
     active=[p for p in prods if not p.get('is_hidden') and not p.get('hidden') and not p.get('archived')]
     return jsonify({'shop':{k:shop.get(k) for k in ['package','plan','subscription_status','status','subscription_start','start_date','created_at','subscription_expiry','expiry_date','expires_at','package_history','subscription_history','settings']},
       'payments':payments[:20],'active_products':len(active),'total_products':len(prods)})
+
+# ---------- CUSTOMERS ----------
+@orders_bp.route('/api/shop/<slug>/customers',methods=['GET','POST'])
+def shop_customers(slug):
+    email,shop=_shop_email(slug)
+    shops=load_db('shops.json',[])
+    target=None
+    for s in shops:
+        if clean_slug(s.get('shop_slug') or s.get('business_name') or s.get('name'))==clean_slug(slug):target=s;break
+    if request.method=='POST':
+        d=request.get_json() or {}
+        if target is not None:
+            meta=target.get('customer_meta') or {}
+            meta[str(d.get('key'))]={**(meta.get(str(d.get('key'))) or {}),'note':d.get('note'),'tag':d.get('tag'),'blocked':bool(d.get('blocked'))}
+            target['customer_meta']=meta;save_db('shops.json',shops)
+        return jsonify({'success':True,'message':'Customer saved'})
+    orders=[o for o in get_orders() if _my_order(o,email,slug)]
+    meta=(target or {}).get('customer_meta') or {}
+    cust={}
+    for o in orders:
+        key=str(o.get('buyer_phone') or o.get('buyer_email') or o.get('buyer_name') or 'unknown')
+        c=cust.setdefault(key,{'key':key,'name':o.get('buyer_name'),'phone':o.get('buyer_phone'),'email':o.get('buyer_email'),
+          'district':o.get('district'),'address':o.get('address'),'orders':0,'delivered':0,'cancelled':0,'spent':0,'last_order':None,'history':[]})
+        c['orders']+=1;st=str(o.get('status') or '').upper()
+        if st=='DELIVERED':c['delivered']+=1;c['spent']+=float(o.get('total') or 0)
+        if st=='CANCELLED':c['cancelled']+=1
+        c['last_order']=o.get('created_at') or c['last_order']
+        c['history'].append({'ref':o.get('tracking_id'),'total':o.get('total'),'status':st,'date':o.get('created_at'),
+          'items':[{'name':i.get('name'),'qty':i.get('qty') or i.get('quantity') or 1,'image':i.get('image')} for i in o.get('items',[])]})
+    out=[]
+    for k,c in cust.items():
+        c.update(meta.get(k) or {});out.append(c)
+    out.sort(key=lambda x:(x['spent'],x['orders']),reverse=True)
+    return jsonify({'customers':out,'total':len(out),'repeat':len([c for c in out if c['orders']>1]),
+      'new':len([c for c in out if c['orders']==1]),'revenue':sum(c['spent'] for c in out)})
