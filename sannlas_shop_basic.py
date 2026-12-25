@@ -63,7 +63,7 @@ HTML = r"""
 <div class="search"><input id="q" placeholder="🔍 Search in shop..." oninput="render()"><select id="sort" onchange="render()"><option value="">Sort by: Most Popular</option><option value="low">Price: Low to High</option><option value="high">Price: High to Low</option></select></div></div>
 
 <div id="loading" style="text-align:center;padding:40px">⏳ Loading...</div>
-<div class="layout"><div style="flex:1;min-width:0"><div id="panel" style="display:none;padding:12px 16px"></div><div class="grid" id="grid"></div><div class="grid" id="reels" style="display:none"></div></div><div class="side" id="side" style="display:none"></div></div>
+<div class="layout"><div style="flex:1;min-width:0"><div id="panel" style="display:none;padding:12px 16px"></div><div id="designExtra" style="padding:0 16px"></div><div class="grid" id="grid"></div><div class="grid" id="reels" style="display:none"></div></div><div class="side" id="side" style="display:none"></div></div>
 
 <script>
 let slug='__SLUG__',shop={},prods=[],ownerView=false;
@@ -86,7 +86,7 @@ async function load(){
  :`<button class="follow" id="followBtn" onclick="follow()">+ Follow</button><button class="msg" onclick="location.href='/chat?shop=${slug}'">💬 Message</button><a class="wa" href="https://wa.me/${phone}">WhatsApp</a><a class="call" href="tel:${shop.phone||''}">📞 Call</a>`;
  if(isOwner)$('owner').innerHTML=`<div class="owner">👑 BASIC OWNER <button onclick="location.href='/shop-packages'">⬆️ Upgrade / Renew</button> <button onclick="location.href='/sell?mode=form'">➕ Add Product</button></div>`;
  if(isOwner){let sd=$('side');sd.style.display='block';sd.innerHTML=`<h3>🏠 Seller Menu</h3><a href="#" onclick="ov();return false">🏠 Overview</a><a href="#" onclick="mp();return false">📦 My Products</a><a href="#" onclick="mr();return false">🎬 My Reels</a><a href="#" onclick="mo();return false">🛒 Orders</a><a href="#">👥 Customers</a><a href="/chat">💬 Messages</a><a href="#" onclick="ms(30);return false">📊 Statistics</a><a href="#" onclick="md();return false">🎨 Shop Design</a><a href="#">⚙️ Shop Settings</a><a href="/shop-packages">👑 Subscription</a>`}
- render();
+ render();applyDesign(isOwner);
  if(!isOwner){let vid=localStorage.getItem('sannlas_visitor')||Math.random().toString(36).slice(2);localStorage.setItem('sannlas_visitor',vid);
  fetch('/api/shop/'+slug+'/view',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({visitor_id:vid})}).catch(()=>{})}
  let s=await fetch('/api/shop/'+slug+'/stats').then(r=>r.json()).catch(()=>({}));
@@ -480,3 +480,24 @@ else{await navigator.clipboard.writeText(url);alert('🔗 Shop link copied')}}
 load();
 </script></body></html>
 """
+let catFilter='';
+function applyDesign(isOwner){
+let c=shop.theme_color||'#0066ff',banner=document.querySelector('.banner');
+banner.style.background=shop.banner?`url(${shop.banner}) center/cover`:`linear-gradient(100deg,${c} 45%,#38bdf8)`;
+if(shop.logo)$('avatar').innerHTML=`<img src="${shop.logo}">`;
+$('avatar').style.borderColor=c;
+$('avatar').style.borderRadius=shop.template=='Modern'?'24px':'50%';
+document.querySelector('.shopname').style.textAlign=shop.template=='Bold'?'center':'left';
+if(shop.template=='Bold')document.querySelector('.profile').style.textAlign='center';
+$('meta').innerHTML='📍 '+(shop.category||'Official Store')+(shop.subcategory?' • '+shop.subcategory:'')+' • '+(shop.location||'Kampala, Uganda')+'<br>'+(shop.description||'')+(shop.about?'<br>'+shop.about:'')+'<br>🕒 '+(shop.opening_days||'')+' '+(shop.opening_hours||'');
+if(!isOwner&&shop.show_contact===false)$('actions').style.display='none';
+document.querySelectorAll('.follow,.view').forEach(b=>b.style.background=c);
+let g=$('grid');
+g.style.gridTemplateColumns=shop.layout=='List'?'1fr':shop.layout=='Large Cards'?'repeat(auto-fit,minmax(280px,1fr))':'';
+let cats=[...new Set(prods.map(p=>p.category).filter(Boolean))];
+let feat=[...prods].sort((a,b)=>(b.sold||0)-(a.sold||0)).slice(0,4);
+$('designExtra').innerHTML=
+(shop.show_categories!==false&&cats.length?`<div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0"><button onclick="catFilter='';render();applyDesign(${isOwner})" style="padding:9px 14px;border-radius:20px;border:1px solid ${c};font-weight:900">All</button>${cats.map(x=>`<button onclick="catFilter='${x}';render();applyDesign(${isOwner})" style="padding:9px 14px;border-radius:20px;border:1px solid ${c};font-weight:900;${catFilter==x?`background:${c};color:#fff`:''}">${x}</button>`).join('')}</div>`:'')+
+(shop.show_featured!==false&&feat.length?`<h3>⭐ Featured Products</h3><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:12px">${feat.map(p=>`<a href="/product/${p.id||p._id}" style="background:#fff;border:1px solid #dbeafe;border-radius:12px;overflow:hidden;text-decoration:none;color:#111"><img src="${p.image||''}" style="width:100%;height:110px;object-fit:cover"><div style="padding:9px"><b>${p.name||p.title||''}</b><br>UGX ${Number(p.discount_price||p.price||0).toLocaleString()}</div></a>`).join('')}</div>`:'');
+}
+
