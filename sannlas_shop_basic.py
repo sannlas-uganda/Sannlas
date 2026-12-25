@@ -83,9 +83,9 @@ async function load(){
  ownerView=isOwner;
  let phone=(shop.phone||'').replace(/[^0-9]/g,'');
  $('actions').innerHTML=isOwner?`<button class="follow">👑 YOUR Shop</button><button class="msg" onclick="share()">↗️ Share</button>`
- :`<button class="follow" id="followBtn" onclick="follow()">+ Follow</button><button class="msg" onclick="location.href='/chat?shop=${slug}'">💬 Message</button><a class="wa" href="https://wa.me/${phone}">WhatsApp</a><a class="call" href="tel:${shop.phone||''}">📞 Call</a>`;
+ :`<button class="follow" id="followBtn" onclick="follow()">+ Follow</button><button class="msg" onclick="enquireShop()">💬 Message</button><a class="wa" href="https://wa.me/${phone}">WhatsApp</a><a class="call" href="tel:${shop.phone||''}">📞 Call</a>`;
  if(isOwner)$('owner').innerHTML=`<div class="owner">👑 BASIC OWNER <button onclick="location.href='/shop-packages'">⬆️ Upgrade / Renew</button> <button onclick="location.href='/sell?mode=form'">➕ Add Product</button></div>`;
- if(isOwner){let sd=$('side');sd.style.display='block';sd.innerHTML=`<h3>🏠 Seller Menu</h3><a href="#" onclick="ov();return false">🏠 Overview</a><a href="#" onclick="mp();return false">📦 My Products</a><a href="#" onclick="mr();return false">🎬 My Reels</a><a href="#" onclick="mo();return false">🛒 Orders</a><a href="#" onclick="mcust();return false">👥 Customers</a><a href="/chat">💬 Messages</a><a href="#" onclick="ms(30);return false">📊 Statistics</a><a href="#" onclick="md();return false">🎨 Shop Design</a><a href="#" onclick="mset();return false">⚙️ Shop Settings</a><a href="#" onclick="msub();return false">👑 Subscription</a>`}
+ if(isOwner){let sd=$('side');sd.style.display='block';sd.innerHTML=`<h3>🏠 Seller Menu</h3><a href="#" onclick="ov();return false">🏠 Overview</a><a href="#" onclick="mp();return false">📦 My Products</a><a href="#" onclick="mr();return false">🎬 My Reels</a><a href="#" onclick="mo();return false">🛒 Orders</a><a href="#" onclick="mcust();return false">👥 Customers</a><a href="#" id="msgLink" onclick="mmsg();return false">💬 Messages</a><a href="#" onclick="ms(30);return false">📊 Statistics</a><a href="#" onclick="md();return false">🎨 Shop Design</a><a href="#" onclick="mset();return false">⚙️ Shop Settings</a><a href="#" onclick="msub();return false">👑 Subscription</a>`}
  render();applyDesign(isOwner);
  if(!isOwner){let vid=localStorage.getItem('sannlas_visitor')||Math.random().toString(36).slice(2);localStorage.setItem('sannlas_visitor',vid);
  fetch('/api/shop/'+slug+'/view',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({visitor_id:vid})}).catch(()=>{})}
@@ -322,9 +322,28 @@ let url=location.origin+'/product/'+id;
 navigator.share?navigator.share({title:p.name||p.title||'Product',text:'Check this on SANNLAS',url}):(navigator.clipboard.writeText(url),alert('🔗 Product link copied!'))}
 function enquire(id){
 let p=prods.find(x=>String(x.id||x._id)==String(id))||{};
-let msg=encodeURIComponent('Hello, I am enquiring about: '+(p.name||p.title||'')+' '+location.origin+'/product/'+id);
-let phone=(shop.phone||'').replace(/[^0-9]/g,'');
-location.href=phone?'https://wa.me/'+phone+'?text='+msg:'/chat?shop='+slug+'&product='+id}
+msgForm(p)}
+function enquireShop(){msgForm(null)}
+function msgForm(p){
+$('grid').style.display='none';$('designExtra').style.display='none';$('reels').style.display='none';
+let panel=$('panel');panel.style.display='block';
+let me={};try{me=JSON.parse(localStorage.getItem('sannlas_user')||'{}')}catch(e){}
+window._msgProd=p;
+panel.innerHTML=`<button onclick="tab('p')" style="padding:10px 14px;border-radius:9px;font-weight:900">← Back</button>
+<h2>💬 ${p?'Ask about product':'Message shop'}</h2>
+${p?`<div style="display:flex;gap:12px;align-items:center;background:#fff;border:1px solid #dbeafe;border-radius:12px;padding:12px"><img src="${p.image||''}" style="width:70px;height:70px;object-fit:cover;border-radius:10px"><b>${p.name||p.title||''}</b></div>`:''}
+<input id="msgName" placeholder="Your name" value="${me.name||''}" style="width:100%;padding:12px;margin:8px 0;border:1px solid #dbeafe;border-radius:9px">
+<input id="msgPhone" placeholder="Phone / WhatsApp" value="${me.phone||''}" style="width:100%;padding:12px;margin:8px 0;border:1px solid #dbeafe;border-radius:9px">
+<input id="msgEmail" placeholder="Email (optional)" value="${me.email||''}" style="width:100%;padding:12px;margin:8px 0;border:1px solid #dbeafe;border-radius:9px">
+<textarea id="msgText" rows="4" placeholder="Write your question..." style="width:100%;padding:12px;margin:8px 0;border:1px solid #dbeafe;border-radius:9px"></textarea>
+<button onclick="sendMsg()" style="width:100%;background:#0066ff;color:#fff;border:none;padding:14px;border-radius:10px;font-weight:900">📩 Send Message</button>
+<p><a target="_blank" href="https://wa.me/${(shop.phone||'').replace(/[^0-9]/g,'')}">Or chat on WhatsApp</a></p>`}
+async function sendMsg(){
+let p=window._msgProd;
+let r=await fetch('/api/shop/'+slug+'/message',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
+name:$('msgName').value,phone:$('msgPhone').value,email:$('msgEmail').value,message:$('msgText').value,
+product_id:p?(p.id||p._id):null,product_name:p?(p.name||p.title):null,product_image:p?p.image:null})}).then(x=>x.json()).catch(()=>({}));
+alert(r.success?'✅ Message sent. Shop will reply soon.':'❌ '+(r.message||'Failed'));if(r.success)tab('p')}
 async function prodReels(id){
 let p=prods.find(x=>String(x.id||x._id)==String(id))||{};
 $('grid').style.display='none';$('designExtra').style.display='none';$('reels').style.display='none';
@@ -646,6 +665,51 @@ alert(r.success?'✅ Saved':'❌ Failed');if(r.success)mcust()}
 function custNote(key,i){let c=custList.find(x=>x.key==key);custSave({key,note:$('note_'+i).value,tag:c.tag||'',blocked:!!c.blocked})}
 function custTag(key,tag){let c=custList.find(x=>x.key==key);custSave({key,note:c.note||'',tag,blocked:!!c.blocked})}
 function custBlock(key,blocked){let c=custList.find(x=>x.key==key);custSave({key,note:c.note||'',tag:c.tag||'',blocked})}
+let convList=[],openConv=null;
+async function mmsg(){
+$('grid').style.display='none';$('designExtra').style.display='none';$('reels').style.display='none';
+let p=$('panel');p.style.display='block';p.innerHTML='⏳ Loading Messages...';
+let d=await fetch('/api/shop/'+slug+'/messages').then(r=>r.json()).catch(()=>({}));
+convList=d.conversations||[];
+if($('msgLink'))$('msgLink').innerText='💬 Messages'+(d.unread?' 🔴 '+d.unread:'');
+p.innerHTML=`<h2>💬 Messages ${d.unread?'🔴 '+d.unread+' unread':''}</h2>
+<p style="display:flex;gap:8px;flex-wrap:wrap"><input id="msgQ" placeholder="🔍 Search customer, phone, product..." oninput="msgDraw()" style="flex:1;padding:12px;border:1px solid #dbeafe;border-radius:9px">
+<select id="msgF" onchange="msgDraw()" style="padding:12px;border:1px solid #dbeafe;border-radius:9px">
+<option value="">All Conversations</option><option value="unread">Unread</option><option value="product">Product Questions</option><option value="shop">Shop Questions</option></select></p>
+<div id="convGrid" style="display:grid;gap:12px"></div>`;msgDraw()}
+function convUnread(c){return c.messages.filter(m=>m.sender=='customer'&&!m.read).length}
+function msgDraw(){
+let q=($('msgQ')?.value||'').toLowerCase(),f=$('msgF')?.value||'';
+let list=convList.filter(c=>{
+let txt=(c.name+' '+c.phone+' '+c.product_name+' '+c.messages.map(m=>m.text).join(' ')).toLowerCase();
+return txt.includes(q)&&(!f||(f=='unread'&&convUnread(c))||c.type==f)});
+$('convGrid').innerHTML=list.length?list.map(c=>{
+let last=c.messages[c.messages.length-1]||{},un=convUnread(c);
+return `<div style="background:#fff;border:${un?'2px solid #dc2626':'1px solid #dbeafe'};border-radius:14px;padding:16px">
+<div style="display:flex;justify-content:space-between;flex-wrap:wrap"><b>👤 ${c.name||'Customer'} ${un?'🔴 '+un+' unread':'✔ Read'}</b>
+<small>${last.at?new Date(last.at).toLocaleString():''}</small></div>
+<p>${c.type=='product'?`📦 Product question: <a href="/product/${c.product_id}">${c.product_name||''}</a>`:'🏪 Shop question'}<br>
+📞 ${c.phone||''} ${c.email?'• ✉️ '+c.email:''}</p>
+${c.product_image?`<img src="${c.product_image}" style="width:70px;height:70px;object-fit:cover;border-radius:10px">`:''}
+<div id="thread_${c.id}" style="display:${openConv==c.id?'block':'none'};margin-top:10px">
+${c.messages.map(m=>`<div style="text-align:${m.sender=='shop'?'right':'left'};margin:8px 0">
+<span style="display:inline-block;max-width:80%;padding:11px 14px;border-radius:14px;background:${m.sender=='shop'?'#0066ff':'#eef2ff'};color:${m.sender=='shop'?'#fff':'#111'}">
+${m.text}<br><small>${m.at?new Date(m.at).toLocaleString():''} ${m.sender=='shop'?'✔✔':m.read?'✔ Read':'● Unread'}</small></span></div>`).join('')}
+<p style="display:flex;gap:8px"><input id="reply_${c.id}" placeholder="Reply to customer..." style="flex:1;padding:12px;border:1px solid #dbeafe;border-radius:9px">
+<button onclick="replyMsg('${c.id}')" style="background:#0066ff;color:#fff;border:none;padding:12px 16px;border-radius:9px;font-weight:900">📩 Reply</button></p></div>
+<p style="display:flex;gap:8px;flex-wrap:wrap">
+<button onclick="openThread('${c.id}')" style="padding:11px 14px;border-radius:9px;font-weight:900">${openConv==c.id?'Close':'💬 View / Reply'}</button>
+<a target="_blank" href="https://wa.me/${String(c.phone||'').replace(/[^0-9]/g,'')}" style="background:#25D366;color:#fff;padding:11px 14px;border-radius:9px;font-weight:900;text-decoration:none">WhatsApp</a>
+<a href="tel:${c.phone||''}" style="background:#000;color:#fff;padding:11px 14px;border-radius:9px;font-weight:900;text-decoration:none">📞 Call</a></p>
+</div>`}).join(''):'<p>No messages yet. Customer enquiries will appear here.</p>'}
+async function openThread(id){
+openConv=openConv==id?null:id;
+if(openConv)await fetch('/api/shop/'+slug+'/messages',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,action:'read'})}).catch(()=>{});
+let c=convList.find(x=>x.id==id);if(c)c.messages.forEach(m=>m.read=true);msgDraw()}
+async function replyMsg(id){
+let text=$('reply_'+id).value;if(!text)return alert('Write reply');
+let r=await fetch('/api/shop/'+slug+'/messages',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,action:'reply',text})}).then(x=>x.json()).catch(()=>({}));
+if(r.success){openConv=id;mmsg()}else alert('❌ Failed')}
 load();
 </script></body></html>
 """
