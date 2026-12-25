@@ -374,7 +374,7 @@ p.innerHTML=`<h2>📊 Statistics</h2>
 <input type="date" id="msTo" style="padding:10px;border:1px solid #dbeafe;border-radius:9px">
 <button onclick="ms(0,$('msFrom').value,$('msTo').value)" style="background:#0066ff;color:#fff;border:none;padding:11px 16px;border-radius:9px;font-weight:900">Custom Range</button></p>
 <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px">
-${card('👁 TOTAL SHOP VIEWS',s.shop_views||0)}
+${card('👁 TOTAL SHOP VIEWS',s.shop_views||$('views').innerText||0)}
 ${card('👀 TOTAL PRODUCT VIEWS',s.product_views||0)}
 ${card('🛒 ORDERS RECEIVED',s.total_orders||0,'All time: '+(s.all_time_orders||0))}
 ${card('💬 CUSTOMER ENQUIRIES',s.enquiries||0,(s.unread_enquiries||0)+' unread')}
