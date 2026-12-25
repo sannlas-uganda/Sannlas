@@ -29,11 +29,11 @@ HTML = r"""
 .follow{background:#0066ff;color:#fff}.msg{background:#fff;color:#0066ff;border:2px solid #bfdbfe!important}
 .wa{background:#25D366;color:#fff}.call{background:#000;color:#fff}
 .owner{max-width:1200px;margin:10px auto;background:#dbeafe;border:2px solid #0066ff;border-radius:12px;padding:12px;text-align:center;font-weight:900}
-.toolbar{max-width:1200px;margin:auto;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 16px;flex-wrap:wrap}
+.toolbar{max-width:1200px;margin:0;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 16px;flex-wrap:wrap}
 .tabs{display:flex;gap:18px}.tabs button{border:none;background:none;font-weight:900;color:#777;padding:10px 2px}
 .tabs button.active{color:#0066ff;border-bottom:3px solid #0066ff}
 .search{display:flex;gap:8px}.search input,.search select{padding:10px;border:1px solid #dbeafe;border-radius:9px;background:#fff}
-.grid{max-width:1200px;margin:auto;display:grid;grid-template-columns:repeat(2,1fr);gap:14px;padding:12px 16px}
+.grid{max-width:1200px;margin:0;display:grid;grid-template-columns:repeat(2,1fr);gap:14px;padding:12px 16px}
 @media(min-width:900px){.grid{grid-template-columns:repeat(4,1fr)}}
 .card{background:#fff;border:1px solid #e5edf9;border-radius:14px;overflow:hidden;position:relative}
 .card img{width:100%;height:190px;object-fit:cover}.heart{position:absolute;top:10px;right:12px;font-size:20px;color:#888;cursor:pointer}
