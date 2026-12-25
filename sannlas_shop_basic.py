@@ -198,33 +198,35 @@ let r=await fetch('/api/shop/'+slug+'/product/'+id,{method:'POST',headers:{'Cont
 let x=await r.json();alert(x.success?'✅ Saved':x.message);if(x.success)mp()}
 let mrList=[],mrProds=[];
 async function mr(){$('grid').style.display='none';$('reels').style.display='none';let p=$('panel');p.style.display='block';p.innerHTML='⏳ Loading My Reels...';
-let d=await fetch('/api/shop/'+slug+'/my-reels').then(r=>r.json()).catch(()=>({}));
-mrList=d.reels||[];mrProds=d.products||[];mrRender()}
+mrList=await fetch('/api/sannlas/reels/user/'+slug).then(r=>r.json()).catch(()=>[]);
+if(!Array.isArray(mrList))mrList=[];
+mrProds=await fetch('/api/shop/'+slug+'/products').then(r=>r.json()).catch(()=>[]);
+if(!Array.isArray(mrProds))mrProds=mrProds.products||[];mrRender()}
 function mrCount(v){return Array.isArray(v)?v.length:Number(v||0)}
 function mrOpts(sel){return `<option value="">🔗 No linked product</option>`+mrProds.filter(p=>!p.archived).map(p=>`<option value="${p.id}" ${String(p.id)==String(sel)?'selected':''}>${p.name||''}</option>`).join('')}
 function mrRender(){
 let t=k=>mrList.reduce((a,r)=>a+mrCount(r[k]),0);
 $('panel').innerHTML=`<h2>🎬 My Reels (${mrList.length})</h2>
-<p style="font-weight:900">👁 ${t('views')} views • ❤️ ${t('likes')} • 💬 ${t('comments')} • ↗️ ${t('shares')} • 👆 ${t('clicks')} product clicks • 🛒 ${t('buy_clicks')} Buy Now</p>
+<p style="font-weight:900">👁 ${t('views')} views • ❤️ ${t('likes')} • 💬 ${t('comments_count')} • ↗️ ${t('shares')} • 👆 ${t('clicks')} product clicks • 🛒 ${t('buy_clicks')} Buy Now</p>
 <div style="background:#fff;border:2px solid #0066ff;border-radius:14px;padding:16px;margin:12px 0"><h3>➕ Upload New Reel</h3>
 <input id="mrFile" type="file" accept="video/mp4,video/quicktime,video/webm" style="width:100%;margin:8px 0">
 <input id="mrCap" placeholder="Caption..." style="width:100%;padding:11px;margin:6px 0;border:1px solid #dbeafe;border-radius:9px">
 <select id="mrProd" style="width:100%;padding:11px;margin:6px 0;border:1px solid #dbeafe;border-radius:9px">${mrOpts('')}</select>
-<button onclick="mrUpload()" style="background:#0066ff;color:#fff;border:none;padding:12px 18px;border-radius:9px;font-weight:900">⬆️ Upload for Moderation</button></div>
+<button onclick="location.href='/upload-reel'" style="background:#0066ff;color:#fff;border:none;padding:12px 18px;border-radius:9px;font-weight:900">⬆️ Upload for Moderation</button></div>
 <input id="mrQ" placeholder="🔍 Search reels..." oninput="mrDraw()" style="width:100%;padding:11px;border:1px solid #dbeafe;border-radius:9px">
 <div id="mrGrid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-top:12px"></div>`;mrDraw()}
 function mrDraw(){
 let q=($('mrQ')?.value||'').toLowerCase();
 let list=mrList.filter(r=>(r.caption||'').toLowerCase().includes(q)||(r.product_name||'').toLowerCase().includes(q));
-let badge=s=>({'approved':'🟢 Published','pending':'⏳ Moderation','hidden':'🙈 Hidden','rejected':'🔴 Rejected','archived_product':'📦 Product archived'}[s]||s||'⏳ Moderation');
+let badge=s=>({'published':'🟢 Published','pending_review':'⏳ Moderation','hidden':'🙈 Hidden','rejected':'🔴 Rejected'}[s]||s||'⏳ Moderation');
 $('mrGrid').innerHTML=list.length?list.map(r=>`<div style="background:#fff;border:1px solid #dbeafe;border-radius:14px;overflow:hidden">
 <video src="${r.video_url||r.video||r.url||''}" controls playsinline style="width:100%;height:300px;object-fit:cover;background:#000"></video>
-<div style="padding:12px"><b>${badge(r.status)}</b><br>${r.caption||''}<br>
-<small>🔗 ${r.product_name||'No product'}<br>👁 ${mrCount(r.views)} • ❤️ ${mrCount(r.likes)} • 💬 ${mrCount(r.comments)} • ↗️ ${mrCount(r.shares)}<br>👆 ${mrCount(r.clicks)} clicks • 🛒 ${mrCount(r.buy_clicks)} Buy Now</small>
+<div style="padding:12px"><b>${badge(r.is_hidden?'hidden':r.status)}</b><br>${r.caption||''}<br>
+<small>🔗 ${(mrProds.find(p=>String(p.id)==String(r.product_id))||{}).name||'No product'}<br>👁 ${mrCount(r.views)} • ❤️ ${mrCount(r.likes)} • 💬 ${mrCount(r.comments_count)} • ↗️ ${mrCount(r.shares)}<br>👆 ${mrCount(r.clicks)} clicks • 🛒 ${mrCount(r.buy_clicks)} Buy Now</small>
 <select id="link_${r.id}" style="width:100%;padding:9px;margin:8px 0;border:1px solid #dbeafe;border-radius:8px">${mrOpts(r.product_id)}</select>
 <p style="display:flex;gap:6px;flex-wrap:wrap">
 <button onclick="mrEdit('${r.id}')">✏️ Caption + Link</button>
-${r.status=='approved'?`<button onclick="mrAct('${r.id}','hide')">🙈 Hide</button>`:`<button onclick="mrAct('${r.id}','publish')" ${r.product_archived?'disabled':''}>📢 Publish</button>`}
+${r.status=='published'&&!r.is_hidden?`<button onclick="mrAct('${r.id}','hide')">🙈 Hide</button>`:`<button onclick="mrAct('${r.id}','publish')" ${r.product_archived?'disabled':''}>📢 Publish</button>`}
 <button onclick="if(confirm('Delete this reel?'))mrAct('${r.id}','delete')">🗑 Delete</button></p>
 ${r.product_id&&!r.product_archived?`<button onclick="mrBuy('${r.id}','${r.product_id}')" style="width:100%;background:#16a34a;color:#fff;border:none;padding:12px;border-radius:9px;font-weight:900">🛒 Buy Now</button>`:''}
 </div></div>`).join(''):'<p>No reels yet. Upload your first one above 👆</p>'}
@@ -234,15 +236,15 @@ let fd=new FormData();fd.append('video',f);fd.append('caption',$('mrCap').value)
 let r=await fetch('/api/shop/'+slug+'/reel/upload',{method:'POST',body:fd});let d=await r.json();
 alert(d.message||(d.success?'✅ Uploaded':'Failed'));if(d.success)mr()}
 async function mrAct(id,act){
-let r=await fetch('/api/shop/'+slug+'/reel/'+id,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:act})});
+let r=await fetch('/api/sannlas/reels/'+id+'/action',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:act,shop_slug:slug})});
 let d=await r.json();alert(d.message||(d.success?'✅ Done':'Failed'));if(d.success)mr()}
 async function mrEdit(id){
 let r=mrList.find(x=>String(x.id)==String(id));
 let cap=prompt('Edit caption:',r.caption||'');if(cap===null)return;
-let x=await fetch('/api/shop/'+slug+'/reel/'+id,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'edit',caption:cap,product_id:$('link_'+id).value})});
+let x=await fetch('/api/sannlas/reels/'+id+'/action',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'edit',shop_slug:slug,caption:cap,product_id:$('link_'+id).value})});
 let d=await x.json();alert(d.message||'✅ Saved');if(d.success)mr()}
 async function mrBuy(rid,pid){
-await fetch('/api/reel/'+rid+'/track',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({type:'buy'})}).catch(()=>{});
+await fetch('/api/sannlas/reels/'+rid+'/track',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({type:'buy'})}).catch(()=>{});
 location.href='/product/'+pid}
 load();
 </script></body></html>
