@@ -345,7 +345,7 @@ def products_page():
 def product_link(pid):
     ref = request.args.get('ref','')
     promo = request.args.get('promo','')
-        viewed = session.get('viewed_products', [])
+    viewed = session.get('viewed_products', [])
     if str(pid) not in viewed:
         increment_product_counter(pid, 'views')
         viewed.append(str(pid))
