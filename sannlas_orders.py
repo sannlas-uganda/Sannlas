@@ -637,3 +637,40 @@ def shop_order_status(slug,tid):
         send_to_email(o.get('buyer_email',''),f'📦 Order {new} - {tid}',f'Your order is now {new}',url='/my-orders')
     except:pass
     return jsonify({'success':True,'order':o})
+
+# ---------- ELIGIBLE REVIEWS 55 ----------
+@orders_bp.route('/api/product/<pid>/reviews')
+def product_reviews_api(pid):
+    rs=[r for r in load_db('reviews.json',[]) if str(r.get('product_id'))==str(pid)]
+    rs.sort(key=lambda x:x.get('timestamp',0),reverse=True)
+    avg=round(sum(int(r.get('rating') or 0) for r in rs)/len(rs),1) if rs else 0
+    return jsonify({'reviews':rs,'count':len(rs),'average':avg})
+
+@orders_bp.route('/api/product/<pid>/review',methods=['POST'])
+def product_review_create(pid):
+    d=request.get_json() or {}
+    email=(d.get('email') or '').lower().strip();phone=str(d.get('phone') or '').strip()
+    rating=int(d.get('rating') or 0);comment=(d.get('comment') or '').strip()
+    if rating<1 or rating>5:return jsonify({'success':False,'message':'Choose 1-5 stars'}),400
+    if not email and not phone:return jsonify({'success':False,'message':'Enter email or phone used to order'}),400
+    order=None
+    for o in get_orders():
+        if str(o.get('status','')).upper()!='DELIVERED':continue
+        if not ((email and (o.get('buyer_email') or '').lower()==email) or (phone and str(o.get('buyer_phone') or '')==phone)):continue
+        if any(str(i.get('product_id') or i.get('id'))==str(pid) for i in o.get('items',[])):
+            order=o;break
+    if not order:
+        return jsonify({'success':False,'message':'❌ Only customers with a Delivered order for this product can review'}),403
+    rs=load_db('reviews.json',[])
+    if any(str(r.get('product_id'))==str(pid) and r.get('order_id')==order.get('tracking_id') for r in rs):
+        return jsonify({'success':False,'message':'You already reviewed this order'}),400
+    r={'id':f"REV-{random.randint(100000,999999)}",'product_id':str(pid),'order_id':order.get('tracking_id'),
+       'buyer_name':d.get('name') or order.get('buyer_name'),'buyer_email':email,'buyer_phone':phone,
+       'rating':rating,'comment':comment,'verified':True,'created_at':datetime.now().isoformat(),'timestamp':int(time.time())}
+    rs.append(r);save_db('reviews.json',rs)
+    try:
+        conn=get_conn();cur=conn.cursor()
+        cur.execute("UPDATE products SET data=jsonb_set(data,'{reviews_count}',to_jsonb(COALESCE(NULLIF(data->>'reviews_count','')::int,0)+1)) WHERE (data->>'id')=%s",(str(pid),))
+        conn.commit();cur.close();conn.close()
+    except Exception as e:print('review count fail',e)
+    return jsonify({'success':True,'review':r,'message':'⭐ Review published. Thank you!'})
