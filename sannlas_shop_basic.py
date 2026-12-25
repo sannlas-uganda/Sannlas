@@ -84,7 +84,7 @@ async function load(){
  $('actions').innerHTML=isOwner?`<button class="follow">👑 YOUR Shop</button><button class="msg" onclick="share()">↗️ Share</button>`
  :`<button class="follow" id="followBtn" onclick="follow()">+ Follow</button><button class="msg" onclick="location.href='/chat?shop=${slug}'">💬 Message</button><a class="wa" href="https://wa.me/${phone}">WhatsApp</a><a class="call" href="tel:${shop.phone||''}">📞 Call</a>`;
  if(isOwner)$('owner').innerHTML=`<div class="owner">👑 BASIC OWNER <button onclick="location.href='/shop-packages'">⬆️ Upgrade / Renew</button> <button onclick="location.href='/sell?mode=form'">➕ Add Product</button></div>`;
- if(isOwner){let sd=$('side');sd.style.display='block';sd.innerHTML=`<h3>🏠 Seller Menu</h3><a href="#" onclick="ov();return false">🏠 Overview</a><a href="#" onclick="mp();return false">📦 My Products</a><a href="#" onclick="mr();return false"="tab('r');return false">🎬 My Reels</a><a href="/orders">🛒 Orders</a><a href="#">👥 Customers</a><a href="/chat">💬 Messages</a><a href="#">📊 Statistics</a><a href="#">🎨 Shop Design</a><a href="#">⚙️ Shop Settings</a><a href="/shop-packages">👑 Subscription</a>`}
+ if(isOwner){let sd=$('side');sd.style.display='block';sd.innerHTML=`<h3>🏠 Seller Menu</h3><a href="#" onclick="ov();return false">🏠 Overview</a><a href="#" onclick="mp();return false">📦 My Products</a><a href="#" onclick="mr();return false">🎬 My Reels</a><a href="#" onclick="mo();return false">🛒 Orders</a><a href="#">👥 Customers</a><a href="/chat">💬 Messages</a><a href="#">📊 Statistics</a><a href="#">🎨 Shop Design</a><a href="#">⚙️ Shop Settings</a><a href="/shop-packages">👑 Subscription</a>`}
  render();
  let s=await fetch('/api/shop/'+slug+'/stats').then(r=>r.json()).catch(()=>({}));
  $('followers').innerText=s.followers||0;$('following').innerText=s.following||0;$('likes').innerText=s.total_likes||0;$('views').innerText=s.total_views||0;
@@ -246,6 +246,47 @@ let d=await x.json();alert(d.message||'✅ Saved');if(d.success)mr()}
 async function mrBuy(rid,pid){
 await fetch('/api/sannlas/reels/'+rid+'/track',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({type:'buy'})}).catch(()=>{});
 location.href='/product/'+pid}
+let moList=[],moCounts={},moFilter='ALL',moNew=0;
+async function mo(){$('grid').style.display='none';$('reels').style.display='none';let p=$('panel');p.style.display='block';p.innerHTML='⏳ Loading Orders...';
+let d=await fetch('/api/shop/'+slug+'/orders').then(r=>r.json()).catch(()=>({}));
+moList=d.orders||[];moCounts=d.counts||{};moNew=d.new_count||0;moRender();
+fetch('/api/shop/'+slug+'/orders/seen',{method:'POST'}).catch(()=>{})}
+function moBadge(s){return {'PENDING':'🆕 New','NEW':'🆕 New','CONFIRMED':'✅ Confirmed','PACKED':'📦 Packed','SHIPPED':'🚚 Shipped','DELIVERED':'🎉 Delivered','CANCELLED':'❌ Cancelled'}[s]||s}
+function moRender(){
+let tabs=['ALL','PENDING','CONFIRMED','PACKED','SHIPPED','DELIVERED','CANCELLED'];
+let c=s=>s=='ALL'?moList.length:(moCounts[s]||0)+(s=='PENDING'?(moCounts['NEW']||0):0);
+$('panel').innerHTML=`<h2>🛒 Orders (${moList.length}) ${moNew?`🔔 ${moNew} new`:''}</h2>
+<div style="display:flex;gap:6px;flex-wrap:wrap;margin:10px 0">${tabs.map(s=>`<button onclick="moFilter='${s}';moRender()" style="padding:9px 12px;border-radius:20px;border:1px solid #0066ff;font-weight:900;${moFilter==s?'background:#0066ff;color:#fff':'background:#fff;color:#0066ff'}">${s=='ALL'?'All':moBadge(s)} (${c(s)})</button>`).join('')}</div>
+<input id="moQ" placeholder="🔍 Search ref, customer, phone, product..." oninput="moDraw()" style="width:100%;padding:11px;border:1px solid #dbeafe;border-radius:9px">
+<div id="moGrid" style="display:grid;gap:12px;margin-top:12px"></div>`;moDraw()}
+function moDraw(){
+let q=($('moQ')?.value||'').toLowerCase();
+let list=moList.filter(o=>{
+let s=String(o.status||'PENDING').toUpperCase();if(s=='NEW')s='PENDING';
+let txt=(o.tracking_id+' '+o.buyer_name+' '+o.buyer_phone+' '+(o.items||[]).map(i=>i.name).join(' ')).toLowerCase();
+return (moFilter=='ALL'||s==moFilter)&&txt.includes(q)});
+let next={'PENDING':['CONFIRMED','✅ Confirm Order'],'NEW':['CONFIRMED','✅ Confirm Order'],'CONFIRMED':['PACKED','📦 Mark Packed'],'PACKED':['SHIPPED','🚚 Mark Shipped'],'SHIPPED':['DELIVERED','🎉 Mark Delivered']};
+$('moGrid').innerHTML=list.length?list.map(o=>{
+let s=String(o.status||'PENDING').toUpperCase(),n=next[s];
+let date=o.created_at?new Date(o.created_at).toLocaleString():'';
+return `<div style="background:#fff;border:1px solid #dbeafe;border-radius:14px;padding:14px">
+<div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px"><b>🧾 ${o.tracking_id||o.order_id||''}</b><b>${moBadge(s)}</b></div>
+<small>📅 ${date}</small>
+${(o.items||[]).map(i=>`<div style="display:flex;gap:10px;align-items:center;margin:10px 0"><img src="${i.image||''}" style="width:55px;height:55px;object-fit:cover;border-radius:10px"><div style="flex:1"><b>${i.name||i.product_name||''}</b><br><small>Qty: ${i.qty||i.quantity||1} × UGX ${Number(i.price||0).toLocaleString()}${i.size?' • Size: '+i.size:''}${i.color?' • '+i.color:''}</small></div><b>UGX ${(Number(i.price||0)*(i.qty||i.quantity||1)).toLocaleString()}</b></div>`).join('')}
+<p style="font-weight:900">Total: UGX ${Number(o.total||o.amount||0).toLocaleString()}</p>
+<div style="background:#f8fafc;border-radius:10px;padding:10px"><b>👤 ${o.buyer_name||''}</b><br>
+📞 <a href="tel:${o.buyer_phone||''}">${o.buyer_phone||''}</a> • <a target="_blank" href="https://wa.me/${String(o.buyer_phone||'').replace(/[^0-9]/g,'')}">💬 WhatsApp</a><br>
+📍 ${o.district||''}${o.address?', '+o.address:''}${o.buyer_email?'<br>✉️ '+o.buyer_email:''}</div>
+<details style="margin-top:10px"><summary style="font-weight:900;cursor:pointer">🕐 Status History</summary>
+${(o.status_history||[]).map(h=>`<div style="padding:6px 0;border-left:3px solid #0066ff;padding-left:10px;margin:6px 0"><b>${moBadge(String(h.status||'').toUpperCase())}</b><br><small>${h.at?new Date(h.at).toLocaleString():''} ${h.note||''}</small></div>`).join('')}</details>
+<p style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
+${n?`<button onclick="moStatus('${o.tracking_id}','${n[0]}')" style="background:#0066ff;color:#fff;border:none;padding:12px 16px;border-radius:9px;font-weight:900">${n[1]}</button>`:''}
+${['PENDING','NEW','CONFIRMED','PACKED'].includes(s)?`<button onclick="if(confirm('Cancel this order?'))moStatus('${o.tracking_id}','CANCELLED')" style="background:#fff;color:#dc2626;border:1px solid #dc2626;padding:12px 16px;border-radius:9px;font-weight:900">❌ Cancel</button>`:''}
+<a href="/track/${o.tracking_id}" target="_blank" style="padding:12px 16px;border:1px solid #dbeafe;border-radius:9px;font-weight:900;text-decoration:none">🔎 Track</a></p></div>`}).join('')
+:'<p>No orders here yet</p>'}
+async function moStatus(tid,st){
+let r=await fetch('/api/shop/'+slug+'/order/'+tid+'/status',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({status:st})});
+let d=await r.json();alert(d.success?'✅ Order '+st:d.message);if(d.success)mo()}
 load();
 </script></body></html>
 """
