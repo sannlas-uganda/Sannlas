@@ -85,7 +85,7 @@ async function load(){
  $('actions').innerHTML=isOwner?`<button class="follow">👑 YOUR Shop</button><button class="msg" onclick="share()">↗️ Share</button>`
  :`<button class="follow" id="followBtn" onclick="follow()">+ Follow</button><button class="msg" onclick="location.href='/chat?shop=${slug}'">💬 Message</button><a class="wa" href="https://wa.me/${phone}">WhatsApp</a><a class="call" href="tel:${shop.phone||''}">📞 Call</a>`;
  if(isOwner)$('owner').innerHTML=`<div class="owner">👑 BASIC OWNER <button onclick="location.href='/shop-packages'">⬆️ Upgrade / Renew</button> <button onclick="location.href='/sell?mode=form'">➕ Add Product</button></div>`;
- if(isOwner){let sd=$('side');sd.style.display='block';sd.innerHTML=`<h3>🏠 Seller Menu</h3><a href="#" onclick="ov();return false">🏠 Overview</a><a href="#" onclick="mp();return false">📦 My Products</a><a href="#" onclick="mr();return false">🎬 My Reels</a><a href="#" onclick="mo();return false">🛒 Orders</a><a href="#">👥 Customers</a><a href="/chat">💬 Messages</a><a href="#" onclick="ms(30);return false">📊 Statistics</a><a href="#" onclick="md();return false">🎨 Shop Design</a><a href="#" onclick="mset();return false">⚙️ Shop Settings</a><a href="/shop-packages">👑 Subscription</a>`}
+ if(isOwner){let sd=$('side');sd.style.display='block';sd.innerHTML=`<h3>🏠 Seller Menu</h3><a href="#" onclick="ov();return false">🏠 Overview</a><a href="#" onclick="mp();return false">📦 My Products</a><a href="#" onclick="mr();return false">🎬 My Reels</a><a href="#" onclick="mo();return false">🛒 Orders</a><a href="#">👥 Customers</a><a href="/chat">💬 Messages</a><a href="#" onclick="ms(30);return false">📊 Statistics</a><a href="#" onclick="md();return false">🎨 Shop Design</a><a href="#" onclick="mset();return false">⚙️ Shop Settings</a><a href="#" onclick="msub();return false">👑 Subscription</a>`}
  render();applyDesign(isOwner);
  if(!isOwner){let vid=localStorage.getItem('sannlas_visitor')||Math.random().toString(36).slice(2);localStorage.setItem('sannlas_visitor',vid);
  fetch('/api/shop/'+slug+'/view',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({visitor_id:vid})}).catch(()=>{})}
@@ -551,6 +551,57 @@ rows=[['Ref','Customer','Phone','Total','Status','Date'],...(d.orders||[]).map(o
 else{rows=[['Name','Price','Stock','Views','Sold','Category'],...prods.map(p=>[p.name||p.title,p.discount_price||p.price,p.stock??p.quantity,p.views||0,p.sold||0,p.category||''])]}
 let csv=rows.map(r=>r.map(x=>'"'+String(x??'').replaceAll('"','""')+'"').join(',')).join('\n');
 let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download=slug+'-'+type+'.csv';a.click()}
+async function msub(){
+$('grid').style.display='none';$('designExtra').style.display='none';$('reels').style.display='none';
+let p=$('panel');p.style.display='block';p.innerHTML='⏳ Loading Subscription...';
+let d=await fetch('/api/shop/'+slug+'/subscription').then(r=>r.json()).catch(()=>({}));
+let s=d.shop||{},pay=d.payments||[];
+let exp=s.expiry_date||s.subscription_expiry||s.expires_at||'';
+if(!exp)exp=(1797552000+2592000)*1000;
+if(exp&&!isNaN(exp))exp=Number(exp)<1e12?Number(exp)*1000:Number(exp);
+let start=s.subscription_start||s.start_date||s.created_at||'';
+if(start&&!isNaN(start))start=Number(start)<1e12?Number(start)*1000:Number(start);
+let days=Math.ceil((new Date(exp)-Date.now())/864e5);
+let status=days<0?'🔴 EXPIRED':days<=7?'🟠 EXPIRING SOON':'🟢 ACTIVE';
+let used=d.active_products??prods.length,limit=20,pct=Math.min(100,used/limit*100);
+let card=(t,v,sub='')=>`<div style="background:#fff;border:1px solid #dbeafe;border-radius:14px;padding:18px"><div style="color:#555;font-weight:800;font-size:13px">${t}</div><b style="font-size:24px">${v}</b><div style="color:#666">${sub}</div></div>`;
+let box=(t,b)=>`<div style="background:#fff;border:1px solid #dbeafe;border-radius:14px;padding:18px;margin-top:12px"><h3>${t}</h3>${b}</div>`;
+let hist=s.subscription_history||s.package_history||[];
+p.innerHTML=`<h2>👑 Subscription</h2>
+${days<=7?`<p style="background:${days<0?'#fee2e2':'#fef9c3'};padding:14px;border-radius:11px;font-weight:900">🔔 ${days<0?'Subscription expired. Renew to keep shop active.':'Expiry notification: '+days+' days remaining'}</p>`:''}
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px">
+${card('1. CURRENT PACKAGE','⭐ BASIC SHOP')}
+${card('2. PRICE','UGX 10,000','per month')}
+${card('3. STATUS',status)}
+${card('4. START DATE',start?new Date(start).toDateString():'—')}
+${card('5. EXPIRY DATE',new Date(exp).toDateString(),days<0?'Expired':days+' days remaining')}
+${card('13. ACTIVE PRODUCTS',used+' / '+limit,Math.max(0,limit-used)+' slots remaining',)}
+</div>
+<div style="height:12px;background:#dbeafe;border-radius:9px;margin-top:12px"><div style="height:12px;width:${pct}%;background:${pct>=90?'#dc2626':'#0066ff'};border-radius:9px"></div></div>
+${box('7-10. Renew / Upgrade / Packages',`<p style="display:flex;gap:8px;flex-wrap:wrap">
+<button onclick="location.href='/shop-packages?renew=basic&shop=${slug}'" style="background:#16a34a;color:#fff;border:none;padding:14px 18px;border-radius:10px;font-weight:900">🔄 8. Renew Subscription</button>
+<button onclick="location.href='/shop-packages?upgrade=1&shop=${slug}'" style="background:#f59e0b;color:#fff;border:none;padding:14px 18px;border-radius:10px;font-weight:900">⬆️ 9. Upgrade Package</button>
+<button onclick="location.href='/shop-packages'" style="background:#0066ff;color:#fff;border:none;padding:14px 18px;border-radius:10px;font-weight:900">👑 10. View Available Packages</button></p>`)}
+${box('11-12. Package Benefits & Limits',`<p>✅ 20 active products<br>✅ Shop page + seller dashboard<br>✅ Product Reels<br>✅ Orders, Statistics, Shop Design<br>✅ Customer messages & enquiries<br>📦 Product limit: <b>${limit}</b> • Used: <b>${used}/${limit}</b></p>`)}
+${box('14. Payment Confirmation',`
+<input id="subTx" placeholder="Mobile Money Transaction ID" style="width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:9px;margin:6px 0">
+<div style="display:flex;gap:8px"><input id="subAmt" type="number" value="10000" style="flex:1;padding:12px;border:1px solid #cbd5e1;border-radius:9px">
+<select id="subMethod" style="flex:1;padding:12px;border:1px solid #cbd5e1;border-radius:9px"><option>MTN Mobile Money</option><option>Airtel Money</option><option>Bank</option></select></div>
+<button onclick="confirmSubPay()" style="width:100%;margin-top:10px;background:#0066ff;color:#fff;border:none;padding:13px;border-radius:10px;font-weight:900">✅ Submit Payment for Confirmation</button>`)}
+${box('15-16. Notifications',`<label><input type="checkbox" id="subNotify" ${s.settings?.notify_subscription!==false?'checked':''}> <b>Subscription & expiry notifications</b></label>
+<button onclick="saveSubNotify()" style="margin-left:10px;padding:10px 14px;border-radius:9px;font-weight:900">Save</button>
+<p>${days<=7?'🔔 Expiry alert active: '+days+' days':'✅ No expiry alert. We notify you 7 days before expiry.'}</p>`)}
+${box('6. Payment History',pay.length?pay.map(x=>`<p><b>UGX ${Number(x.amount||10000).toLocaleString()}</b> • ${x.method||x.payment_method||''} • ${x.status||'PAID'}<br><small>${x.transaction_id||x.tx_id||x.id||''} ${x.created_at?new Date(x.created_at).toLocaleString():''}</small></p>`).join(''):'<p>No payments recorded yet</p>')}
+${box('17. Subscription History',hist.length?hist.map(h=>`<p>${typeof h=='string'?h:(h.package||'')+' '+(h.status||'')+' '+(h.date||h.created_at||'')}</p>`).join(''):`<p>⭐ BASIC SHOP • ${start?new Date(start).toDateString():'—'} → ${new Date(exp).toDateString()} • ${status}</p>`)}
+${box('18. Package Change History',(s.package_history||[]).length?s.package_history.map(h=>`<p>${typeof h=='string'?h:JSON.stringify(h)}</p>`).join(''):'<p>No package changes yet. Current: BASIC SHOP</p>')}`;
+}
+async function confirmSubPay(){
+if(!$('subTx').value)return alert('Enter Transaction ID');
+let r=await fetch('/api/shop/'+slug+'/subscription',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({transaction_id:$('subTx').value,amount:$('subAmt').value,method:$('subMethod').value,action:'renew'})}).then(x=>x.json()).catch(()=>({}));
+alert(r.success?'✅ Payment submitted. Waiting confirmation.':'❌ Failed');if(r.success)msub()}
+async function saveSubNotify(){
+let r=await fetch('/api/shop/'+slug+'/settings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({notify_subscription:$('subNotify').checked})}).then(x=>x.json()).catch(()=>({}));
+alert(r.success?'✅ Notification preference saved':'❌ Failed')}
 load();
 </script></body></html>
 """
