@@ -854,7 +854,7 @@ def shop_subscription(slug):
                     payments.append(p)
         except:pass
     payments.sort(key=lambda x:int(x.get('timestamp') or 0),reverse=True)
-    prods=[p for p in load_db('products.json',[]) if clean_slug(p.get('shop_slug') or '')==clean_slug(slug) or (email and (p.get('seller_email') or p.get('owner_email') or '').lower()==email)]
+    prods=[p for p in load_db('products.json',[]) if clean_slug(p.get('shop_slug') or '')==clean_slug(slug)]
     active=[p for p in prods if not p.get('is_hidden') and not p.get('hidden') and not p.get('archived')]
     return jsonify({'shop':{k:shop.get(k) for k in ['package','plan','subscription_status','status','subscription_start','start_date','created_at','subscription_expiry','expiry_date','expires_at','package_history','subscription_history','settings']},
       'payments':payments[:20],'active_products':len(active),'total_products':len(prods)})
