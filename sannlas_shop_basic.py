@@ -18,6 +18,9 @@ body{background:#f3f7ff !important}
 #basicBanner .shop-profile-header{max-width:none !important;width:100% !important;margin:0 !important}
 #basicBanner .shop-profile-header *{background:transparent !important;backdrop-filter:none !important;-webkit-backdrop-filter:none !important;box-shadow:none !important;border:none !important}
 #basicBadge span{background:#fff !important;color:#003db3 !important}
+#basicBanner{overflow:visible !important}
+#basicBanner .shop-profile-header{height:auto !important;min-height:0 !important;overflow:visible !important}
+#basicBanner .shop-profile-header *{position:static !important;transform:none !important}
 .shop-profile-header{background:#fff !important;text-align:left !important;align-items:flex-start !important;padding:0 16px 14px !important}
 .avatar-ring{background:linear-gradient(135deg,#0066ff,#003db3) !important;margin-top:-46px !important;position:relative;z-index:2}
 .shop-name{color:#111827 !important}
