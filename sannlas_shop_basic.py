@@ -72,7 +72,7 @@ async function load(){
  $('shopName').innerText=shop.business_name||shop.name||slug;
  $('meta').innerHTML='📍 Official Store • '+(shop.location||'Kampala, Uganda')+'<br>'+(shop.description||'Your trusted source for quality everyday essentials at affordable prices. Fast delivery countrywide!')+'<br><span style="color:#16a34a">●</span> Usually replies within 1 hour';
  let logo=shop.logo||shop.logo_url||'';
- $('avatar').innerHTML=logo?`<img src="${logo}">`:'SANNLAS<br><small>BASIC SHOP</small>';
+ $('avatar').innerHTML=`<div style="line-height:1;text-align:center"><div style="font-size:64px;font-weight:900;color:#FFCC02;text-shadow:3px 3px 0 #0066ff">S</div><div style="font-size:19px;font-weight:900;color:#000;letter-spacing:1px">SANNLAS</div><div style="font-size:10px;font-weight:900;color:#0066ff;letter-spacing:3px">BASIC SHOP</div></div>`;
  let me=null;try{me=JSON.parse(localStorage.getItem('sannlas_user')||'null')}catch(e){}
  let isOwner=me&&(((shop.owner_email||shop.email||'').toLowerCase()&& (shop.owner_email||shop.email||'').toLowerCase()===(me.email||'').toLowerCase())||clean(me.shop_slug||me.business_name||me.shop_name||'')===slug||String(me.id||me._id||'')===String(shop.owner_id||shop.user_id||'x'));
  let phone=(shop.phone||'').replace(/[^0-9]/g,'');
