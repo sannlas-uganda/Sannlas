@@ -447,7 +447,7 @@ ${sel('d_layout','18. Layout',['Grid','List','Large Cards'],d.layout)}
 <button onclick="saveDesign(true)" style="flex:1;padding:12px;background:#16a34a;color:#fff;border:0;border-radius:10px;font-weight:800">🚀 22. Publish Shop</button>
 <button onclick="shareShop()" style="flex:1;padding:12px;background:#f59e0b;color:#fff;border:0;border-radius:10px;font-weight:800">🔗 24. Share Shop Link</button></div>
 <p id="d_status">${d.published?'✅ Published':'⚠️ Not published yet'}</p>
-</div></div></div>`);
+</div></div></div>`;
 window._design=d;
 let read=(fileId,imgId,key)=>{let f=$(fileId);if(f)f.onchange=()=>{let r=new FileReader();r.onload=()=>{window._design[key]=r.result;$(imgId).src=r.result;previewDesign('mobile')};r.readAsDataURL(f.files[0])}};
 read('d_logo_file','d_logo_img','logo');read('d_banner_file','d_banner_img','banner');
