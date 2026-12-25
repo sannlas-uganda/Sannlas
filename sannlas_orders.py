@@ -504,7 +504,10 @@ def my_reels_api(slug):
         r['product_archived']=bool(p and p.get('archived'))
         mine.append(r)
     if changed: save_db('reels.json',rs)
-    myps=[{'id':p.get('id'),'name':p.get('name') or p.get('title'),'archived':bool(p.get('archived'))} for p in ps if email and (p.get('seller_email') or p.get('owner_email') or '').lower()==email]
+    sname=clean_slug(shop.get('business_name') or shop.get('name') or '')
+    def _my_prod(p):
+        return (email and (p.get('seller_email') or p.get('owner_email') or '').lower()==email) or clean_slug(p.get('shop_slug') or '')==clean_slug(slug) or (sname and clean_slug(p.get('business_name') or p.get('shop_name') or '')==sname)
+    myps=[{'id':p.get('id'),'name':p.get('name') or p.get('title'),'archived':bool(p.get('archived'))} for p in ps if _my_prod(p)]
     return jsonify({'reels':mine,'products':myps})
 
 @orders_bp.route('/api/shop/<slug>/reel/<rid>',methods=['POST'])
