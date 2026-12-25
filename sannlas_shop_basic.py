@@ -129,12 +129,12 @@ async function follow(){
 function share(){navigator.share?navigator.share({title:$('shopName').innerText,url:location.href}):(navigator.clipboard.writeText(location.href),alert('Link copied!'))}
 async function tab(t){$('panel').style.display='none';$('panel').style.display='none';
  $('tp').classList.toggle('active',t==='p');$('tr').classList.toggle('active',t==='r');
- $('grid').style.display=t==='p'?'grid':'none';$('reels').style.display=t==='r'?'grid':'none';
+ $('grid').style.display=t==='p'?'grid':'none';$('designExtra').style.display=t==='p'?'block':'none';$('reels').style.display=t==='r'?'grid':'none';
  if(t==='r'&&!$('reels').innerHTML){let r=await fetch('/api/sannlas/reels/feed?shop='+slug).then(r=>r.json()).catch(()=>[]);
  $('reels').innerHTML=r.length?r.map(x=>`<div class="card"><video src="${x.video_url}" muted style="width:100%;height:260px;object-fit:cover"></video></div>`).join(''):'<p>No reels yet</p>';}
 }
-function overview(){$('grid').style.display='none';$('reels').style.display='none';let p=$('panel');p.style.display='block';p.innerHTML=`<h2>🏠 Overview</h2><div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">${[['📦 Products',prods.length],['👥 Followers',$('followers').innerText],['❤️ Likes',$('likes').innerText],['👁 Views',$('views').innerText]].map(x=>`<div style="background:#fff;border:1px solid #dbeafe;border-radius:14px;padding:20px"><div>${x[0]}</div><b style="font-size:28px">${x[1]}</b></div>`).join('')}</div>`}
-function ov(){$('grid').style.display='none';$('reels').style.display='none';let p=$('panel');p.style.display='block';
+function overview(){$('grid').style.display='none';$('designExtra').style.display='none';$('reels').style.display='none';let p=$('panel');p.style.display='block';p.innerHTML=`<h2>🏠 Overview</h2><div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">${[['📦 Products',prods.length],['👥 Followers',$('followers').innerText],['❤️ Likes',$('likes').innerText],['👁 Views',$('views').innerText]].map(x=>`<div style="background:#fff;border:1px solid #dbeafe;border-radius:14px;padding:20px"><div>${x[0]}</div><b style="font-size:28px">${x[1]}</b></div>`).join('')}</div>`}
+function ov(){$('grid').style.display='none';$('designExtra').style.display='none';$('reels').style.display='none';let p=$('panel');p.style.display='block';
 let mv=[...prods].sort((a,b)=>(b.views||0)-(a.views||0))[0]||{},mo=[...prods].sort((a,b)=>(b.sold||b.orders||0)-(a.sold||a.orders||0))[0]||{};
 let pv=prods.reduce((s,x)=>s+Number(x.views||0),0);
 let c=[['📦 Total Products',prods.length+'/20'],['🛒 Total Orders',0],['⏳ Pending Orders',0],['✅ Completed Orders',0],['👁 Shop Views',$('views').innerText],['👀 Product Views',pv],['💬 Enquiries',0],['👑 Subscription',shop.subscription_status||shop.plan||'BASIC'],['📅 Expiry',shop.subscription_expiry||shop.expiry_date||'—'],['🔥 Most Viewed',mv.name||mv.title||'—'],['🏆 Most Ordered',mo.name||mo.title||'—'],['🔔 Alerts','No new alerts']];
@@ -142,7 +142,7 @@ p.innerHTML=`<h2>🏠 Overview</h2><div style="display:grid;grid-template-column
 <div style="background:#fff;border:1px solid #dbeafe;border-radius:14px;padding:18px;margin-top:12px"><h3>🕒 Recent Activity</h3>${prods.slice(0,5).map(x=>`<p>📦 ${x.name||x.title||''}</p>`).join('')||'<p>No activity</p>'}</div>
 <p><button class="follow" style="padding:12px 20px;border:none;border-radius:9px" onclick="location.href='/sell?mode=form'">➕ Add Product</button> <button class="msg" style="padding:12px 20px;border-radius:9px" onclick="location.href='/orders'">🛒 View Orders</button></p>`}
 async function ov(){
-$('grid').style.display='none';$('reels').style.display='none';
+$('grid').style.display='none';$('designExtra').style.display='none';$('reels').style.display='none';
 let p=$('panel');p.style.display='block';p.innerHTML='⏳ Loading Overview...';
 let d=await fetch('/api/shop/'+slug+'/overview').then(r=>r.ok?r.json():{}).catch(()=>({}));
 let o=d.orders||{},e=d.enquiries||{},sub=d.subscription||shop;
@@ -183,7 +183,7 @@ ${card('🔔 NOTIFICATIONS',alerts.length,alerts.length?'Needs your attention':'
 <div style="background:#fff;border:1px solid #dbeafe;border-radius:14px;padding:18px;margin-top:12px"><h3>🔔 Notifications & Alerts</h3>${alerts.map(a=>`<p><b>${a.title||''}</b><br>${a.description||''}</p>`).join('')||'<p>No notifications yet.</p>'}</div>`;
 }
 let mpList=[],mpLimit=20;
-async function mp(){$('grid').style.display='none';$('reels').style.display='none';let p=$('panel');p.style.display='block';p.innerHTML='⏳ Loading My Products...';
+async function mp(){$('grid').style.display='none';$('designExtra').style.display='none';$('reels').style.display='none';let p=$('panel');p.style.display='block';p.innerHTML='⏳ Loading My Products...';
 let d=await fetch('/api/shop/'+slug+'/my-products').then(r=>r.json()).catch(()=>({}));
 mpList=d.products||[];mpLimit=d.limit||20;mpRender()}
 function mpRender(){
@@ -218,7 +218,7 @@ let d={action:'edit'};['name','description','price','currency','category','stock
 let r=await fetch('/api/shop/'+slug+'/product/'+id,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(d)});
 let x=await r.json();alert(x.success?'✅ Saved':x.message);if(x.success)mp()}
 let mrList=[],mrProds=[];
-async function mr(){$('grid').style.display='none';$('reels').style.display='none';let p=$('panel');p.style.display='block';p.innerHTML='⏳ Loading My Reels...';
+async function mr(){$('grid').style.display='none';$('designExtra').style.display='none';$('reels').style.display='none';let p=$('panel');p.style.display='block';p.innerHTML='⏳ Loading My Reels...';
 mrList=await fetch('/api/sannlas/reels/user/'+slug).then(r=>r.json()).catch(()=>[]);
 if(!Array.isArray(mrList))mrList=[];
 mrProds=await fetch('/api/shop/'+slug+'/products').then(r=>r.json()).catch(()=>[]);
@@ -268,7 +268,7 @@ async function mrBuy(rid,pid){
 await fetch('/api/sannlas/reels/'+rid+'/track',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({type:'buy'})}).catch(()=>{});
 location.href='/product/'+pid}
 let moList=[],moCounts={},moFilter='ALL',moNew=0;
-async function mo(){$('grid').style.display='none';$('reels').style.display='none';let p=$('panel');p.style.display='block';p.innerHTML='⏳ Loading Orders...';
+async function mo(){$('grid').style.display='none';$('designExtra').style.display='none';$('reels').style.display='none';let p=$('panel');p.style.display='block';p.innerHTML='⏳ Loading Orders...';
 let d=await fetch('/api/shop/'+slug+'/orders').then(r=>r.json()).catch(()=>({}));
 moList=d.orders||[];moCounts=d.counts||{};moNew=d.new_count||0;moRender();
 fetch('/api/shop/'+slug+'/orders/seen',{method:'POST'}).catch(()=>{})}
@@ -327,7 +327,7 @@ let phone=(shop.phone||'').replace(/[^0-9]/g,'');
 location.href=phone?'https://wa.me/'+phone+'?text='+msg:'/chat?shop='+slug+'&product='+id}
 async function prodReels(id){
 let p=prods.find(x=>String(x.id||x._id)==String(id))||{};
-$('grid').style.display='none';$('reels').style.display='none';
+$('grid').style.display='none';$('designExtra').style.display='none';$('reels').style.display='none';
 let panel=$('panel');panel.style.display='block';panel.innerHTML='⏳ Loading product reels...';
 let d=await fetch('/api/sannlas/reels/product/'+id).then(r=>r.json()).catch(()=>({}));
 let list=d.reels||[];
@@ -337,7 +337,7 @@ panel.innerHTML=`<button onclick="tab('p')" style="padding:10px 14px;border-radi
 ${list.length?list.map(r=>`<div style="background:#fff;border-radius:14px;overflow:hidden"><video src="${r.video_url}" controls playsinline style="width:100%;height:320px;object-fit:cover;background:#000"></video><div style="padding:12px">${r.caption||''}<br><small>👁 ${r.views||0} • ❤️ ${r.likes||0}</small><button onclick="addCart('${id}',true)" style="width:100%;margin-top:8px;background:#16a34a;color:#fff;border:none;padding:12px;border-radius:9px;font-weight:900">🛒 Buy Now</button></div></div>`).join(''):'<p>No reels linked to this product yet</p>'}</div>`}
 async function prodReviews(id){
 let p=prods.find(x=>String(x.id||x._id)==String(id))||{};
-$('grid').style.display='none';$('reels').style.display='none';
+$('grid').style.display='none';$('designExtra').style.display='none';$('reels').style.display='none';
 let panel=$('panel');panel.style.display='block';panel.innerHTML='⏳ Loading reviews...';
 let d=await fetch('/api/product/'+id+'/reviews').then(r=>r.json()).catch(()=>({}));
 let me={};try{me=JSON.parse(localStorage.getItem('sannlas_user')||'{}')}catch(e){}
@@ -357,7 +357,7 @@ async function submitReview(id){
 let r=await fetch('/api/product/'+id+'/review',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:$('rvName').value,phone:$('rvPhone').value,email:$('rvEmail').value,rating:$('rvRating').value,comment:$('rvComment').value})});
 let d=await r.json();alert(d.message);if(d.success)prodReviews(id)}
 async function ms(days,from,to){
-$('grid').style.display='none';$('reels').style.display='none';
+$('grid').style.display='none';$('designExtra').style.display='none';$('reels').style.display='none';
 let p=$('panel');p.style.display='block';p.innerHTML='⏳ Loading Statistics...';
 let url='/api/shop/'+slug+'/statistics';
 if(from&&to)url+='?from='+from+'&to='+to;
@@ -402,7 +402,7 @@ ${(s.top_customers||[]).map(c=>`<p><b>${c.name||''}</b> ${c.phone||''} • ${c.o
 <div style="background:#fff;border:1px solid #dbeafe;border-radius:14px;padding:18px;margin-top:12px"><h3>🕒 Recent Shop Activity</h3>
 ${(s.activities||[]).map(a=>`<p>${a.text} <span style="color:#888">${a.at?new Date(a.at).toLocaleString():''}</span></p>`).join('')||'<p>No activity in this period</p>'}</div>`}
 async function md(){
-$('grid').style.display='none';$('reels').style.display='none';
+$('grid').style.display='none';$('designExtra').style.display='none';$('reels').style.display='none';
 let p=$('panel');p.style.display='block';p.innerHTML='⏳ Loading Shop Design...';
 let d=await fetch('/api/shop/'+slug+'/design').then(r=>r.json()).catch(()=>({}));
 let inp=(id,label,val='',type='text')=>`<label style="display:block;margin:10px 0"><b>${label}</b><input id="${id}" type="${type}" value="${String(val||'').replaceAll('"','&quot;')}" style="width:100%;padding:11px;border:1px solid #cbd5e1;border-radius:9px;margin-top:5px"></label>`;
@@ -480,6 +480,10 @@ else{await navigator.clipboard.writeText(url);alert('🔗 Shop link copied')}}
 let catFilter='';
 function applyDesign(isOwner){
 let c=shop.theme_color||'#0066ff',banner=document.querySelector('.banner');
+let st=shop.settings||{};
+if(!isOwner&&(st.visibility=='Private'||st.visibility=='Vacation Mode'||st.temporarily_closed)){
+document.body.insertAdjacentHTML('afterbegin','<div style="background:#dc2626;color:#fff;text-align:center;padding:12px;font-weight:900">'+(st.closed_message||'⚠️ Shop temporarily closed')+'</div>')}
+if(!isOwner&&st.show_phone===false)document.querySelectorAll('a[href^="tel:"],a[href*="wa.me"]').forEach(a=>a.style.display='none');
 banner.style.background=shop.banner?`url(${shop.banner}) center/cover`:`linear-gradient(100deg,${c} 45%,#38bdf8)`;
 if(shop.logo)$('avatar').innerHTML=`<img src="${shop.logo}">`;
 $('avatar').style.borderColor=c;
@@ -498,7 +502,7 @@ $('designExtra').innerHTML=
 (shop.show_featured!==false&&feat.length?`<h3>⭐ Featured Products</h3><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:12px">${feat.map(p=>`<a href="/product/${p.id||p._id}" style="background:#fff;border:1px solid #dbeafe;border-radius:12px;overflow:hidden;text-decoration:none;color:#111"><img src="${p.image||''}" style="width:100%;height:110px;object-fit:cover"><div style="padding:9px"><b>${p.name||p.title||''}</b><br>UGX ${Number(p.discount_price||p.price||0).toLocaleString()}</div></a>`).join('')}</div>`:'');
 }
 async function mset(){
-$('grid').style.display='none';$('reels').style.display='none';
+$('grid').style.display='none';$('designExtra').style.display='none';$('reels').style.display='none';
 let p=$('panel');p.style.display='block';p.innerHTML='⏳ Loading Settings...';
 let s=await fetch('/api/shop/'+slug+'/settings').then(r=>r.json()).catch(()=>({}));
 let act=await fetch('/api/shop/'+slug+'/overview').then(r=>r.json()).catch(()=>({}));
