@@ -33,7 +33,7 @@ body{background:#f3f7ff !important}
 </style>
 <script>
 document.addEventListener('DOMContentLoaded', function(){
-document.querySelectorAll('[class*="cover"],[id*="cover"],[class*="Cover"],[class*="banner-img"],[class*="shop-banner"]').forEach(function(e){ e.remove(); });
+var bw=document.getElementById('shopBannerWrap'); if(bw) bw.remove();
   var h = document.querySelector('.shop-profile-header');
   if(h && !document.getElementById('basicBanner')){
     var b = document.createElement('div');
