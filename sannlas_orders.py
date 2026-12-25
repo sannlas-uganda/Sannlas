@@ -793,3 +793,22 @@ def shop_statistics_full(slug):
       'status_counts':status,'product_table':table[:10],
       'customers_total':len(customers),'repeat_customers':len([c for c in customers if c['orders']>1]),
       'top_customers':customers[:5],'followers':shop.get('followers') or 0,'reels':reels})
+
+# ---------- SHOP DESIGN ----------
+DESIGN_FIELDS=['business_name','logo','banner','description','about','category','subcategory','phone','contact_method','location','opening_days','opening_hours','template','theme_color','show_featured','show_categories','show_contact','layout','published']
+@orders_bp.route('/api/shop/<slug>/design',methods=['GET','POST'])
+def shop_design(slug):
+    shops=load_db('shops.json',[]);shop=None
+    for s in shops:
+        if clean_slug(s.get('shop_slug') or s.get('business_name') or s.get('name'))==clean_slug(slug):shop=s;break
+    if not shop:return jsonify({'success':False,'error':'Shop not found'}),404
+    if request.method=='POST':
+        d=request.get_json() or {}
+        for k in DESIGN_FIELDS:
+            if k in d:shop[k]=d[k]
+        shop['name']=shop.get('business_name');shop['shop_slug']=clean_slug(slug)
+        save_db('shops.json',shops)
+        return jsonify({'success':True,'message':'Shop design saved'})
+    out={k:shop.get(k) for k in DESIGN_FIELDS}
+    out.update({'slug':clean_slug(slug),'url':'/shop/'+clean_slug(slug)})
+    return jsonify(out)
