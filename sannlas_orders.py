@@ -482,3 +482,78 @@ def product_action(slug,pid):
     else: return jsonify({'success':False,'message':'Bad action'}),400
     save_db('products.json',ps)
     return jsonify({'success':True,'product':p})
+
+def _reel_owner(r,email,slug):
+    return (r.get('seller_email') or r.get('owner_email') or '').lower()==email or clean_slug(r.get('shop_slug') or '')==clean_slug(slug)
+
+@orders_bp.route('/api/shop/<slug>/my-reels')
+def my_reels_api(slug):
+    email,shop=_shop_email(slug)
+    ps=load_db('products.json',[]); rs=load_db('reels.json',[]); changed=False
+    pmap={str(p.get('id')):p for p in ps}
+    mine=[]
+    for r in rs:
+        if not _reel_owner(r,email,slug): continue
+        p=pmap.get(str(r.get('product_id') or ''))
+        # 43: archived product -> auto-hide reel
+        if p and p.get('archived') and r.get('status')!='archived_product':
+            r['status']='archived_product';r['auto_hidden']=True;changed=True
+        if p and not p.get('archived') and r.get('status')=='archived_product':
+            r['status']='pending';r['auto_hidden']=False;changed=True
+        r['product_name']=(p.get('name') or p.get('title') or '') if p else ''
+        r['product_archived']=bool(p and p.get('archived'))
+        mine.append(r)
+    if changed: save_db('reels.json',rs)
+    myps=[{'id':p.get('id'),'name':p.get('name') or p.get('title'),'archived':bool(p.get('archived'))} for p in ps if email and (p.get('seller_email') or p.get('owner_email') or '').lower()==email]
+    return jsonify({'reels':mine,'products':myps})
+
+@orders_bp.route('/api/shop/<slug>/reel/<rid>',methods=['POST'])
+def reel_action(slug,rid):
+    email,shop=_shop_email(slug); d=request.get_json() or {}; act=d.get('action')
+    rs=load_db('reels.json',[])
+    r=next((x for x in rs if str(x.get('id'))==str(rid) and _reel_owner(x,email,slug)),None)
+    if not r: return jsonify({'success':False,'message':'Reel not found / not yours'}),404
+    if act=='delete': rs=[x for x in rs if x is not r]
+    elif act=='hide': r['status']='hidden'
+    elif act=='publish': r['status']='pending'  # 44: moderation first
+    elif act=='edit':
+        if 'caption' in d: r['caption']=d['caption']
+        if 'product_id' in d: r['product_id']=d['product_id']  # 36,37: many reels -> one product
+        if r.get('status')=='approved': r['status']='pending'
+    else: return jsonify({'success':False,'message':'Bad action'}),400
+    save_db('reels.json',rs)
+    return jsonify({'success':True,'reel':r,'message':'⏳ Sent for moderation' if r.get('status')=='pending' else '✅ Done'})
+
+@orders_bp.route('/api/reel/<rid>/track',methods=['POST'])
+def reel_track(rid):
+    d=request.get_json() or {}; t=d.get('type')
+    key={'view':'views','click':'clicks','buy':'buy_clicks','like':'likes','share':'shares'}.get(t)
+    if not key: return jsonify({'success':False}),400
+    rs=load_db('reels.json',[])
+    r=next((x for x in rs if str(x.get('id'))==str(rid)),None)
+    if not r: return jsonify({'success':False}),404
+    r[key]=int(r.get(key) or 0)+1
+    save_db('reels.json',rs)
+    return jsonify({'success':True,key:r[key]})
+
+@orders_bp.route('/api/product/<pid>/reels')
+def product_reels_api(pid):
+    ps=load_db('products.json',[])
+    p=next((x for x in ps if str(x.get('id'))==str(pid)),None)
+    if not p or p.get('archived'): return jsonify({'reels':[]})
+    rs=[r for r in load_db('reels.json',[]) if str(r.get('product_id') or '')==str(pid) and r.get('status')=='approved']
+    return jsonify({'reels':rs})
+
+@orders_bp.route('/api/admin/reel/<rid>/moderate',methods=['POST'])
+def reel_moderate(rid):
+    import os
+    d=request.get_json() or {}
+    if not os.environ.get('ADMIN_KEY') or d.get('admin_key')!=os.environ.get('ADMIN_KEY'):
+        return jsonify({'success':False,'message':'Admin only'}),403
+    rs=load_db('reels.json',[])
+    r=next((x for x in rs if str(x.get('id'))==str(rid)),None)
+    if not r: return jsonify({'success':False}),404
+    r['status']='approved' if d.get('decision')=='approve' else 'rejected'
+    r['moderation_note']=d.get('note','')
+    save_db('reels.json',rs)
+    return jsonify({'success':True,'reel':r})
