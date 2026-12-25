@@ -893,3 +893,39 @@ def shop_customers(slug):
     out.sort(key=lambda x:(x['spent'],x['orders']),reverse=True)
     return jsonify({'customers':out,'total':len(out),'repeat':len([c for c in out if c['orders']>1]),
       'new':len([c for c in out if c['orders']==1]),'revenue':sum(c['spent'] for c in out)})
+
+# ---------- MESSAGES / ENQUIRIES ----------
+@orders_bp.route('/api/shop/<slug>/message',methods=['POST'])
+def shop_message_send(slug):
+    d=request.get_json() or {}
+    if not d.get('message'):return jsonify({'success':False,'message':'Write a message'}),400
+    msgs=load_db('shop_messages.json',[])
+    key=str(d.get('phone') or d.get('email') or d.get('name') or 'guest')+'|'+str(d.get('product_id') or 'shop')
+    conv=next((m for m in msgs if m.get('slug')==clean_slug(slug) and m.get('key')==key),None)
+    if not conv:
+        conv={'id':str(int(time.time()*1000)),'slug':clean_slug(slug),'key':key,'name':d.get('name'),'phone':d.get('phone'),
+          'email':d.get('email'),'product_id':d.get('product_id'),'product_name':d.get('product_name'),
+          'product_image':d.get('product_image'),'type':'product' if d.get('product_id') else 'shop','messages':[]}
+        msgs.append(conv)
+    conv['messages'].append({'sender':'customer','text':d['message'],'at':datetime.now().isoformat(),'read':False})
+    conv['updated_at']=datetime.now().isoformat();save_db('shop_messages.json',msgs)
+    return jsonify({'success':True,'message':'Message sent to shop'})
+
+@orders_bp.route('/api/shop/<slug>/messages',methods=['GET','POST'])
+def shop_messages(slug):
+    msgs=load_db('shop_messages.json',[])
+    mine=[m for m in msgs if m.get('slug')==clean_slug(slug)]
+    if request.method=='POST':
+        d=request.get_json() or {}
+        conv=next((m for m in mine if str(m.get('id'))==str(d.get('id'))),None)
+        if not conv:return jsonify({'success':False,'message':'Conversation not found'}),404
+        for x in conv['messages']:
+            if x.get('sender')=='customer':x['read']=True
+        if d.get('action')=='reply' and d.get('text'):
+            conv['messages'].append({'sender':'shop','text':d['text'],'at':datetime.now().isoformat(),'read':True})
+            conv['updated_at']=datetime.now().isoformat()
+        save_db('shop_messages.json',msgs)
+        return jsonify({'success':True})
+    mine.sort(key=lambda x:x.get('updated_at') or '',reverse=True)
+    unread=sum(1 for m in mine for x in m.get('messages',[]) if x.get('sender')=='customer' and not x.get('read'))
+    return jsonify({'conversations':mine,'unread':unread,'total':len(mine)})
