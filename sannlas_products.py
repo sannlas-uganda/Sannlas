@@ -230,6 +230,25 @@ def delete_product_neon(pid):
     except Exception as e:
         print("delete_product_neon:", e)
 
+def increment_product_counter(pid, field, amount=1):
+    if field not in ('views','sold'): return
+    global PRODUCTS_CACHE
+    PRODUCTS_CACHE["data"] = None
+    if not DATABASE_URL:
+        products = load_db('products.json', [])
+        for p in products:
+            if str(p.get('id')) == str(pid):
+                p[field] = int(p.get(field) or 0) + amount
+                save_db('products.json', products)
+                return
+        return
+    try:
+        ensure_tables(); conn = get_conn(); cur = conn.cursor()
+        cur.execute("UPDATE products SET data = jsonb_set(data, ARRAY[%s], to_jsonb(COALESCE(NULLIF(data->>%s,'')::int,0)+%s)) WHERE (data->>'id')=%s", (field, field, amount, str(pid)))
+        conn.commit(); cur.close(); conn.close()
+    except Exception as e:
+        print("increment_product_counter:", e)
+
 # ===== CATEGORY MAP =====
 CATEGORY_MAP = {
     "Fashion & Clothing": ["t-shirt","tshirt","shirt","trouser","jeans","dress","skirt","suit","jacket","coat","sweater","hoodie","shorts","tracksuit","uniform","underwear","socks","fabric","textile","cloth","kitenge","gomesi","kanzu"],
@@ -326,6 +345,11 @@ def products_page():
 def product_link(pid):
     ref = request.args.get('ref','')
     promo = request.args.get('promo','')
+        viewed = session.get('viewed_products', [])
+    if str(pid) not in viewed:
+        increment_product_counter(pid, 'views')
+        viewed.append(str(pid))
+        session['viewed_products'] = viewed[-100:]
     try:
         clicks = load_db('promo_clicks.json',[])
         clicks.append({'product_id':pid,'ref':ref,'promo':promo,'time':time.time(),'ip':request.remote_addr})
@@ -462,6 +486,7 @@ def sell():
         'smart_keywords': smart_keywords,
         'stock': stock,
         'sold': 0,
+        'views': 0,
         'rating': 5.0,
         'reviews': [],
         'created': time.time(),
