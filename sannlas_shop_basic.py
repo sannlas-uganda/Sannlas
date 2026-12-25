@@ -66,7 +66,7 @@ HTML = r"""
 <div class="layout"><div style="flex:1;min-width:0"><div id="panel" style="display:none;padding:12px 16px"></div><div class="grid" id="grid"></div><div class="grid" id="reels" style="display:none"></div></div><div class="side" id="side" style="display:none"></div></div>
 
 <script>
-let slug='__SLUG__',shop={},prods=[];
+let slug='__SLUG__',shop={},prods=[],ownerView=false;
 const $=id=>document.getElementById(id);
 function clean(s){return (s||'shop').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')}
 slug=clean(decodeURIComponent(slug));
@@ -80,6 +80,7 @@ async function load(){
  $('avatar').innerHTML=`<div style="line-height:1;text-align:center;padding-bottom:26px"><div style="font-size:64px;font-weight:900;color:#FFCC02;text-shadow:3px 3px 0 #0066ff">S</div><div style="font-size:19px;font-weight:900;color:#000;letter-spacing:1px">SANNLAS</div><div style="font-size:10px;font-weight:900;color:#0066ff;letter-spacing:3px">BASIC SHOP</div></div><svg viewBox="0 0 150 40" style="position:absolute;left:0;bottom:0;width:100%;height:38px"><path d="M0,18 Q40,38 75,20 T150,14 L150,40 L0,40 Z" fill="#0066ff"/><path d="M0,24 Q45,42 85,26 T150,20 L150,40 L0,40 Z" fill="#38bdf8" opacity=".7"/></svg>`;
  let me=null;try{me=JSON.parse(localStorage.getItem('sannlas_user')||'null')}catch(e){}
  let isOwner=me&&(((shop.owner_email||shop.email||'').toLowerCase()&& (shop.owner_email||shop.email||'').toLowerCase()===(me.email||'').toLowerCase())||clean(me.shop_slug||me.business_name||me.shop_name||'')===slug||String(me.id||me._id||'')===String(shop.owner_id||shop.user_id||'x'));
+ ownerView=isOwner;
  let phone=(shop.phone||'').replace(/[^0-9]/g,'');
  $('actions').innerHTML=isOwner?`<button class="follow">👑 YOUR Shop</button><button class="msg" onclick="share()">↗️ Share</button>`
  :`<button class="follow" id="followBtn" onclick="follow()">+ Follow</button><button class="msg" onclick="location.href='/chat?shop=${slug}'">💬 Message</button><a class="wa" href="https://wa.me/${phone}">WhatsApp</a><a class="call" href="tel:${shop.phone||''}">📞 Call</a>`;
@@ -114,6 +115,7 @@ function render(){
   <button onclick="prodReels('${p.id||p._id}')" style="width:100%;margin-top:6px;padding:9px;border:none;background:#000;color:#FFCC02;border-radius:9px;font-weight:900">🎬 Product Reels</button>
   <button onclick="prodReviews('${p.id||p._id}')" style="width:100%;margin-top:6px;padding:9px;border:1px solid #f59e0b;background:#fffbeb;border-radius:9px;font-weight:900">⭐ Reviews</button>
   </div></div>`}).join(''):'<p>No products</p>';
+ if(ownerView)document.querySelectorAll('#grid button').forEach(b=>{let o=b.getAttribute('onclick')||'';if(o.includes('addCart')||o.includes('enquire')||o.includes('shareProd'))b.style.display='none'});
 }
 async function follow(){
  let me=null;try{me=JSON.parse(localStorage.getItem('sannlas_user')||'null')}catch(e){}
@@ -341,7 +343,7 @@ panel.innerHTML=`<button onclick="tab('p')" style="padding:10px 14px;border-radi
 <h2>⭐ Reviews: ${p.name||p.title||''}</h2>
 <p style="font-weight:900">${d.average||0} / 5 • ${d.count||0} verified reviews</p>
 <div style="display:grid;gap:10px">${(d.reviews||[]).length?d.reviews.map(r=>`<div style="background:#fff;border:1px solid #dbeafe;border-radius:12px;padding:14px"><b>${'★'.repeat(r.rating)}${'☆'.repeat(5-r.rating)}</b> ${r.buyer_name||'Customer'} <span style="color:#16a34a;font-weight:900">✔ Verified Buyer</span><br>${r.comment||''}<br><small>${r.created_at?new Date(r.created_at).toLocaleDateString():''}</small></div>`).join(''):'<p>No reviews yet</p>'}</div>
-<div style="background:#fff;border:2px solid #f59e0b;border-radius:14px;padding:16px;margin-top:14px"><h3>✍️ Write Review</h3>
+<div id="rvForm" style="background:#fff;border:2px solid #f59e0b;border-radius:14px;padding:16px;margin-top:14px;${ownerView?'display:none':''}"><h3>✍️ Write Review</h3>
 <p><small>Only after your order is <b>Delivered</b>. Use same phone/email from order.</small></p>
 <input id="rvName" placeholder="Your name" value="${me.name||''}" style="width:100%;padding:11px;margin:6px 0;border:1px solid #dbeafe;border-radius:9px">
 <input id="rvPhone" placeholder="Phone used to order" value="${me.phone||''}" style="width:100%;padding:11px;margin:6px 0;border:1px solid #dbeafe;border-radius:9px">
