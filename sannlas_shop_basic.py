@@ -41,7 +41,7 @@ HTML = r"""
 .stars{color:#f59e0b;font-size:13px}.price{font-weight:900}.old{color:#999;text-decoration:line-through;font-size:12px}
 .off{background:#fee2e2;color:#dc2626;padding:2px 6px;border-radius:6px;font-size:11px;font-weight:900}
 .view{display:block;background:#0066ff;color:#fff;text-align:center;padding:10px;border-radius:9px;text-decoration:none;font-weight:900;margin-top:9px}
-.layout{display:flex;gap:8px;align-items:flex-start}.side{width:250px;flex-shrink:0;background:#fff;border:1px solid #dbeafe;border-radius:14px;padding:14px;margin:12px 16px 12px 0;position:sticky;top:70px}.side a{display:block;padding:11px;color:#111;text-decoration:none;font-weight:700;border-radius:9px}.side a:hover{background:#dbeafe;color:#0066ff}@media(max-width:900px){.side{display:none!important}}
+.layout{display:flex;gap:8px;align-items:flex-start}.side{flex:1;min-width:250px;background:#fff;border:1px solid #dbeafe;border-radius:14px;padding:14px;margin:12px 16px 12px 0;position:sticky;top:70px}.side a{display:block;padding:11px;color:#111;text-decoration:none;font-weight:700;border-radius:9px}.side a:hover{background:#dbeafe;color:#0066ff}@media(max-width:900px){.side{display:none!important}}
 </style></head><body>
 <div class="top"><a class="logo" href="/">SANNLAS</a><div class="topsearch"><input id="topQ" placeholder="Search for products, brands and shops..." oninput="q.value=this.value;render()"><button>🔍</button></div>
 <a href="/">Home</a><a href="/all-shops">Shop</a><a href="/">Flash Deals</a><a href="/">Categories</a><a href="/sell?mode=form">Become a Seller</a><a href="/">♡ Wishlist</a><a href="/">🛒</a><a href="/login">Account</a></div>
