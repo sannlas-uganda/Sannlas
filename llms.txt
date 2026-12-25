@@ -38,6 +38,9 @@ Built for Kampala shoppers. Free to join and shop. Sellers choose a shop package
 - [Profile](https://sannlas.store/profile)
 - [Terms](https://sannlas.store/terms)
 - [Privacy](https://sannlas.store/privacy)
+- [Sannlas TV](https://sannlas.store/tv)
+- [Login](https://sannlas.store/login)
+- [Register](https://sannlas.store/register)
 
 ## Categories - 25 Categories
 - Vehicles & Transport: electric bike, e-bike, scooter, motorcycle, bicycle, boda, car, spare parts, tyres
@@ -72,6 +75,9 @@ Built for Kampala shoppers. Free to join and shop. Sellers choose a shop package
 3. Buyer taps BUY NOW, adds to Cart at https://sannlas.store/cart
 4. Buyer unlocks WhatsApp chat for 1 coin (599 UGX) - Pay ONCE, chat FOREVER - or checks out via cart
 5. Seller delivers in Kampala, Uganda. Payment via MTN MoMo / Airtel Money
+6. Sannlas TV: Watch Sannlas TV videos at https://sannlas.store/tv
+7. Login: Email + Password or TikTok at https://sannlas.store/login
+8. Register: Create free account at https://sannlas.store/register
 
 ## How It Works - Wants
 1. User posts a Want FREE at https://sannlas.store/wants - item, quantity, district, budget Min/Max UGX, phone, photo, note, expiry 6 hours to 30 days

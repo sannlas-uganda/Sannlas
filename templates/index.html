@@ -2876,17 +2876,13 @@ async function sendToAIIndex(){
 
   if(!reply){
     try{
-      let r=await fetch('/api/products?q='+encodeURIComponent(msg));
-      let prods=await r.json();
-      if(prods && prods.length){
-        products=prods.slice(0,6);
-        reply=`I found ${prods.length} results for "${msg}" Boss! 🔥 Check below!`;
-      } else {
-        reply=`Hi Boss! I got "${msg}" - Tell me what you want - watches, shoes, bags? And budget? Eg: "shoes under 100k"`;
-      }
-    }catch(e){
-      reply=`Hi Boss! I'm Sannlas AI 👋 I got "${msg}"! Tell me what you want to buy and your budget!`;
-    }
+  let r=await fetch('/api/ai/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:msg})});
+  let d=await r.json();
+  reply=d.reply||'Hi Boss! Tell me what you want to buy.';
+  products=d.products||[];
+}catch(e){
+  reply='Hi Boss! I\'m Sannlas AI. Tell me what you want to buy and your budget!';
+}
   }
 
   document.getElementById('aiTypingIndex')?.remove();
