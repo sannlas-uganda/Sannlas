@@ -812,3 +812,24 @@ def shop_design(slug):
     out={k:shop.get(k) for k in DESIGN_FIELDS}
     out.update({'slug':clean_slug(slug),'url':'/shop/'+clean_slug(slug)})
     return jsonify(out)
+
+# ---------- SHOP SETTINGS ----------
+@orders_bp.route('/api/shop/<slug>/settings',methods=['GET','POST'])
+def shop_settings(slug):
+    shops=load_db('shops.json',[]);shop=None
+    for s in shops:
+        if clean_slug(s.get('shop_slug') or s.get('business_name') or s.get('name'))==clean_slug(slug):shop=s;break
+    if not shop:return jsonify({'success':False,'error':'Shop not found'}),404
+    if request.method=='POST':
+        d=request.get_json() or {};shop['settings']={**(shop.get('settings') or {}),**d}
+        for k in ['business_name','description','category','phone','location','opening_days','opening_hours','published']:
+            if k in d:shop[k]=d[k]
+        save_db('shops.json',shops)
+        return jsonify({'success':True,'message':'Settings saved'})
+    s=dict(shop.get('settings') or {})
+    for k in ['business_name','description','category','phone','location','opening_days','opening_hours','published']:
+        s.setdefault(k,shop.get(k))
+    s.update({'owner_name':shop.get('owner_name') or shop.get('name'),'owner_email':shop.get('owner_email') or shop.get('email'),
+      'verified':shop.get('verified') or shop.get('is_verified'),'verification_status':shop.get('verification_status') or ('Verified' if shop.get('verified') else 'Not Verified'),
+      'slug':clean_slug(slug)})
+    return jsonify(s)
