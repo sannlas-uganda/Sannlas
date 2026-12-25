@@ -833,3 +833,28 @@ def shop_settings(slug):
       'verified':shop.get('verified') or shop.get('is_verified'),'verification_status':shop.get('verification_status') or ('Verified' if shop.get('verified') else 'Not Verified'),
       'slug':clean_slug(slug)})
     return jsonify(s)
+
+# ---------- SUBSCRIPTION ----------
+@orders_bp.route('/api/shop/<slug>/subscription',methods=['GET','POST'])
+def shop_subscription(slug):
+    email,shop=_shop_email(slug)
+    if request.method=='POST':
+        d=request.get_json() or {}
+        reqs=load_db('subscription_requests.json',[])
+        reqs.append({'slug':clean_slug(slug),'email':email,'transaction_id':d.get('transaction_id'),
+          'amount':d.get('amount'),'method':d.get('method'),'action':d.get('action') or 'renew',
+          'status':'PENDING_CONFIRMATION','timestamp':int(time.time()),'created_at':datetime.now().isoformat()})
+        save_db('subscription_requests.json',reqs)
+        return jsonify({'success':True,'message':'Payment submitted for confirmation'})
+    payments=[]
+    for fn in ['payments.json','subscription_payments.json','transactions.json','subscription_requests.json']:
+        try:
+            for p in load_db(fn,[]):
+                if clean_slug(p.get('slug') or p.get('shop_slug') or '')==clean_slug(slug) or (email and (p.get('email') or p.get('seller_email') or '').lower()==email):
+                    payments.append(p)
+        except:pass
+    payments.sort(key=lambda x:int(x.get('timestamp') or 0),reverse=True)
+    prods=[p for p in load_db('products.json',[]) if clean_slug(p.get('shop_slug') or '')==clean_slug(slug) or (email and (p.get('seller_email') or p.get('owner_email') or '').lower()==email)]
+    active=[p for p in prods if not p.get('is_hidden') and not p.get('hidden') and not p.get('archived')]
+    return jsonify({'shop':{k:shop.get(k) for k in ['package','plan','subscription_status','status','subscription_start','start_date','created_at','subscription_expiry','expiry_date','expires_at','package_history','subscription_history','settings']},
+      'payments':payments[:20],'active_products':len(active),'total_products':len(prods)})
