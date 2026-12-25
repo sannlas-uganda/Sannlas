@@ -792,7 +792,9 @@ def shop_statistics_full(slug):
       'views_by_day':[{'date':k,'views':v} for k,v in sorted(daily.items())],
       'status_counts':status,'product_table':table[:10],
       'customers_total':len(customers),'repeat_customers':len([c for c in customers if c['orders']>1]),
-      'top_customers':customers[:5],'followers':shop.get('followers') or 0,'reels':reels})
+      'top_customers':customers[:5],'followers':shop.get('followers') or 0,'reels':reels,
+      'enquiries':sum(len([x for x in m.get('messages',[]) if x.get('sender')=='customer']) for m in load_db('shop_messages.json',[]) if m.get('slug')==clean_slug(slug)),
+      'unread_enquiries':sum(1 for m in load_db('shop_messages.json',[]) if m.get('slug')==clean_slug(slug) for x in m.get('messages',[]) if x.get('sender')=='customer' and not x.get('read'))})
 
 # ---------- SHOP DESIGN ----------
 DESIGN_FIELDS=['business_name','logo','banner','description','about','category','subcategory','phone','contact_method','location','opening_days','opening_hours','template','theme_color','show_featured','show_categories','show_contact','layout','published']
