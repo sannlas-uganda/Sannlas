@@ -361,6 +361,15 @@ def product_link(pid):
 def product_short(pid):
     return product_link(pid)
 
+@products_bp.route('/api/product/<pid>/view', methods=['POST'])
+def product_view(pid):
+    viewed = session.get('viewed_products', [])
+    if str(pid) not in viewed:
+        increment_product_counter(pid, 'views')
+        viewed.append(str(pid))
+        session['viewed_products'] = viewed[-100:]
+    return jsonify({'success': True})
+
 @products_bp.route('/api/all-products')
 def api_all_products():
     try:
