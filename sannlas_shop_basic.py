@@ -112,6 +112,7 @@ function render(){
   <button onclick="shareProd('${p.id||p._id}')" style="padding:9px;border:1px solid #dbeafe;background:#fff;border-radius:9px;font-weight:900">↗️ Share</button>
   </div>
   <button onclick="prodReels('${p.id||p._id}')" style="width:100%;margin-top:6px;padding:9px;border:none;background:#000;color:#FFCC02;border-radius:9px;font-weight:900">🎬 Product Reels</button>
+  <button onclick="prodReviews('${p.id||p._id}')" style="width:100%;margin-top:6px;padding:9px;border:1px solid #f59e0b;background:#fffbeb;border-radius:9px;font-weight:900">⭐ Reviews</button>
   </div></div>`}).join(''):'<p>No products</p>';
 }
 async function follow(){
@@ -330,6 +331,27 @@ panel.innerHTML=`<button onclick="tab('p')" style="padding:10px 14px;border-radi
 <h2>🎬 Reels: ${p.name||p.title||''}</h2>
 <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px">
 ${list.length?list.map(r=>`<div style="background:#fff;border-radius:14px;overflow:hidden"><video src="${r.video_url}" controls playsinline style="width:100%;height:320px;object-fit:cover;background:#000"></video><div style="padding:12px">${r.caption||''}<br><small>👁 ${r.views||0} • ❤️ ${r.likes||0}</small><button onclick="addCart('${id}',true)" style="width:100%;margin-top:8px;background:#16a34a;color:#fff;border:none;padding:12px;border-radius:9px;font-weight:900">🛒 Buy Now</button></div></div>`).join(''):'<p>No reels linked to this product yet</p>'}</div>`}
+async function prodReviews(id){
+let p=prods.find(x=>String(x.id||x._id)==String(id))||{};
+$('grid').style.display='none';$('reels').style.display='none';
+let panel=$('panel');panel.style.display='block';panel.innerHTML='⏳ Loading reviews...';
+let d=await fetch('/api/product/'+id+'/reviews').then(r=>r.json()).catch(()=>({}));
+let me={};try{me=JSON.parse(localStorage.getItem('sannlas_user')||'{}')}catch(e){}
+panel.innerHTML=`<button onclick="tab('p')" style="padding:10px 14px;border-radius:9px;font-weight:900">← Back to Products</button>
+<h2>⭐ Reviews: ${p.name||p.title||''}</h2>
+<p style="font-weight:900">${d.average||0} / 5 • ${d.count||0} verified reviews</p>
+<div style="display:grid;gap:10px">${(d.reviews||[]).length?d.reviews.map(r=>`<div style="background:#fff;border:1px solid #dbeafe;border-radius:12px;padding:14px"><b>${'★'.repeat(r.rating)}${'☆'.repeat(5-r.rating)}</b> ${r.buyer_name||'Customer'} <span style="color:#16a34a;font-weight:900">✔ Verified Buyer</span><br>${r.comment||''}<br><small>${r.created_at?new Date(r.created_at).toLocaleDateString():''}</small></div>`).join(''):'<p>No reviews yet</p>'}</div>
+<div style="background:#fff;border:2px solid #f59e0b;border-radius:14px;padding:16px;margin-top:14px"><h3>✍️ Write Review</h3>
+<p><small>Only after your order is <b>Delivered</b>. Use same phone/email from order.</small></p>
+<input id="rvName" placeholder="Your name" value="${me.name||''}" style="width:100%;padding:11px;margin:6px 0;border:1px solid #dbeafe;border-radius:9px">
+<input id="rvPhone" placeholder="Phone used to order" value="${me.phone||''}" style="width:100%;padding:11px;margin:6px 0;border:1px solid #dbeafe;border-radius:9px">
+<input id="rvEmail" placeholder="Email used to order (optional)" value="${me.email||''}" style="width:100%;padding:11px;margin:6px 0;border:1px solid #dbeafe;border-radius:9px">
+<select id="rvRating" style="width:100%;padding:11px;margin:6px 0;border:1px solid #dbeafe;border-radius:9px"><option value="5">★★★★★ Excellent</option><option value="4">★★★★☆ Good</option><option value="3">★★★☆☆ Okay</option><option value="2">★★☆☆☆ Poor</option><option value="1">★☆☆☆☆ Bad</option></select>
+<textarea id="rvComment" placeholder="How was the product?" style="width:100%;padding:11px;margin:6px 0;border:1px solid #dbeafe;border-radius:9px"></textarea>
+<button onclick="submitReview('${id}')" style="background:#f59e0b;color:#fff;border:none;padding:13px 20px;border-radius:9px;font-weight:900">⭐ Publish Review</button></div>`}
+async function submitReview(id){
+let r=await fetch('/api/product/'+id+'/review',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:$('rvName').value,phone:$('rvPhone').value,email:$('rvEmail').value,rating:$('rvRating').value,comment:$('rvComment').value})});
+let d=await r.json();alert(d.message);if(d.success)prodReviews(id)}
 load();
 </script></body></html>
 """
