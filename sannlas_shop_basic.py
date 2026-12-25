@@ -63,7 +63,7 @@ HTML = r"""
 <div class="search"><input id="q" placeholder="🔍 Search in shop..." oninput="render()"><select id="sort" onchange="render()"><option value="">Sort by: Most Popular</option><option value="low">Price: Low to High</option><option value="high">Price: High to Low</option></select></div></div>
 
 <div id="loading" style="text-align:center;padding:40px">⏳ Loading...</div>
-<div class="grid" id="grid"></div><div class="grid" id="reels" style="display:none"></div>
+<div class="layout"><div style="flex:1;min-width:0"><div class="grid" id="grid"></div><div class="grid" id="reels" style="display:none"></div></div><div class="side" id="side" style="display:none"></div></div>
 
 <script>
 let slug='__SLUG__',shop={},prods=[];
