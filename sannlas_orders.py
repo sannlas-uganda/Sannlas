@@ -727,3 +727,69 @@ def shop_statistics(slug):
       'seven_day':period(7),'thirty_day':period(30),
       'daily':sorted(daily.values(),key=lambda x:x['date']),
       'activities':acts[:20]})
+
+# ---------- STATISTICS FULL + SHOP VIEW LOG ----------
+@orders_bp.route('/api/shop/<slug>/view',methods=['POST'])
+def shop_view_log(slug):
+    d=request.get_json() or {};visitor=str(d.get('visitor_id') or request.remote_addr or '')
+    log=load_db('shop_views.json',[]);today=datetime.now().strftime('%Y-%m-%d')
+    if any(x.get('slug')==clean_slug(slug) and x.get('visitor')==visitor and x.get('date')==today for x in log):
+        return jsonify({'success':True,'counted':False})
+    log.append({'slug':clean_slug(slug),'visitor':visitor,'date':today,'timestamp':int(time.time())})
+    save_db('shop_views.json',log[-10000:])
+    shops=load_db('shops.json',[])
+    for s in shops:
+        if clean_slug(s.get('shop_slug') or s.get('business_name') or s.get('name'))==clean_slug(slug):
+            s['views']=int(s.get('views') or s.get('total_views') or 0)+1;s['total_views']=s['views']
+    save_db('shops.json',shops)
+    return jsonify({'success':True,'counted':True})
+
+@orders_bp.route('/api/shop/<slug>/statistics/full')
+def shop_statistics_full(slug):
+    email,shop=_shop_email(slug);now=int(time.time())
+    def parse(v,default):
+        try:return int(datetime.fromisoformat(v).timestamp()) if v else default
+        except:return default
+    start=parse(request.args.get('from'),now-30*86400)
+    end=parse(request.args.get('to'),now)+86399 if request.args.get('to') else now
+    log=[x for x in load_db('shop_views.json',[]) if x.get('slug')==clean_slug(slug)]
+    def vcnt(days):return len([x for x in log if now-int(x.get('timestamp') or 0)<=days*86400])
+    daily={}
+    for x in log:
+        if start<=int(x.get('timestamp') or 0)<=end:daily[x['date']]=daily.get(x['date'],0)+1
+    orders=[o for o in get_orders() if _my_order(o,email,slug) and start<=int(o.get('timestamp') or 0)<=end]
+    status={}
+    for o in orders:
+        s=str(o.get('status') or 'PENDING').upper();status[s]=status.get(s,0)+1
+    prods=[p for p in load_db('products.json',[]) if (email and (p.get('seller_email') or p.get('owner_email') or '').lower()==email) or clean_slug(p.get('shop_slug') or '')==clean_slug(slug)]
+    units={};rev={}
+    for o in orders:
+        if str(o.get('status','')).upper()=='CANCELLED':continue
+        for i in o.get('items',[]):
+            k=str(i.get('product_id') or i.get('id') or i.get('name'));q=int(i.get('qty') or i.get('quantity') or 1)
+            units[k]=units.get(k,0)+q
+            if str(o.get('status','')).upper()=='DELIVERED':rev[k]=rev.get(k,0)+float(i.get('price') or 0)*q
+    table=[]
+    for p in prods:
+        pid=str(p.get('id'));views=int(p.get('views') or 0);u=units.get(pid,0)
+        table.append({'id':pid,'name':p.get('name') or p.get('title'),'image':p.get('image'),'views':views,'units':u,'sold':int(p.get('sold') or 0),'revenue':rev.get(pid,0),'conversion':round(u/views*100,1) if views else 0})
+    table.sort(key=lambda x:(x['units'],x['views']),reverse=True)
+    cust={}
+    for o in orders:
+        k=str(o.get('buyer_phone') or o.get('buyer_email') or o.get('buyer_name'))
+        cust.setdefault(k,{'name':o.get('buyer_name'),'phone':o.get('buyer_phone'),'orders':0,'spent':0,'last':o.get('created_at')})
+        cust[k]['orders']+=1
+        if str(o.get('status','')).upper()=='DELIVERED':cust[k]['spent']+=float(o.get('total') or 0)
+    customers=sorted(cust.values(),key=lambda x:(x['orders'],x['spent']),reverse=True)
+    reels={'count':0,'views':0,'likes':0,'comments':0,'shares':0,'clicks':0,'buy_clicks':0}
+    try:
+        conn=get_conn();cur=conn.cursor()
+        cur.execute("SELECT COUNT(*),COALESCE(SUM(views),0),COALESCE(SUM(likes),0),COALESCE(SUM(comments_count),0),COALESCE(SUM(shares),0),COALESCE(SUM(COALESCE(clicks,0)),0),COALESCE(SUM(COALESCE(buy_clicks,0)),0) FROM sannlas_reels WHERE shop_slug=%s",(clean_slug(slug),))
+        r=cur.fetchone();cur.close();conn.close()
+        reels=dict(zip(['count','views','likes','comments','shares','clicks','buy_clicks'],[int(x or 0) for x in r]))
+    except Exception as e:print('reels stats fail',e)
+    return jsonify({'views_daily':vcnt(1),'views_weekly':vcnt(7),'views_monthly':vcnt(30),
+      'views_by_day':[{'date':k,'views':v} for k,v in sorted(daily.items())],
+      'status_counts':status,'product_table':table[:10],
+      'customers_total':len(customers),'repeat_customers':len([c for c in customers if c['orders']>1]),
+      'top_customers':customers[:5],'followers':shop.get('followers') or 0,'reels':reels})
