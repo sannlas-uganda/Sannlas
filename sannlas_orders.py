@@ -962,3 +962,39 @@ def call_signal(cid):
         if d.get('status'):call['status']=d['status']
         save_db('sannlas_calls.json',calls)
     return jsonify({'success':True,'call':call})
+
+# ---------- BASIC SHOP LOCK ----------
+def _basic_access(shop):
+    exp=shop.get('basic_expiry') or 0
+    try:exp=int(exp)
+    except:exp=0
+    if exp and exp<1000000000000:exp=exp*1000
+    approved=bool(shop.get('basic_approved')) and exp>int(time.time()*1000)
+    return {'approved':approved,'status':'approved' if approved else (shop.get('basic_status') or 'locked'),
+      'expiry':exp,'package':'basic'}
+
+@orders_bp.route('/api/shop/<slug>/basic-access')
+def basic_access(slug):
+    email,shop=_shop_email(slug)
+    return jsonify(_basic_access(shop))
+
+@orders_bp.route('/api/admin/shop/<slug>/basic-approve',methods=['POST'])
+def basic_approve(slug):
+    import os
+    if os.environ.get('ADMIN_KEY') and request.headers.get('X-Admin-Key')!=os.environ.get('ADMIN_KEY'):
+        return jsonify({'success':False,'message':'Admin only'}),403
+    d=request.get_json() or {}
+    shops=load_db('shops.json',[])
+    for s in shops:
+        if clean_slug(s.get('shop_slug') or s.get('business_name') or s.get('name'))==clean_slug(slug):
+            if d.get('action')=='reject':
+                s['basic_approved']=False;s['basic_status']='rejected'
+            else:
+                days=int(d.get('days') or 30)
+                s['basic_approved']=True;s['basic_status']='approved'
+                s['basic_expiry']=int(time.time()*1000)+days*86400000
+                s['basic_approved_at']=datetime.now().isoformat()
+                s.setdefault('package_history',[]).append({'package':'BASIC','status':'APPROVED','date':datetime.now().isoformat()})
+            save_db('shops.json',shops)
+            return jsonify({'success':True,'access':_basic_access(s)})
+    return jsonify({'success':False,'message':'Shop not found'}),404
