@@ -20,11 +20,11 @@ HTML = r"""
 .banner .cta{background:#fff;color:#003db3;padding:9px 16px;border-radius:20px;font-weight:900;border:none}
 .avatar{width:150px;height:150px;border-radius:50%;border:5px solid #0066ff;background:#fff;color:#003db3;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:54px;font-weight:900;position:absolute;left:50%;bottom:0;transform:translateX(-50%);z-index:3;text-align:center}
 .avatar img{width:100%;height:100%;object-fit:cover}
-.profile{background:transparent;color:#fff;text-align:center;padding:16px;margin-top:-250px;position:relative;z-index:4}
+.profile{background:transparent;color:#fff;text-align:left;padding:16px 7%;margin-top:-250px;position:relative;z-index:4}
 .shopname{font-size:30px;font-weight:900}.badge{background:#0066ff;color:#fff;padding:5px 16px;border-radius:14px;font-weight:900;font-size:12px}
-.meta{color:#555;margin-top:8px;font-size:14px;line-height:1.5}
+.meta{color:#fff;font-weight:700;margin-top:8px;font-size:14px;line-height:1.5}
 .row{max-width:1200px;margin:auto;display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;padding:6px 16px}
-.stats{display:flex;gap:28px;text-align:left}.stats b{display:block;font-size:19px}.stats span{font-size:12px;color:#777}
+.stats{display:flex;gap:28px;text-align:left}.stats b{display:block;font-size:19px}.stats span{font-size:12px;color:#dbeafe}
 .actions{display:flex;gap:8px}.actions button,.actions a{padding:11px 22px;border-radius:9px;font-weight:900;text-decoration:none;cursor:pointer;border:none}
 .follow{background:#0066ff;color:#fff}.msg{background:#fff;color:#0066ff;border:2px solid #bfdbfe!important}
 .wa{background:#25D366;color:#fff}.call{background:#000;color:#fff}
