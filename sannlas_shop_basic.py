@@ -84,7 +84,7 @@ async function load(){
  $('actions').innerHTML=isOwner?`<button class="follow">👑 YOUR Shop</button><button class="msg" onclick="share()">↗️ Share</button>`
  :`<button class="follow" id="followBtn" onclick="follow()">+ Follow</button><button class="msg" onclick="location.href='/chat?shop=${slug}'">💬 Message</button><a class="wa" href="https://wa.me/${phone}">WhatsApp</a><a class="call" href="tel:${shop.phone||''}">📞 Call</a>`;
  if(isOwner)$('owner').innerHTML=`<div class="owner">👑 BASIC OWNER <button onclick="location.href='/shop-packages'">⬆️ Upgrade / Renew</button> <button onclick="location.href='/sell?mode=form'">➕ Add Product</button></div>`;
- if(isOwner){let sd=$('side');sd.style.display='block';sd.innerHTML=`<h3>🏠 Seller Menu</h3><a href="#" onclick="overview();return false">🏠 Overview</a><a href="#" onclick="tab('p');return false">📦 My Products</a><a href="#" onclick="tab('r');return false">🎬 My Reels</a><a href="/orders">🛒 Orders</a><a href="#">👥 Customers</a><a href="/chat">💬 Messages</a><a href="#">📊 Statistics</a><a href="#">🎨 Shop Design</a><a href="#">⚙️ Shop Settings</a><a href="/shop-packages">👑 Subscription</a>`}
+ if(isOwner){let sd=$('side');sd.style.display='block';sd.innerHTML=`<h3>🏠 Seller Menu</h3><a href="#" onclick="ov();return false">🏠 Overview</a><a href="#" onclick="tab('p');return false">📦 My Products</a><a href="#" onclick="tab('r');return false">🎬 My Reels</a><a href="/orders">🛒 Orders</a><a href="#">👥 Customers</a><a href="/chat">💬 Messages</a><a href="#">📊 Statistics</a><a href="#">🎨 Shop Design</a><a href="#">⚙️ Shop Settings</a><a href="/shop-packages">👑 Subscription</a>`}
  render();
  let s=await fetch('/api/shop/'+slug+'/stats').then(r=>r.json()).catch(()=>({}));
  $('followers').innerText=s.followers||0;$('following').innerText=s.following||0;$('likes').innerText=s.total_likes||0;$('views').innerText=s.total_views||0;
@@ -113,6 +113,13 @@ async function tab(t){$('panel').style.display='none';
  $('reels').innerHTML=r.length?r.map(x=>`<div class="card"><video src="${x.video_url}" muted style="width:100%;height:260px;object-fit:cover"></video></div>`).join(''):'<p>No reels yet</p>';}
 }
 function overview(){$('grid').style.display='none';$('reels').style.display='none';let p=$('panel');p.style.display='block';p.innerHTML=`<h2>🏠 Overview</h2><div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">${[['📦 Products',prods.length],['👥 Followers',$('followers').innerText],['❤️ Likes',$('likes').innerText],['👁 Views',$('views').innerText]].map(x=>`<div style="background:#fff;border:1px solid #dbeafe;border-radius:14px;padding:20px"><div>${x[0]}</div><b style="font-size:28px">${x[1]}</b></div>`).join('')}</div>`}
+function ov(){$('grid').style.display='none';$('reels').style.display='none';let p=$('panel');p.style.display='block';
+let mv=[...prods].sort((a,b)=>(b.views||0)-(a.views||0))[0]||{},mo=[...prods].sort((a,b)=>(b.sold||b.orders||0)-(a.sold||a.orders||0))[0]||{};
+let pv=prods.reduce((s,x)=>s+Number(x.views||0),0);
+let c=[['📦 Total Products',prods.length+'/20'],['🛒 Total Orders',0],['⏳ Pending Orders',0],['✅ Completed Orders',0],['👁 Shop Views',$('views').innerText],['👀 Product Views',pv],['💬 Enquiries',0],['👑 Subscription',shop.subscription_status||shop.plan||'BASIC'],['📅 Expiry',shop.subscription_expiry||shop.expiry_date||'—'],['🔥 Most Viewed',mv.name||mv.title||'—'],['🏆 Most Ordered',mo.name||mo.title||'—'],['🔔 Alerts','No new alerts']];
+p.innerHTML=`<h2>🏠 Overview</h2><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px">${c.map(x=>`<div style="background:#fff;border:1px solid #dbeafe;border-radius:14px;padding:18px"><div style="color:#555;font-weight:700">${x[0]}</div><b style="font-size:22px">${x[1]}</b></div>`).join('')}</div>
+<div style="background:#fff;border:1px solid #dbeafe;border-radius:14px;padding:18px;margin-top:12px"><h3>🕒 Recent Activity</h3>${prods.slice(0,5).map(x=>`<p>📦 ${x.name||x.title||''}</p>`).join('')||'<p>No activity</p>'}</div>
+<p><button class="follow" style="padding:12px 20px;border:none;border-radius:9px" onclick="location.href='/sell?mode=form'">➕ Add Product</button> <button class="msg" style="padding:12px 20px;border-radius:9px" onclick="location.href='/orders'">🛒 View Orders</button></p>`}
 load();
 </script></body></html>
 """
