@@ -931,3 +931,34 @@ def shop_messages(slug):
     mine.sort(key=lambda x:x.get('updated_at') or '',reverse=True)
     unread=sum(1 for m in mine for x in m.get('messages',[]) if x.get('sender')=='customer' and not x.get('read'))
     return jsonify({'conversations':mine,'unread':unread,'total':len(mine)})
+
+# ---------- SANNLAS CALLS (WebRTC signaling) ----------
+@orders_bp.route('/api/shop/<slug>/call/start',methods=['POST'])
+def call_start(slug):
+    d=request.get_json() or {}
+    calls=load_db('sannlas_calls.json',[])
+    call={'id':str(int(time.time()*1000)),'slug':clean_slug(slug),'caller_name':d.get('name'),
+      'caller_email':d.get('email'),'caller_phone':d.get('phone'),'offer':d.get('offer'),
+      'answer':None,'caller_ice':[],'callee_ice':[],'status':'ringing','timestamp':int(time.time())}
+    calls.append(call);save_db('sannlas_calls.json',calls[-200:])
+    return jsonify({'success':True,'id':call['id']})
+
+@orders_bp.route('/api/shop/<slug>/calls/incoming')
+def call_incoming(slug):
+    calls=load_db('sannlas_calls.json',[])
+    now=int(time.time())
+    ring=[c for c in calls if c.get('slug')==clean_slug(slug) and c.get('status')=='ringing' and now-int(c.get('timestamp') or 0)<60]
+    return jsonify({'calls':ring[-1:]})
+
+@orders_bp.route('/api/call/<cid>',methods=['GET','POST'])
+def call_signal(cid):
+    calls=load_db('sannlas_calls.json',[])
+    call=next((c for c in calls if str(c.get('id'))==str(cid)),None)
+    if not call:return jsonify({'success':False}),404
+    if request.method=='POST':
+        d=request.get_json() or {}
+        if d.get('answer'):call['answer']=d['answer'];call['status']='connected'
+        if d.get('ice'):call[d.get('side','caller')+'_ice'].append(d['ice'])
+        if d.get('status'):call['status']=d['status']
+        save_db('sannlas_calls.json',calls)
+    return jsonify({'success':True,'call':call})
