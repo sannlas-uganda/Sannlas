@@ -87,6 +87,8 @@ async function load(){
  if(isOwner)$('owner').innerHTML=`<div class="owner">👑 BASIC OWNER <button onclick="location.href='/shop-packages'">⬆️ Upgrade / Renew</button> <button onclick="location.href='/sell?mode=form'">➕ Add Product</button></div>`;
  if(isOwner){let sd=$('side');sd.style.display='block';sd.innerHTML=`<h3>🏠 Seller Menu</h3><a href="#" onclick="ov();return false">🏠 Overview</a><a href="#" onclick="mp();return false">📦 My Products</a><a href="#" onclick="mr();return false">🎬 My Reels</a><a href="#" onclick="mo();return false">🛒 Orders</a><a href="#" onclick="mcust();return false">👥 Customers</a><a href="#" id="msgLink" onclick="mmsg();return false">💬 Messages</a><a href="#" onclick="ms(30);return false">📊 Statistics</a><a href="#" onclick="md();return false">🎨 Shop Design</a><a href="#" onclick="mset();return false">⚙️ Shop Settings</a><a href="#" onclick="msub();return false">👑 Subscription</a>`}
  render();applyDesign(isOwner);
+ let acc=await fetch('/api/shop/'+slug+'/basic-access').then(r=>r.json()).catch(()=>({approved:true}));
+ if(!acc.approved)showBasicLock(isOwner,acc);
  if(!isOwner){let vid=localStorage.getItem('sannlas_visitor')||Math.random().toString(36).slice(2);localStorage.setItem('sannlas_visitor',vid);
  fetch('/api/shop/'+slug+'/view',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({visitor_id:vid})}).catch(()=>{})}
  let s=await fetch('/api/shop/'+slug+'/stats').then(r=>r.json()).catch(()=>({}));
@@ -781,6 +783,22 @@ clearInterval(callTimer);callTimer=null;callId=null;
 if(pc)pc.close();pc=null;
 if(localStream)localStream.getTracks().forEach(t=>t.stop());localStream=null;
 let d=$('callBox');if(d)d.style.display='none'}
+function showBasicLock(isOwner,acc){
+let d=document.createElement('div');
+d.id='basicLock';
+d.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.88);z-index:9998;display:flex;align-items:center;justify-content:center;padding:16px';
+d.innerHTML=`<div style="background:#fff;border-radius:20px;padding:30px;text-align:center;max-width:430px;width:100%">
+<div style="font-size:70px">🔒</div>
+<h2>Basic Shop Locked</h2>
+<p>${acc.status=='pending_approval'?'⏳ Payment submitted. Waiting admin approval.':
+acc.status=='rejected'?'❌ Payment rejected. Please pay again or contact support.':
+'This shop is on Trial / unpaid Basic. Pay for Basic Shop and wait admin approval to unlock.'}</p>
+<p><b>⭐ BASIC SHOP • UGX 10,000 / month</b><br><small>Higher package does not unlock Basic. Coming back to Basic requires new Basic payment.</small></p>
+${isOwner?`<button onclick="document.getElementById('basicLock').remove();msub()" style="width:100%;background:#16a34a;color:#fff;border:none;padding:15px;border-radius:11px;font-weight:900">💳 Pay / Renew Basic</button>
+<button onclick="location.href='/shop-packages'" style="width:100%;margin-top:8px;background:#0066ff;color:#fff;border:none;padding:14px;border-radius:11px;font-weight:900">👑 View Packages</button>`
+:`<button onclick="location.href='/'" style="width:100%;background:#0066ff;color:#fff;border:none;padding:15px;border-radius:11px;font-weight:900">🏠 Back to SANNLAS</button>`}
+</div>`;
+document.body.appendChild(d)}
 load();
 </script></body></html>
 """
