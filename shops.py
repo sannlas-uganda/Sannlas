@@ -980,9 +980,6 @@ loadNotifs(); setInterval(loadNotifs, 30000);
 </script></body></html>
 """
 # ===== PACKAGE SHOP COPIES - same as Trial for now =====
-@shops_bp.route('/shop-basic/<path:slug>')
-def shop_basic_page(slug):
-    return shop_page_slug(slug)
 
 @shops_bp.route('/shop-business/<path:slug>')
 def shop_business_page(slug):
