@@ -494,7 +494,7 @@ body{font-family:system-ui;background:#f8fafc;margin:0}
 <script>
 function cleanSlug(s){return (s||'shop').toString().toLowerCase().replace(/%20|%2520/gi,'-').replace(/\\s+/g,'-').replace(/[^a-z0-9-]+/g,'-').replace(/-+/g,'-').replace(/^-|-$/g,'')||'shop';}
 async function loadShop(){
- let raw=decodeURIComponent(location.pathname.split('/shop/')[1].split('?')[0].split('/')[0]);
+ let raw=decodeURIComponent(location.pathname.replace(/^\/(shop-basic|shop-business|shop-premium|shop-enterprise|shop)\//,'').split('?')[0].split('/')[0]);
  let slug=cleanSlug(raw);
  try{
    // ✅ FIX: Don't show cached AGENT shop - only if owner matches
@@ -864,7 +864,7 @@ async function loadOwnerOrders(){
   let me=JSON.parse(localStorage.getItem('sannlas_user')||'null');
   let email = me?.email || '';
   // FIX: Get slug from URL if _currentShop not set yet
-  let urlSlug = decodeURIComponent(location.pathname.split('/shop/')[1]||'').split('?')[0].split('/')[0];
+  let urlSlug = decodeURIComponent(location.pathname.replace(/^\/(shop-basic|shop-business|shop-premium|shop-enterprise|shop)\//,'').split('?')[0].split('/')[0]);
   let s=window._currentShop||{};
   let slug=cleanSlug(s.shop_slug||s.business_name||urlSlug||'');
   let r=await fetch('/api/shop-owner/dashboard?email='+encodeURIComponent(email)+'&slug='+encodeURIComponent(slug)).then(r=>r.json()).catch(()=>null);
