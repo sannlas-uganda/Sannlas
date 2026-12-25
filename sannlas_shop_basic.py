@@ -18,9 +18,9 @@ HTML = r"""
 .banner{height:260px;background:linear-gradient(100deg,#003db3 45%,#38bdf8);color:#fff;position:relative;display:flex;align-items:center;justify-content:flex-end;padding:30px 7%}
 .banner h1{margin:0;font-size:42px;line-height:1.05}.banner p{opacity:.95}
 .banner .cta{background:#fff;color:#003db3;padding:9px 16px;border-radius:20px;font-weight:900;border:none}
-.avatar{width:150px;height:150px;border-radius:50%;border:5px solid #0066ff;background:#fff;color:#003db3;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:54px;font-weight:900;position:absolute;left:50%;bottom:-65px;transform:translateX(-50%);z-index:3;text-align:center}
+.avatar{width:150px;height:150px;border-radius:50%;border:5px solid #0066ff;background:#fff;color:#003db3;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:54px;font-weight:900;position:absolute;left:50%;bottom:0;transform:translateX(-50%);z-index:3;text-align:center}
 .avatar img{width:100%;height:100%;object-fit:cover}
-.profile{background:#fff;text-align:center;padding:76px 16px 14px}
+.profile{background:#fff;text-align:center;padding:16px 16px 14px}
 .shopname{font-size:30px;font-weight:900}.badge{background:#0066ff;color:#fff;padding:5px 16px;border-radius:14px;font-weight:900;font-size:12px}
 .meta{color:#555;margin-top:8px;font-size:14px;line-height:1.5}
 .row{max-width:1200px;margin:auto;display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;padding:6px 16px}
