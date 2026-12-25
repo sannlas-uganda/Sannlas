@@ -579,3 +579,61 @@ def reel_upload(slug):
        'views':0,'likes':0,'comments':0,'shares':0,'clicks':0,'buy_clicks':0}
     rs.append(r);save_db('reels.json',rs)
     return jsonify({'success':True,'reel':r,'message':'⏳ Uploaded, waiting moderation'})
+
+# ---------- ORDERS PANEL 57-70 ----------
+ORDER_FLOW={'PENDING':['CONFIRMED','CANCELLED'],'NEW':['CONFIRMED','CANCELLED'],
+ 'CONFIRMED':['PACKED','CANCELLED'],'PACKED':['SHIPPED','CANCELLED'],
+ 'SHIPPED':['DELIVERED'],'DELIVERED':[],'CANCELLED':[]}
+
+def _my_order(o,email,slug):
+    if email and email in [(o.get('seller_email') or '').lower(),(o.get('shop_email') or '').lower(),(o.get('shop_owner_email') or '').lower()]:
+        return True
+    return any(clean_slug(i.get('shop_slug') or i.get('shop_name'))==clean_slug(slug) for i in o.get('items',[]))
+
+@orders_bp.route('/api/shop/<slug>/orders')
+def shop_orders_api(slug):
+    email,shop=_shop_email(slug)
+    mine=[o for o in get_orders() if _my_order(o,email,slug)]
+    for o in mine:
+        if not o.get('status_history'):
+            o['status_history']=[{'status':str(o.get('status') or 'PENDING').upper(),'at':o.get('created_at'),'note':'Order received'}]
+    mine.sort(key=lambda x:x.get('timestamp',0),reverse=True)
+    counts={}
+    for o in mine:
+        s=str(o.get('status') or 'PENDING').upper();counts[s]=counts.get(s,0)+1
+    new=[o for o in mine if str(o.get('status','')).upper() in ['PENDING','NEW'] and not o.get('seller_seen')]
+    return jsonify({'orders':mine,'counts':counts,'new_count':len(new),'total':len(mine)})
+
+@orders_bp.route('/api/shop/<slug>/orders/seen',methods=['POST'])
+def shop_orders_seen(slug):
+    email,shop=_shop_email(slug);orders=get_orders();changed=False
+    for o in orders:
+        if _my_order(o,email,slug) and not o.get('seller_seen'):
+            o['seller_seen']=True;changed=True
+    if changed:save_orders(orders)
+    return jsonify({'success':True})
+
+@orders_bp.route('/api/shop/<slug>/order/<tid>/status',methods=['POST'])
+def shop_order_status(slug,tid):
+    email,shop=_shop_email(slug);d=request.get_json() or {}
+    new=str(d.get('status') or '').upper();orders=get_orders()
+    o=next((x for x in orders if str(x.get('tracking_id'))==str(tid) and _my_order(x,email,slug)),None)
+    if not o:return jsonify({'success':False,'message':'Order not found / not yours'}),404
+    old=str(o.get('status') or 'PENDING').upper()
+    if new not in ORDER_FLOW.get(old,[]):
+        return jsonify({'success':False,'message':f'Cannot go {old} → {new}. Next: {", ".join(ORDER_FLOW.get(old,[])) or "none"}'}),400
+    o['status']=new;o['updated_at']=datetime.now().isoformat();o['seller_seen']=True
+    o.setdefault('status_history',[{'status':old,'at':o.get('created_at'),'note':'Order received'}])
+    o['status_history'].append({'status':new,'at':o['updated_at'],'note':d.get('note','')})
+    if new=='DELIVERED':_apply_sold(o)
+    save_orders(orders)
+    try:
+        notifs=load_db('notifications.json',[])
+        notifs.append({'id':f"NTF-{random.randint(100000,999999)}",'recipient_email':o.get('buyer_email'),'type':'ORDER_STATUS','title':f'📦 Order {new} - {tid}','message':f'Your order is now {new}','order_id':tid,'is_read':False,'created_at':o['updated_at'],'timestamp':int(time.time())})
+        save_db('notifications.json',notifs[-500:])
+    except:pass
+    try:
+        from push import send_to_email
+        send_to_email(o.get('buyer_email',''),f'📦 Order {new} - {tid}',f'Your order is now {new}',url='/my-orders')
+    except:pass
+    return jsonify({'success':True,'order':o})
