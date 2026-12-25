@@ -445,3 +445,40 @@ def shop_overview(slug):
       'activities':acts,
       'notifications':[{'title':n.get('title'),'description':n.get('message'),'created_at':n.get('created_at')} for n in notifs if not n.get('is_read')][:10]
     })
+
+def _shop_email(slug):
+    for s in load_db('shops.json',[]):
+        if clean_slug(s.get('shop_slug') or s.get('business_name') or s.get('name'))==clean_slug(slug):
+            return (s.get('owner_email') or s.get('email') or '').lower().strip(),s
+    return '',{}
+
+@orders_bp.route('/api/shop/<slug>/my-products')
+def my_products_api(slug):
+    email,shop=_shop_email(slug)
+    ps=[p for p in load_db('products.json',[]) if email and (p.get('seller_email') or p.get('owner_email') or '').lower()==email and not p.get('archived')]
+    return jsonify({'products':ps,'limit':int(shop.get('product_limit_custom') or 20)})
+
+@orders_bp.route('/api/shop/<slug>/product/<pid>',methods=['POST'])
+def product_action(slug,pid):
+    email,shop=_shop_email(slug); d=request.get_json() or {}; act=d.get('action')
+    ps=load_db('products.json',[])
+    p=next((x for x in ps if str(x.get('id'))==str(pid) and (x.get('seller_email') or x.get('owner_email') or '').lower()==email),None)
+    if not p: return jsonify({'success':False,'message':'Product not found / not yours'}),404
+    if act=='archive': p['archived']=True;p['is_hidden']=True
+    elif act=='unpublish': p['is_hidden']=True;p['hidden']=True
+    elif act=='publish':
+        limit=int(shop.get('product_limit_custom') or 20)
+        active=len([x for x in ps if (x.get('seller_email') or '').lower()==email and not x.get('archived') and not x.get('is_hidden') and not x.get('hidden')])
+        if active>=limit: return jsonify({'success':False,'message':f'You reached {limit} active products. Upgrade your package to publish more.','upgrade':True}),403
+        p['is_hidden']=False;p['hidden']=False
+    elif act=='edit':
+        for k in ['name','description','category','currency','sku','variations','availability','location']:
+            if k in d: p[k]=d[k]
+        for k in ['price','discount_price','stock','quantity']:
+            if k in d:
+                try:p[k]=float(d[k]) if k.endswith('price') else int(d[k])
+                except:pass
+        if 'stock' in d: p['quantity']=p['stock']
+    else: return jsonify({'success':False,'message':'Bad action'}),400
+    save_db('products.json',ps)
+    return jsonify({'success':True,'product':p})
