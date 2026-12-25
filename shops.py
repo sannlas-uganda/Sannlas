@@ -1285,6 +1285,17 @@ def _shop_owner_update_product_field(field, _d=None):
     return jsonify({'success':False,'message':'Not your product'}), 403
 
 @shops_bp.route('/api/shop-owner/update-order', methods=['POST'])
+def _increment_sold(pid, qty=1):
+    try:
+        qty = max(1, int(qty or 1))
+        conn = get_conn(); cur = conn.cursor()
+        cur.execute("UPDATE products SET data = jsonb_set(jsonb_set(data, '{sold}', to_jsonb(COALESCE(NULLIF(data->>'sold','')::int,0)+%s)), '{stock}', to_jsonb(GREATEST(COALESCE(NULLIF(data->>'stock','')::int,0)-%s,0))) WHERE (data->>'id')=%s", (qty, qty, str(pid)))
+        conn.commit(); cur.close(); conn.close()
+        _SHOP_CACHE.clear()
+    except Exception as e:
+        print("increment sold fail", e)
+
+@shops_bp.route('/api/shop-owner/update-order', methods=['POST'])
 def shop_owner_update_order():
     d = request.get_json() or {}
     email = (d.get('email') or '').lower().strip()
@@ -1292,32 +1303,30 @@ def shop_owner_update_order():
     status = str(d.get('status','')).lower().strip()
     if status not in ['confirmed','shipped','delivered','cancelled','new']:
         return jsonify({'success':False,'message':'Invalid status'}), 400
-    # Try orders_v2.json in kv_store + orders table
     try:
         conn = get_conn(); cur = conn.cursor()
-        cur.execute("SELECT data FROM kv_store WHERE key=%s", ('orders_v2.json',))
-        row = cur.fetchone()
-        orders = row[0] if row else []
-        if isinstance(orders, str): orders = json.loads(orders)
-        changed = False
-        for o in (orders or []):
-            if str(o.get('id'))==oid and str(o.get('seller_email','')).lower()==email:
-                o['status'] = status; changed = True; break
-        if changed:
-            cur.execute("INSERT INTO kv_store (key,data) VALUES (%s,%s) ON CONFLICT (key) DO UPDATE SET data=EXCLUDED.data", ('orders_v2.json', json.dumps(orders)))
-            conn.commit()
+        for fname in ['orders_v2.json','orders.json']:
+            cur.execute("SELECT data FROM kv_store WHERE key=%s", (fname,))
+            row = cur.fetchone()
+            orders = row[0] if row else []
+            if isinstance(orders, str): orders = json.loads(orders)
+            if not isinstance(orders, list): continue
+            for o in orders:
+                if str(o.get('id'))==oid and str(o.get('seller_email','')).lower()==email:
+                    old = str(o.get('status','')).lower()
+                    o['status'] = status
+                    cur.execute("INSERT INTO kv_store (key,data) VALUES (%s,%s) ON CONFLICT (key) DO UPDATE SET data=EXCLUDED.data", (fname, json.dumps(orders)))
+                    conn.commit(); cur.close(); conn.close()
+                    if status=='delivered' and old not in ['delivered','completed']:
+                        items = o.get('items') if isinstance(o.get('items'), list) else [o]
+                        for it in items:
+                            pid = it.get('product_id') or it.get('pid') or it.get('productId') or o.get('product_id')
+                            if pid: _increment_sold(pid, it.get('qty') or it.get('quantity') or o.get('qty') or 1)
+                    return jsonify({'success':True})
         cur.close(); conn.close()
-        if changed: return jsonify({'success':True})
     except Exception as e:
         print("update-order kv fail", e)
-    # Fallback: try orders table if exists
-    try:
-        conn = get_conn(); cur = conn.cursor()
-        cur.execute("UPDATE orders SET data = jsonb_set(data, '{status}', %s::jsonb) WHERE data->>'id'=%s", (json.dumps(status), oid))
-        conn.commit(); cur.close(); conn.close()
-        return jsonify({'success':True})
-    except Exception as e:
-        return jsonify({'success':False,'message':str(e)}), 500
+    return jsonify({'success':False,'message':'Order not found for this seller'}), 404
 
 @shops_bp.route('/api/shop-owner/delete-product', methods=['POST'])
 def shop_owner_delete_product():
