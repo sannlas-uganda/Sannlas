@@ -794,7 +794,7 @@ d.innerHTML=`<div style="background:#fff;border-radius:20px;padding:30px;text-al
 acc.status=='rejected'?'❌ Payment rejected. Please pay again or contact support.':
 'This shop is on Trial / unpaid Basic. Pay for Basic Shop and wait admin approval to unlock.'}</p>
 <p><b>⭐ BASIC SHOP • UGX 10,000 / month</b><br><small>Higher package does not unlock Basic. Coming back to Basic requires new Basic payment.</small></p>
-${isOwner?`<button onclick="document.getElementById('basicLock').remove();msub()" style="width:100%;background:#16a34a;color:#fff;border:none;padding:15px;border-radius:11px;font-weight:900">💳 Pay / Renew Basic</button>
+${isOwner?`<button onclick="location.href='/shop-packages'" style="width:100%;background:#16a34a;color:#fff;border:none;padding:15px;border-radius:11px;font-weight:900">💳 Pay / Renew Basic</button>
 <button onclick="location.href='/shop-packages'" style="width:100%;margin-top:8px;background:#0066ff;color:#fff;border:none;padding:14px;border-radius:11px;font-weight:900">👑 View Packages</button>`
 :`<button onclick="location.href='/'" style="width:100%;background:#0066ff;color:#fff;border:none;padding:15px;border-radius:11px;font-weight:900">🏠 Back to SANNLAS</button>`}
 </div>`;
