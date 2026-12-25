@@ -85,7 +85,7 @@ async function load(){
  $('actions').innerHTML=isOwner?`<button class="follow">👑 YOUR Shop</button><button class="msg" onclick="share()">↗️ Share</button>`
  :`<button class="follow" id="followBtn" onclick="follow()">+ Follow</button><button class="msg" onclick="location.href='/chat?shop=${slug}'">💬 Message</button><a class="wa" href="https://wa.me/${phone}">WhatsApp</a><a class="call" href="tel:${shop.phone||''}">📞 Call</a>`;
  if(isOwner)$('owner').innerHTML=`<div class="owner">👑 BASIC OWNER <button onclick="location.href='/shop-packages'">⬆️ Upgrade / Renew</button> <button onclick="location.href='/sell?mode=form'">➕ Add Product</button></div>`;
- if(isOwner){let sd=$('side');sd.style.display='block';sd.innerHTML=`<h3>🏠 Seller Menu</h3><a href="#" onclick="ov();return false">🏠 Overview</a><a href="#" onclick="mp();return false">📦 My Products</a><a href="#" onclick="mr();return false">🎬 My Reels</a><a href="#" onclick="mo();return false">🛒 Orders</a><a href="#">👥 Customers</a><a href="/chat">💬 Messages</a><a href="#" onclick="ms(30);return false">📊 Statistics</a><a href="#" onclick="md();return false">🎨 Shop Design</a><a href="#" onclick="mset();return false">⚙️ Shop Settings</a><a href="#" onclick="msub();return false">👑 Subscription</a>`}
+ if(isOwner){let sd=$('side');sd.style.display='block';sd.innerHTML=`<h3>🏠 Seller Menu</h3><a href="#" onclick="ov();return false">🏠 Overview</a><a href="#" onclick="mp();return false">📦 My Products</a><a href="#" onclick="mr();return false">🎬 My Reels</a><a href="#" onclick="mo();return false">🛒 Orders</a><a href="#" onclick="mcust();return false">👥 Customers</a><a href="/chat">💬 Messages</a><a href="#" onclick="ms(30);return false">📊 Statistics</a><a href="#" onclick="md();return false">🎨 Shop Design</a><a href="#" onclick="mset();return false">⚙️ Shop Settings</a><a href="#" onclick="msub();return false">👑 Subscription</a>`}
  render();applyDesign(isOwner);
  if(!isOwner){let vid=localStorage.getItem('sannlas_visitor')||Math.random().toString(36).slice(2);localStorage.setItem('sannlas_visitor',vid);
  fetch('/api/shop/'+slug+'/view',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({visitor_id:vid})}).catch(()=>{})}
@@ -603,6 +603,49 @@ alert(r.success?'✅ Payment submitted. Waiting confirmation.':'❌ Failed');if(
 async function saveSubNotify(){
 let r=await fetch('/api/shop/'+slug+'/settings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({notify_subscription:$('subNotify').checked})}).then(x=>x.json()).catch(()=>({}));
 alert(r.success?'✅ Notification preference saved':'❌ Failed')}
+let custList=[];
+async function mcust(){
+$('grid').style.display='none';$('designExtra').style.display='none';$('reels').style.display='none';
+let p=$('panel');p.style.display='block';p.innerHTML='⏳ Loading Customers...';
+let d=await fetch('/api/shop/'+slug+'/customers').then(r=>r.json()).catch(()=>({}));
+custList=d.customers||[];
+let card=(t,v,s='')=>`<div style="background:#fff;border:1px solid #dbeafe;border-radius:14px;padding:18px"><div style="color:#555;font-weight:800;font-size:13px">${t}</div><b style="font-size:26px">${v}</b><div style="color:#666">${s}</div></div>`;
+p.innerHTML=`<h2>👥 Customers</h2>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px">
+${card('👥 TOTAL CUSTOMERS',d.total||0)}${card('🔁 REPEAT CUSTOMERS',d.repeat||0)}
+${card('🆕 NEW CUSTOMERS',d.new||0)}${card('💰 CUSTOMER REVENUE','UGX '+Number(d.revenue||0).toLocaleString(),'delivered orders')}
+</div>
+<p style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><input id="custQ" placeholder="🔍 Search name, phone, email, district..." oninput="custDraw()" style="flex:1;padding:12px;border:1px solid #dbeafe;border-radius:9px">
+<select id="custF" onchange="custDraw()" style="padding:12px;border:1px solid #dbeafe;border-radius:9px"><option value="">All Customers</option><option value="repeat">Repeat</option><option value="new">New</option><option value="vip">VIP</option><option value="blocked">Blocked</option></select></p>
+<div id="custGrid" style="display:grid;gap:12px"></div>`;custDraw()}
+function custDraw(){
+let q=($('custQ')?.value||'').toLowerCase(),f=$('custF')?.value||'';
+let list=custList.filter(c=>{
+let txt=(c.name+' '+c.phone+' '+c.email+' '+c.district).toLowerCase();
+return txt.includes(q)&&(!f||(f=='repeat'&&c.orders>1)||(f=='new'&&c.orders==1)||(f=='vip'&&c.tag=='VIP')||(f=='blocked'&&c.blocked))});
+$('custGrid').innerHTML=list.length?list.map((c,i)=>`<div style="background:#fff;border:1px solid #dbeafe;border-radius:14px;padding:16px">
+<div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px"><b style="font-size:18px">👤 ${c.name||'Customer'} ${c.tag=='VIP'?'⭐ VIP':''} ${c.blocked?'🚫 Blocked':''}</b>
+<b>UGX ${Number(c.spent).toLocaleString()} spent</b></div>
+<p>📞 <a href="tel:${c.phone||''}">${c.phone||''}</a> ${c.email?'• ✉️ '+c.email:''}<br>
+📍 ${c.district||''}${c.address?', '+c.address:''}<br>
+🛒 ${c.orders} orders • ✅ ${c.delivered} delivered • ❌ ${c.cancelled} cancelled<br>
+<small>Last order: ${c.last_order?new Date(c.last_order).toLocaleString():'—'}</small></p>
+<p style="display:flex;gap:8px;flex-wrap:wrap">
+<a target="_blank" href="https://wa.me/${String(c.phone||'').replace(/[^0-9]/g,'')}" style="background:#25D366;color:#fff;padding:11px 14px;border-radius:9px;font-weight:900;text-decoration:none">💬 WhatsApp</a>
+<a href="tel:${c.phone||''}" style="background:#000;color:#fff;padding:11px 14px;border-radius:9px;font-weight:900;text-decoration:none">📞 Call</a>
+<button onclick="custTag('${c.key}','${c.tag=='VIP'?'':'VIP'}')" style="padding:11px 14px;border-radius:9px;font-weight:900">${c.tag=='VIP'?'Remove VIP':'⭐ Mark VIP'}</button>
+<button onclick="custBlock('${c.key}',${!c.blocked})" style="padding:11px 14px;border-radius:9px;font-weight:900;color:#dc2626">${c.blocked?'Unblock':'🚫 Block'}</button></p>
+<details><summary style="font-weight:900;cursor:pointer">🛒 Order History (${c.orders})</summary>
+${c.history.map(h=>`<div style="padding:8px 0;border-top:1px solid #e5edf9"><b>${h.ref||''}</b> • ${h.status} • UGX ${Number(h.total||0).toLocaleString()}<br><small>${h.date?new Date(h.date).toLocaleString():''}</small>
+${h.items.map(x=>`<div><img src="${x.image||''}" style="width:34px;height:34px;object-fit:cover;border-radius:7px;vertical-align:middle"> ${x.name||''} × ${x.qty}</div>`).join('')}</div>`).join('')}</details>
+<p><input id="note_${i}" placeholder="📝 Customer note..." value="${String(c.note||'').replaceAll('"','&quot;')}" style="width:75%;padding:11px;border:1px solid #dbeafe;border-radius:9px">
+<button onclick="custNote('${c.key}',${i})" style="padding:11px 14px;border-radius:9px;font-weight:900">Save Note</button></p>
+</div>`).join(''):'<p>No customers yet</p>'}
+async function custSave(d){let r=await fetch('/api/shop/'+slug+'/customers',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(d)}).then(x=>x.json()).catch(()=>({}));
+alert(r.success?'✅ Saved':'❌ Failed');if(r.success)mcust()}
+function custNote(key,i){let c=custList.find(x=>x.key==key);custSave({key,note:$('note_'+i).value,tag:c.tag||'',blocked:!!c.blocked})}
+function custTag(key,tag){let c=custList.find(x=>x.key==key);custSave({key,note:c.note||'',tag,blocked:!!c.blocked})}
+function custBlock(key,blocked){let c=custList.find(x=>x.key==key);custSave({key,note:c.note||'',tag:c.tag||'',blocked})}
 load();
 </script></body></html>
 """
