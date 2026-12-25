@@ -11,6 +11,10 @@ def shop_basic_page(slug):
 <style>
 /* ===== BASIC SHOP DESIGN ===== */
 body{background:#f3f7ff !important}
+#basicBanner{height:auto !important;min-height:230px}
+#basicBanner .shop-profile-header{background:transparent !important;box-shadow:none !important;padding:14px 0 0 !important}
+#basicBanner .shop-name,#basicBanner .stat b,#basicBanner .stat span,#basicBanner .shop-handle,#basicBanner .shop-bio{color:#fff !important}
+#basicBanner .avatar-ring{margin-top:0 !important}
 .shop-profile-header{background:#fff !important;text-align:left !important;align-items:flex-start !important;padding:0 16px 14px !important}
 .avatar-ring{background:linear-gradient(135deg,#0066ff,#003db3) !important;margin-top:-46px !important;position:relative;z-index:2}
 .shop-name{color:#111827 !important}
@@ -41,6 +45,7 @@ var bw=document.getElementById('shopBannerWrap'); if(bw) bw.remove();
     b.style.cssText = 'height:150px;background:linear-gradient(100deg,#003db3 55%,#7dd3fc);color:#fff;padding:22px;border-radius:0 0 28px 0';
     b.innerHTML = '<h1 style="margin:0;font-size:34px;font-weight:900">SANNLAS</h1><div style="letter-spacing:6px;font-weight:800">BASIC SHOP</div><small>Quality You Can Trust. Delivered to You.</small><br><span style="background:#fff;color:#003db3;padding:3px 10px;border-radius:12px;font-size:11px;font-weight:800">KAMPALA • UGANDA</span>';
     h.before(b);
+    b.appendChild(h);
   }
   var n = document.getElementById('shopNameBig');
   if(n && !document.getElementById('basicBadge')){
