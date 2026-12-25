@@ -85,7 +85,7 @@ async function load(){
  $('actions').innerHTML=isOwner?`<button class="follow">👑 YOUR Shop</button><button class="msg" onclick="share()">↗️ Share</button>`
  :`<button class="follow" id="followBtn" onclick="follow()">+ Follow</button><button class="msg" onclick="location.href='/chat?shop=${slug}'">💬 Message</button><a class="wa" href="https://wa.me/${phone}">WhatsApp</a><a class="call" href="tel:${shop.phone||''}">📞 Call</a>`;
  if(isOwner)$('owner').innerHTML=`<div class="owner">👑 BASIC OWNER <button onclick="location.href='/shop-packages'">⬆️ Upgrade / Renew</button> <button onclick="location.href='/sell?mode=form'">➕ Add Product</button></div>`;
- if(isOwner){let sd=$('side');sd.style.display='block';sd.innerHTML=`<h3>🏠 Seller Menu</h3><a href="#" onclick="ov();return false">🏠 Overview</a><a href="#" onclick="mp();return false">📦 My Products</a><a href="#" onclick="mr();return false">🎬 My Reels</a><a href="#" onclick="mo();return false">🛒 Orders</a><a href="#">👥 Customers</a><a href="/chat">💬 Messages</a><a href="#" onclick="ms(30);return false">📊 Statistics</a><a href="#">🎨 Shop Design</a><a href="#">⚙️ Shop Settings</a><a href="/shop-packages">👑 Subscription</a>`}
+ if(isOwner){let sd=$('side');sd.style.display='block';sd.innerHTML=`<h3>🏠 Seller Menu</h3><a href="#" onclick="ov();return false">🏠 Overview</a><a href="#" onclick="mp();return false">📦 My Products</a><a href="#" onclick="mr();return false">🎬 My Reels</a><a href="#" onclick="mo();return false">🛒 Orders</a><a href="#">👥 Customers</a><a href="/chat">💬 Messages</a><a href="#" onclick="ms(30);return false">📊 Statistics</a><a href="#" onclick="md();return false">🎨 Shop Design</a><a href="#">⚙️ Shop Settings</a><a href="/shop-packages">👑 Subscription</a>`}
  render();
  if(!isOwner){let vid=localStorage.getItem('sannlas_visitor')||Math.random().toString(36).slice(2);localStorage.setItem('sannlas_visitor',vid);
  fetch('/api/shop/'+slug+'/view',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({visitor_id:vid})}).catch(()=>{})}
@@ -401,6 +401,82 @@ ${(s.product_table||[]).map(p=>`<tr style="border-top:1px solid #e5edf9"><td sty
 ${(s.top_customers||[]).map(c=>`<p><b>${c.name||''}</b> ${c.phone||''} • ${c.orders} orders • UGX ${Number(c.spent).toLocaleString()} spent</p>`).join('')||'<p>No customers in this period</p>'}</div>
 <div style="background:#fff;border:1px solid #dbeafe;border-radius:14px;padding:18px;margin-top:12px"><h3>🕒 Recent Shop Activity</h3>
 ${(s.activities||[]).map(a=>`<p>${a.text} <span style="color:#888">${a.at?new Date(a.at).toLocaleString():''}</span></p>`).join('')||'<p>No activity in this period</p>'}</div>`}
+async function md(){
+$('grid').style.display='none';$('reels').style.display='none';
+let p=$('panel');p.style.display='block';p.innerHTML='⏳ Loading Shop Design...';
+let d=await fetch('/api/shop/'+slug+'/design').then(r=>r.json()).catch(()=>({}));
+let inp=(id,label,val='',type='text')=>`<label style="display:block;margin:10px 0"><b>${label}</b><input id="${id}" type="${type}" value="${String(val||'').replaceAll('"','&quot;')}" style="width:100%;padding:11px;border:1px solid #cbd5e1;border-radius:9px;margin-top:5px"></label>`;
+let sel=(id,label,opts,val)=>`<label style="display:block;margin:10px 0"><b>${label}</b><select id="${id}" style="width:100%;padding:11px;border:1px solid #cbd5e1;border-radius:9px;margin-top:5px">${opts.map(o=>`<option ${o==val?'selected':''}>${o}</option>`).join('')}</select></label>`;
+let chk=(id,label,val)=>`<label style="display:block;margin:10px 0"><input id="${id}" type="checkbox" ${val!==false?'checked':''}> <b>${label}</b></label>`;
+p.innerHTML=`<h2>🎨 Shop Design</h2>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px">
+<div style="background:#fff;border:1px solid #dbeafe;border-radius:14px;padding:18px">
+<h3>Shop Identity</h3>
+${inp('d_name','1. Shop name',d.business_name)}
+<label><b>2. Shop logo</b><input id="d_logo_file" type="file" accept="image/*" style="width:100%;margin:6px 0"></label><img id="d_logo_img" src="${d.logo||''}" style="width:80px;height:80px;object-fit:cover;border-radius:50%">
+<label style="display:block;margin-top:10px"><b>3. Cover / banner</b><input id="d_banner_file" type="file" accept="image/*" style="width:100%;margin:6px 0"></label><img id="d_banner_img" src="${d.banner||''}" style="width:100%;height:110px;object-fit:cover;border-radius:10px">
+${inp('d_desc','4. Short description',d.description)}
+<label><b>5. About the shop</b><textarea id="d_about" rows="4" style="width:100%;padding:11px;border:1px solid #cbd5e1;border-radius:9px">${d.about||''}</textarea></label>
+<h3>Business Information</h3>
+${sel('d_cat','6. Business category',['Fashion','Beauty','Electronics','Home','Food','Health','Services','Other'],d.category)}
+${inp('d_subcat','7. Business subcategory',d.subcategory)}
+${inp('d_phone','8. Shop telephone',d.phone,'tel')}
+${sel('d_contact','9. Customer contact method',['WhatsApp','Phone Call','Chat','WhatsApp + Chat'],d.contact_method)}
+${inp('d_location','10. Physical location',d.location)}
+${sel('d_days','11. Opening days',['Mon - Sat','Mon - Sun','Mon - Fri','Every Day'],d.opening_days)}
+${inp('d_hours','12. Opening hours e.g. 8:00 AM - 9:00 PM',d.opening_hours)}
+</div>
+<div>
+<div style="background:#fff;border:1px solid #dbeafe;border-radius:14px;padding:18px">
+<h3>Shop Appearance</h3>
+${sel('d_template','13. Template',['Classic','Modern','Bold'],d.template)}
+${inp('d_color','14. Theme colour',d.theme_color||'#2563eb','color')}
+${chk('d_featured','15. Featured products section',d.show_featured)}
+${chk('d_categories','16. Product category display',d.show_categories)}
+${chk('d_contact_area','17. Shop contact / action area',d.show_contact)}
+${sel('d_layout','18. Layout',['Grid','List','Large Cards'],d.layout)}
+<button onclick="saveDesign(false)" style="width:100%;padding:13px;background:#2563eb;color:#fff;border:0;border-radius:10px;font-weight:800">💾 Save Design</button>
+</div>
+<div style="background:#fff;border:1px solid #dbeafe;border-radius:14px;padding:18px;margin-top:12px">
+<h3>Preview & Publishing</h3>
+<div style="display:flex;gap:8px"><button onclick="previewDesign('mobile')" style="flex:1;padding:11px;border-radius:9px">📱 Mobile Preview</button>
+<button onclick="previewDesign('desktop')" style="flex:1;padding:11px;border-radius:9px">🖥 Desktop Preview</button></div>
+<div id="d_preview" style="margin-top:12px"></div>
+<p><b>23. Public shop URL</b><br><a href="/shop/${slug}" target="_blank">${location.origin}/shop/${slug}</a></p>
+<div style="display:flex;gap:8px">
+<button onclick="saveDesign(true)" style="flex:1;padding:12px;background:#16a34a;color:#fff;border:0;border-radius:10px;font-weight:800">🚀 22. Publish Shop</button>
+<button onclick="shareShop()" style="flex:1;padding:12px;background:#f59e0b;color:#fff;border:0;border-radius:10px;font-weight:800">🔗 24. Share Shop Link</button></div>
+<p id="d_status">${d.published?'✅ Published':'⚠️ Not published yet'}</p>
+</div></div></div>`);
+window._design=d;
+let read=(fileId,imgId,key)=>{let f=$(fileId);if(f)f.onchange=()=>{let r=new FileReader();r.onload=()=>{window._design[key]=r.result;$(imgId).src=r.result;previewDesign('mobile')};r.readAsDataURL(f.files[0])}};
+read('d_logo_file','d_logo_img','logo');read('d_banner_file','d_banner_img','banner');
+previewDesign('mobile');
+}
+function designData(publish){return{business_name:$('d_name').value,logo:window._design.logo||'',banner:window._design.banner||'',
+description:$('d_desc').value,about:$('d_about').value,category:$('d_cat').value,subcategory:$('d_subcat').value,
+phone:$('d_phone').value,contact_method:$('d_contact').value,location:$('d_location').value,opening_days:$('d_days').value,
+opening_hours:$('d_hours').value,template:$('d_template').value,theme_color:$('d_color').value,
+show_featured:$('d_featured').checked,show_categories:$('d_categories').checked,show_contact:$('d_contact_area').checked,
+layout:$('d_layout').value,published:publish?true:!!window._design.published}}
+async function saveDesign(publish){
+let d=designData(publish);
+let r=await fetch('/api/shop/'+slug+'/design',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(d)}).then(x=>x.json()).catch(()=>({}));
+alert(r.success?(publish?'🚀 Shop published':'✅ Design saved'):'❌ '+(r.error||'Failed'));
+if(r.success){window._design={...window._design,...d};$('d_status').innerText=d.published?'✅ Published':'⚠️ Not published yet'}}
+function previewDesign(mode){let d=designData(false),w=mode=='mobile'?'360px':'100%';
+$('d_preview').innerHTML=`<div style="max-width:${w};margin:auto;border:2px solid #e2e8f0;border-radius:16px;overflow:hidden">
+<div style="height:110px;background:${d.theme_color} url(${d.banner}) center/cover"></div>
+<div style="padding:14px;text-align:${d.template=='Bold'?'center':'left'}">
+<img src="${d.logo}" style="width:64px;height:64px;border-radius:${d.template=='Modern'?'16px':'50%'};object-fit:cover;margin-top:-42px;border:3px solid #fff;background:#fff">
+<h3 style="margin:6px 0;color:${d.theme_color}">${d.business_name||'Shop Name'}</h3>
+<p>${d.description||''}</p><small>${d.category} • ${d.subcategory}<br>📍 ${d.location} • 🕒 ${d.opening_days} ${d.opening_hours}</small>
+${d.show_contact?`<div style="display:flex;gap:8px;margin-top:10px"><button style="flex:1;padding:10px;background:${d.theme_color};color:#fff;border:0;border-radius:9px">💬 ${d.contact_method}</button><button style="flex:1;padding:10px;border-radius:9px">📞 ${d.phone}</button></div>`:''}
+${d.show_categories?'<p>🏷 Categories shown</p>':''}${d.show_featured?'<p>⭐ Featured products shown</p>':''}
+<small>Template: ${d.template} • Layout: ${d.layout}</small></div></div>`}
+async function shareShop(){let url=location.origin+'/shop/'+slug;
+if(navigator.share)await navigator.share({title:document.title,url});
+else{await navigator.clipboard.writeText(url);alert('🔗 Shop link copied')}}
 load();
 </script></body></html>
 """
