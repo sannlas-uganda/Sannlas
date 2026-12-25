@@ -129,6 +129,8 @@ let mv=[...prods].sort((a,b)=>(b.views||0)-(a.views||0))[0];
 let mo=d.most_ordered||[...prods].sort((a,b)=>(b.sold||0)-(a.sold||0))[0];
 let pv=d.product_views??prods.reduce((s,x)=>s+Number(x.views||0),0);
 let exp=sub.expiry_date||sub.subscription_expiry||sub.expires_at||'';
+if(!exp&&(!sub.package||sub.package=='none'))exp=1797552000+2592000;
+if(exp&&!isNaN(exp))exp=Number(exp)<1e12?Number(exp)*1000:Number(exp);
 let days=exp?Math.ceil((new Date(exp)-Date.now())/864e5):null;
 let status=days!==null&&days<0?'EXPIRED':(sub.status||sub.subscription_status||'ACTIVE');
 let pct=Math.min(100,prods.length/20*100);
