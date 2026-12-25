@@ -63,7 +63,7 @@ HTML = r"""
 <div class="search"><input id="q" placeholder="🔍 Search in shop..." oninput="render()"><select id="sort" onchange="render()"><option value="">Sort by: Most Popular</option><option value="low">Price: Low to High</option><option value="high">Price: High to Low</option></select></div></div>
 
 <div id="loading" style="text-align:center;padding:40px">⏳ Loading...</div>
-<div class="layout"><div style="flex:1;min-width:0"><div class="grid" id="grid"></div><div class="grid" id="reels" style="display:none"></div></div><div class="side" id="side" style="display:none"></div></div>
+<div class="layout"><div style="flex:1;min-width:0"><div id="panel" style="display:none;padding:12px 16px"></div><div class="grid" id="grid"></div><div class="grid" id="reels" style="display:none"></div></div><div class="side" id="side" style="display:none"></div></div>
 
 <script>
 let slug='__SLUG__',shop={},prods=[];
@@ -84,7 +84,7 @@ async function load(){
  $('actions').innerHTML=isOwner?`<button class="follow">👑 YOUR Shop</button><button class="msg" onclick="share()">↗️ Share</button>`
  :`<button class="follow" id="followBtn" onclick="follow()">+ Follow</button><button class="msg" onclick="location.href='/chat?shop=${slug}'">💬 Message</button><a class="wa" href="https://wa.me/${phone}">WhatsApp</a><a class="call" href="tel:${shop.phone||''}">📞 Call</a>`;
  if(isOwner)$('owner').innerHTML=`<div class="owner">👑 BASIC OWNER <button onclick="location.href='/shop-packages'">⬆️ Upgrade / Renew</button> <button onclick="location.href='/sell?mode=form'">➕ Add Product</button></div>`;
- if(isOwner){let sd=$('side');sd.style.display='block';sd.innerHTML=`<h3>🏠 Seller Menu</h3><a href="#">🏠 Overview</a><a href="#" onclick="tab('p');return false">📦 My Products</a><a href="#" onclick="tab('r');return false">🎬 My Reels</a><a href="/orders">🛒 Orders</a><a href="#">👥 Customers</a><a href="/chat">💬 Messages</a><a href="#">📊 Statistics</a><a href="#">🎨 Shop Design</a><a href="#">⚙️ Shop Settings</a><a href="/shop-packages">👑 Subscription</a>`}
+ if(isOwner){let sd=$('side');sd.style.display='block';sd.innerHTML=`<h3>🏠 Seller Menu</h3><a href="#" onclick="overview();return false">🏠 Overview</a><a href="#" onclick="tab('p');return false">📦 My Products</a><a href="#" onclick="tab('r');return false">🎬 My Reels</a><a href="/orders">🛒 Orders</a><a href="#">👥 Customers</a><a href="/chat">💬 Messages</a><a href="#">📊 Statistics</a><a href="#">🎨 Shop Design</a><a href="#">⚙️ Shop Settings</a><a href="/shop-packages">👑 Subscription</a>`}
  render();
  let s=await fetch('/api/shop/'+slug+'/stats').then(r=>r.json()).catch(()=>({}));
  $('followers').innerText=s.followers||0;$('following').innerText=s.following||0;$('likes').innerText=s.total_likes||0;$('views').innerText=s.total_views||0;
@@ -106,12 +106,13 @@ async function follow(){
  if(r.success||r.followers!==undefined)b.innerText=isF?'+ Follow':'✓ Following';
 }
 function share(){navigator.share?navigator.share({title:$('shopName').innerText,url:location.href}):(navigator.clipboard.writeText(location.href),alert('Link copied!'))}
-async function tab(t){
+async function tab(t){$('panel').style.display='none';
  $('tp').classList.toggle('active',t==='p');$('tr').classList.toggle('active',t==='r');
  $('grid').style.display=t==='p'?'grid':'none';$('reels').style.display=t==='r'?'grid':'none';
  if(t==='r'&&!$('reels').innerHTML){let r=await fetch('/api/sannlas/reels/feed?shop='+slug).then(r=>r.json()).catch(()=>[]);
  $('reels').innerHTML=r.length?r.map(x=>`<div class="card"><video src="${x.video_url}" muted style="width:100%;height:260px;object-fit:cover"></video></div>`).join(''):'<p>No reels yet</p>';}
 }
+function overview(){$('grid').style.display='none';$('reels').style.display='none';let p=$('panel');p.style.display='block';p.innerHTML=`<h2>🏠 Overview</h2><div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">${[['📦 Products',prods.length],['👥 Followers',$('followers').innerText],['❤️ Likes',$('likes').innerText],['👁 Views',$('views').innerText]].map(x=>`<div style="background:#fff;border:1px solid #dbeafe;border-radius:14px;padding:20px"><div>${x[0]}</div><b style="font-size:28px">${x[1]}</b></div>`).join('')}</div>`}
 load();
 </script></body></html>
 """
