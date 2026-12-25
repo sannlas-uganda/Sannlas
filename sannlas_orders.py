@@ -971,14 +971,12 @@ def call_signal(cid):
 
 # ---------- BASIC SHOP LOCK ----------
 def _basic_access(shop):
-    exp=shop.get('basic_expiry') or 0
-    try:exp=int(exp)
-    except:exp=0
-    if exp and exp<1000000000000:exp=exp*1000
-    approved=bool(shop.get('basic_approved')) and exp>int(time.time()*1000)
-    return {'approved':approved,'status':'approved' if approved else (shop.get('basic_status') or 'locked'),
-      'expiry':exp,'package':'basic'}
-
+    exp=int(float(shop.get('subscription_expiry') or 0))
+    approved=(str(shop.get('package') or '').lower()=='basic'
+      and str(shop.get('subscription_status') or '').lower()=='active'
+      and exp>int(time.time()))
+    status='approved' if approved else (shop.get('basic_status') or 'locked')
+    return {'approved':approved,'status':status,'expiry':exp*1000,'package':shop.get('package')}
 @orders_bp.route('/api/shop/<slug>/basic-access')
 def basic_access(slug):
     email,shop=_shop_email(slug)
