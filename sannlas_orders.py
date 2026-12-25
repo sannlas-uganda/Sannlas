@@ -674,3 +674,56 @@ def product_review_create(pid):
         conn.commit();cur.close();conn.close()
     except Exception as e:print('review count fail',e)
     return jsonify({'success':True,'review':r,'message':'⭐ Review published. Thank you!'})
+
+# ---------- STATISTICS 71-80 ----------
+@orders_bp.route('/api/shop/<slug>/statistics')
+def shop_statistics(slug):
+    email,shop=_shop_email(slug)
+    now=int(time.time())
+    def parse(v,default):
+        if not v:return default
+        try:return int(datetime.fromisoformat(v).timestamp())
+        except:return default
+    end=parse(request.args.get('to'),now)+86399 if request.args.get('to') else now
+    start=parse(request.args.get('from'),now-30*86400)
+    all_orders=[o for o in get_orders() if _my_order(o,email,slug)]
+    orders=[o for o in all_orders if start<=int(o.get('timestamp') or 0)<=end]
+    prods=[p for p in load_db('products.json',[]) if (email and (p.get('seller_email') or p.get('owner_email') or '').lower()==email) or clean_slug(p.get('shop_slug') or '')==clean_slug(slug)]
+    units={};daily={}
+    for o in orders:
+        day=datetime.fromtimestamp(int(o.get('timestamp') or now)).strftime('%Y-%m-%d')
+        daily.setdefault(day,{'date':day,'orders':0,'revenue':0})
+        daily[day]['orders']+=1
+        if str(o.get('status','')).upper()=='DELIVERED':daily[day]['revenue']+=float(o.get('total') or 0)
+        if str(o.get('status','')).upper()=='CANCELLED':continue
+        for i in o.get('items',[]):
+            k=str(i.get('product_id') or i.get('id') or i.get('name'))
+            units[k]=units.get(k,0)+int(i.get('qty') or i.get('quantity') or 1)
+    mo=None
+    if units:
+        pid=max(units,key=units.get)
+        mo=next((dict(p,units_ordered=units[pid]) for p in prods if str(p.get('id'))==pid),{'name':pid,'units_ordered':units[pid]})
+    mv=max(prods,key=lambda p:int(p.get('views') or 0),default=None)
+    notifs=[n for n in load_db('notifications.json',[]) if email and (n.get('recipient_email') or '').lower()==email]
+    enq=[n for n in notifs if any(w in str(n.get('type','')).upper() for w in ['ENQUIR','CHAT','MESSAGE']) and start<=int(n.get('timestamp') or 0)<=end]
+    acts=[]
+    for o in orders:
+        for h in o.get('status_history') or [{'status':o.get('status'),'at':o.get('created_at')}]:
+            acts.append({'text':f"🛒 Order {o.get('tracking_id')} → {h.get('status')}",'at':h.get('at')})
+    for n in notifs:
+        if start<=int(n.get('timestamp') or 0)<=end:
+            acts.append({'text':n.get('title') or n.get('message') or 'Notification','at':n.get('created_at')})
+    acts.sort(key=lambda x:x.get('at') or '',reverse=True)
+    def period(days):
+        oo=[o for o in all_orders if now-int(o.get('timestamp') or 0)<=days*86400]
+        return {'orders':len(oo),'revenue':sum(float(o.get('total') or 0) for o in oo if str(o.get('status','')).upper()=='DELIVERED'),'delivered':len([o for o in oo if str(o.get('status','')).upper()=='DELIVERED']),'cancelled':len([o for o in oo if str(o.get('status','')).upper()=='CANCELLED'])}
+    return jsonify({
+      'shop_views':shop.get('views') or shop.get('total_views') or 0,
+      'product_views':sum(int(p.get('views') or 0) for p in prods),
+      'total_orders':len(orders),'all_time_orders':len(all_orders),
+      'enquiries':len(enq),'unread_enquiries':len([n for n in enq if not n.get('is_read')]),
+      'revenue':sum(float(o.get('total') or 0) for o in orders if str(o.get('status','')).upper()=='DELIVERED'),
+      'most_viewed':mv,'most_ordered':mo,
+      'seven_day':period(7),'thirty_day':period(30),
+      'daily':sorted(daily.values(),key=lambda x:x['date']),
+      'activities':acts[:20]})
