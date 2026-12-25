@@ -85,7 +85,7 @@ async function load(){
  $('actions').innerHTML=isOwner?`<button class="follow">👑 YOUR Shop</button><button class="msg" onclick="share()">↗️ Share</button>`
  :`<button class="follow" id="followBtn" onclick="follow()">+ Follow</button><button class="msg" onclick="location.href='/chat?shop=${slug}'">💬 Message</button><a class="wa" href="https://wa.me/${phone}">WhatsApp</a><a class="call" href="tel:${shop.phone||''}">📞 Call</a>`;
  if(isOwner)$('owner').innerHTML=`<div class="owner">👑 BASIC OWNER <button onclick="location.href='/shop-packages'">⬆️ Upgrade / Renew</button> <button onclick="location.href='/sell?mode=form'">➕ Add Product</button></div>`;
- if(isOwner){let sd=$('side');sd.style.display='block';sd.innerHTML=`<h3>🏠 Seller Menu</h3><a href="#" onclick="ov();return false">🏠 Overview</a><a href="#" onclick="mp();return false">📦 My Products</a><a href="#" onclick="mr();return false">🎬 My Reels</a><a href="#" onclick="mo();return false">🛒 Orders</a><a href="#">👥 Customers</a><a href="/chat">💬 Messages</a><a href="#" onclick="ms(30);return false">📊 Statistics</a><a href="#" onclick="md();return false">🎨 Shop Design</a><a href="#">⚙️ Shop Settings</a><a href="/shop-packages">👑 Subscription</a>`}
+ if(isOwner){let sd=$('side');sd.style.display='block';sd.innerHTML=`<h3>🏠 Seller Menu</h3><a href="#" onclick="ov();return false">🏠 Overview</a><a href="#" onclick="mp();return false">📦 My Products</a><a href="#" onclick="mr();return false">🎬 My Reels</a><a href="#" onclick="mo();return false">🛒 Orders</a><a href="#">👥 Customers</a><a href="/chat">💬 Messages</a><a href="#" onclick="ms(30);return false">📊 Statistics</a><a href="#" onclick="md();return false">🎨 Shop Design</a><a href="#" onclick="mset();return false">⚙️ Shop Settings</a><a href="/shop-packages">👑 Subscription</a>`}
  render();applyDesign(isOwner);
  if(!isOwner){let vid=localStorage.getItem('sannlas_visitor')||Math.random().toString(36).slice(2);localStorage.setItem('sannlas_visitor',vid);
  fetch('/api/shop/'+slug+'/view',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({visitor_id:vid})}).catch(()=>{})}
@@ -497,6 +497,56 @@ $('designExtra').innerHTML=
 (shop.show_categories!==false&&cats.length?`<div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0"><button onclick="catFilter='';render();applyDesign(${isOwner})" style="padding:9px 14px;border-radius:20px;border:1px solid ${c};font-weight:900">All</button>${cats.map(x=>`<button onclick="catFilter='${x}';render();applyDesign(${isOwner})" style="padding:9px 14px;border-radius:20px;border:1px solid ${c};font-weight:900;${catFilter==x?`background:${c};color:#fff`:''}">${x}</button>`).join('')}</div>`:'')+
 (shop.show_featured!==false&&feat.length?`<h3>⭐ Featured Products</h3><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:12px">${feat.map(p=>`<a href="/product/${p.id||p._id}" style="background:#fff;border:1px solid #dbeafe;border-radius:12px;overflow:hidden;text-decoration:none;color:#111"><img src="${p.image||''}" style="width:100%;height:110px;object-fit:cover"><div style="padding:9px"><b>${p.name||p.title||''}</b><br>UGX ${Number(p.discount_price||p.price||0).toLocaleString()}</div></a>`).join('')}</div>`:'');
 }
+async function mset(){
+$('grid').style.display='none';$('reels').style.display='none';
+let p=$('panel');p.style.display='block';p.innerHTML='⏳ Loading Settings...';
+let s=await fetch('/api/shop/'+slug+'/settings').then(r=>r.json()).catch(()=>({}));
+let act=await fetch('/api/shop/'+slug+'/overview').then(r=>r.json()).catch(()=>({}));
+window._set=s;
+let inp=(id,label,val='',type='text')=>`<label style="display:block;margin:9px 0"><b>${label}</b><input id="${id}" type="${type}" value="${String(val??'').replaceAll('"','&quot;')}" style="width:100%;padding:11px;border:1px solid #cbd5e1;border-radius:9px;margin-top:4px"></label>`;
+let sel=(id,label,opts,val)=>`<label style="display:block;margin:9px 0"><b>${label}</b><select id="${id}" style="width:100%;padding:11px;border:1px solid #cbd5e1;border-radius:9px;margin-top:4px">${opts.map(o=>`<option ${o==val?'selected':''}>${o}</option>`).join('')}</select></label>`;
+let chk=(id,label,val)=>`<label style="display:block;margin:9px 0"><input id="${id}" type="checkbox" ${val?'checked':''}> <b>${label}</b></label>`;
+let box=(t,body)=>`<div style="background:#fff;border:1px solid #dbeafe;border-radius:14px;padding:18px;margin-top:12px"><h3>${t}</h3>${body}</div>`;
+p.innerHTML=`<h2>⚙️ Shop Settings</h2>
+${box('1. Shop Information',inp('s_name','Shop name',s.business_name)+inp('s_desc','Description',s.description)+sel('s_cat','Category',['Fashion','Beauty','Electronics','Home','Food','Health','Services','Other'],s.category))}
+${box('2. Shop Contact',inp('s_phone','Phone / WhatsApp',s.phone,'tel')+inp('s_email','Business email',s.business_email,'email')+sel('s_contact','Preferred contact',['WhatsApp','Phone Call','Chat','WhatsApp + Chat'],s.contact_method))}
+${box('3. Shop Location',inp('s_location','Location',s.location)+inp('s_district','District',s.district)+inp('s_address','Street / Building',s.address)+inp('s_map','Google Maps link',s.map_link))}
+${box('4. Opening Hours',sel('s_days','Opening days',['Mon - Sat','Mon - Sun','Mon - Fri','Every Day'],s.opening_days)+inp('s_hours','Opening hours',s.opening_hours)+chk('s_closed','Temporarily closed',s.temporarily_closed)+inp('s_closed_msg','Closed message',s.closed_message))}
+${box('5. Product Availability',sel('s_avail','Default availability',['In Stock','Pre-Order','Out of Stock'],s.default_availability)+chk('s_show_out','Show out-of-stock products',s.show_out_of_stock!==false)+chk('s_preorder','Allow pre-orders',s.allow_preorder))}
+${box('6. Stock Management',chk('s_track','Track stock quantities',s.track_stock!==false)+inp('s_low','Low stock alert at',s.low_stock_threshold||5,'number')+chk('s_autohide','Auto-hide when stock is 0',s.auto_hide_out))}
+${box('7. Order Management',chk('s_autoconfirm','Auto-confirm new orders',s.auto_confirm)+inp('s_minorder','Minimum order UGX',s.min_order||0,'number')+inp('s_delivery_areas','Delivery areas',s.delivery_areas)+inp('s_delivery_fee','Delivery fee UGX',s.delivery_fee||0,'number')+chk('s_pickup','Allow customer pickup',s.allow_pickup)+sel('s_payment','Payment methods',['Cash on Delivery','Mobile Money','Cash + Mobile Money'],s.payment_methods)+inp('s_cancel_hours','Cancellation window hours',s.cancel_hours||2,'number'))}
+${box('8. Customer Communication',inp('s_welcome','Welcome message',s.welcome_message)+inp('s_autoreply','Auto-reply message',s.auto_reply)+sel('s_response','Response time',['Within 1 hour','Within 3 hours','Within 24 hours'],s.response_time))}
+${box('9. Notification Preferences',chk('s_n_orders','New orders',s.notify_orders!==false)+chk('s_n_msg','Customer messages',s.notify_messages!==false)+chk('s_n_reviews','New reviews',s.notify_reviews!==false)+chk('s_n_low','Low stock',s.notify_low_stock!==false)+chk('s_n_sub','Subscription expiry',s.notify_subscription!==false)+chk('s_n_wa','WhatsApp notifications',s.notify_whatsapp)+chk('s_n_email','Email notifications',s.notify_email))}
+${box('10. Shop Visibility',sel('s_visibility','Visibility',['Public','Private','Vacation Mode'],s.visibility||'Public')+chk('s_search','Show in search & All Shops',s.show_in_search!==false)+chk('s_published','Shop published',s.published))}
+${box('11. Shop Ownership',`<p><b>Owner:</b> ${s.owner_name||''}<br><b>Email:</b> ${s.owner_email||''}<br><b>Shop URL:</b> /shop/${slug}</p>`+inp('s_transfer','Transfer shop to email (request)',s.transfer_email,'email'))}
+${box('12. Account Security',chk('s_2fa','Two-factor authentication',s.two_factor)+chk('s_login_alerts','Login alerts',s.login_alerts!==false)+`<p><a href="/forgot-password">🔑 Change password</a></p>`)}
+${box('13. Privacy',chk('s_show_phone','Show phone publicly',s.show_phone!==false)+chk('s_show_email','Show email publicly',s.show_email)+chk('s_show_location','Show exact location',s.show_location!==false))}
+${box('14. Shop Reporting',`<p style="display:flex;gap:8px;flex-wrap:wrap"><button onclick="exportCSV('orders')" style="padding:12px;border-radius:9px;font-weight:900">⬇️ Orders CSV</button><button onclick="exportCSV('products')" style="padding:12px;border-radius:9px;font-weight:900">⬇️ Products CSV</button><button onclick="ms(30)" style="padding:12px;border-radius:9px;font-weight:900">📊 Statistics Report</button></p>`)}
+${box('15. Business Verification',`<p style="font-size:18px"><b>${s.verified?'✔ Verified':'⚠️ '+s.verification_status}</b></p><p>Submit business documents to SANNLAS support for verification badge.</p>`)}
+${box('16. Help & Support',`<p><a href="/chat">💬 Message Support</a><br><a href="/shop-packages">👑 Subscription Help</a><br><a href="/sell?mode=form">📦 Selling Help</a></p>`)}
+${box('17. Shop Activity Records',(act.activities||[]).slice(0,15).map(a=>`<p>${a.description||a.title||a.text||a} <span style="color:#888">${a.created_at?new Date(a.created_at).toLocaleString():a.at?new Date(a.at).toLocaleString():''}</span></p>`).join('')||'<p>No activity records yet</p>')}
+<button onclick="saveSettings()" style="width:100%;margin:16px 0;padding:15px;background:#0066ff;color:#fff;border:0;border-radius:11px;font-weight:900;font-size:16px">💾 Save All Settings</button>`;
+}
+async function saveSettings(){
+let v=id=>$(id).value,c=id=>$(id).checked;
+let d={business_name:v('s_name'),description:v('s_desc'),category:v('s_cat'),phone:v('s_phone'),business_email:v('s_email'),contact_method:v('s_contact'),
+location:v('s_location'),district:v('s_district'),address:v('s_address'),map_link:v('s_map'),opening_days:v('s_days'),opening_hours:v('s_hours'),
+temporarily_closed:c('s_closed'),closed_message:v('s_closed_msg'),default_availability:v('s_avail'),show_out_of_stock:c('s_show_out'),allow_preorder:c('s_preorder'),
+track_stock:c('s_track'),low_stock_threshold:v('s_low'),auto_hide_out:c('s_autohide'),auto_confirm:c('s_autoconfirm'),min_order:v('s_minorder'),
+delivery_areas:v('s_delivery_areas'),delivery_fee:v('s_delivery_fee'),allow_pickup:c('s_pickup'),payment_methods:v('s_payment'),cancel_hours:v('s_cancel_hours'),
+welcome_message:v('s_welcome'),auto_reply:v('s_autoreply'),response_time:v('s_response'),notify_orders:c('s_n_orders'),notify_messages:c('s_n_msg'),
+notify_reviews:c('s_n_reviews'),notify_low_stock:c('s_n_low'),notify_subscription:c('s_n_sub'),notify_whatsapp:c('s_n_wa'),notify_email:c('s_n_email'),
+visibility:v('s_visibility'),show_in_search:c('s_search'),published:c('s_published'),transfer_email:v('s_transfer'),two_factor:c('s_2fa'),
+login_alerts:c('s_login_alerts'),show_phone:c('s_show_phone'),show_email:c('s_show_email'),show_location:c('s_show_location')};
+let r=await fetch('/api/shop/'+slug+'/settings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(d)}).then(x=>x.json()).catch(()=>({}));
+alert(r.success?'✅ Settings saved':'❌ '+(r.error||'Failed'))}
+async function exportCSV(type){
+let rows=[];
+if(type=='orders'){let d=await fetch('/api/shop/'+slug+'/orders').then(r=>r.json()).catch(()=>({}));
+rows=[['Ref','Customer','Phone','Total','Status','Date'],...(d.orders||[]).map(o=>[o.tracking_id,o.buyer_name,o.buyer_phone,o.total,o.status,o.created_at])]}
+else{rows=[['Name','Price','Stock','Views','Sold','Category'],...prods.map(p=>[p.name||p.title,p.discount_price||p.price,p.stock??p.quantity,p.views||0,p.sold||0,p.category||''])]}
+let csv=rows.map(r=>r.map(x=>'"'+String(x??'').replaceAll('"','""')+'"').join(',')).join('\n');
+let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download=slug+'-'+type+'.csv';a.click()}
 load();
 </script></body></html>
 """
