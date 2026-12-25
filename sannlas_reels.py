@@ -857,3 +857,68 @@ def fix_old_reels():
     except Exception as e:
         traceback.print_exc()
         return f"Error: {e}", 500
+
+# ---------- MY REELS: EDIT/HIDE/PUBLISH/DELETE/TRACK ----------
+@reels_bp.route('/api/sannlas/reels/<int:rid>/action', methods=['POST'])
+def reel_owner_action(rid):
+    try:
+        ensure_reels_table()
+        d = request.get_json(silent=True) or {}
+        act = d.get('action'); slug = clean_slug(d.get('shop_slug') or '')
+        conn = get_conn(); cur = conn.cursor()
+        cur.execute("ALTER TABLE sannlas_reels ADD COLUMN IF NOT EXISTS clicks INT DEFAULT 0")
+        cur.execute("ALTER TABLE sannlas_reels ADD COLUMN IF NOT EXISTS buy_clicks INT DEFAULT 0")
+        cur.execute("SELECT shop_slug, shop_name, user_name FROM sannlas_reels WHERE id=%s", (rid,))
+        row = cur.fetchone()
+        if not row: return jsonify({'success':False,'message':'Reel not found'}),404
+        if slug not in [clean_slug(row[0] or ''), clean_slug(row[1] or ''), clean_slug(row[2] or '')]:
+            return jsonify({'success':False,'message':'Not your reel'}),403
+        if act == 'delete':
+            cur.execute("DELETE FROM sannlas_reels WHERE id=%s", (rid,))
+        elif act == 'hide':
+            cur.execute("UPDATE sannlas_reels SET is_hidden=1 WHERE id=%s", (rid,))
+        elif act == 'publish':
+            cur.execute("UPDATE sannlas_reels SET is_hidden=0, status='pending_review' WHERE id=%s", (rid,))
+        elif act == 'edit':
+            cur.execute("UPDATE sannlas_reels SET caption=%s, product_id=%s, status='pending_review', is_hidden=0 WHERE id=%s",
+                        (d.get('caption',''), str(d.get('product_id') or ''), rid))
+        else:
+            return jsonify({'success':False,'message':'Bad action'}),400
+        conn.commit(); cur.close(); conn.close()
+        _feed_cache['data']=[]; _feed_cache['time']=0
+        return jsonify({'success':True,'message':'⏳ Sent for moderation' if act in ['publish','edit'] else '✅ Done'})
+    except Exception as e:
+        traceback.print_exc(); return jsonify({'success':False,'message':str(e)}),500
+
+@reels_bp.route('/api/sannlas/reels/<int:rid>/track', methods=['POST'])
+def reel_click_track(rid):
+    try:
+        d = request.get_json(silent=True) or {}
+        col = {'click':'clicks','buy':'buy_clicks'}.get(d.get('type'))
+        if not col: return jsonify({'success':False}),400
+        conn = get_conn(); cur = conn.cursor()
+        cur.execute(f"ALTER TABLE sannlas_reels ADD COLUMN IF NOT EXISTS {col} INT DEFAULT 0")
+        cur.execute(f"UPDATE sannlas_reels SET {col}=COALESCE({col},0)+1 WHERE id=%s", (rid,))
+        conn.commit(); cur.close(); conn.close()
+        return jsonify({'success':True})
+    except Exception as e:
+        return jsonify({'success':False,'message':str(e)}),500
+
+@reels_bp.route('/api/sannlas/reels/product/<pid>')
+def reels_for_product(pid):
+    try:
+        ensure_reels_table()
+        conn = get_conn(); cur = conn.cursor()
+        cur.execute("SELECT data FROM kv_store WHERE key='products.json'")
+        row = cur.fetchone(); data = row[0] if row else []
+        if isinstance(data,str): data=json.loads(data)
+        p = next((x for x in (data or []) if str(x.get('id'))==str(pid)), None)
+        if not p or p.get('archived'):
+            cur.close(); conn.close(); return jsonify({'reels':[],'archived':True})
+        cur.execute("""SELECT id,caption,video_url,product_id,views,likes,shares,comments_count,shop_slug,shop_name
+                       FROM sannlas_reels WHERE product_id=%s AND status='published' AND is_hidden=0 ORDER BY id DESC""",(str(pid),))
+        cols=[d[0] for d in cur.description]; reels=[dict(zip(cols,r)) for r in cur.fetchall()]
+        cur.close(); conn.close()
+        return jsonify({'reels':reels})
+    except Exception as e:
+        traceback.print_exc(); return jsonify({'reels':[]})
