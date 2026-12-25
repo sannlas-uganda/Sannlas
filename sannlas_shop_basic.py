@@ -85,7 +85,7 @@ async function load(){
  $('actions').innerHTML=isOwner?`<button class="follow">👑 YOUR Shop</button><button class="msg" onclick="share()">↗️ Share</button>`
  :`<button class="follow" id="followBtn" onclick="follow()">+ Follow</button><button class="msg" onclick="location.href='/chat?shop=${slug}'">💬 Message</button><a class="wa" href="https://wa.me/${phone}">WhatsApp</a><a class="call" href="tel:${shop.phone||''}">📞 Call</a>`;
  if(isOwner)$('owner').innerHTML=`<div class="owner">👑 BASIC OWNER <button onclick="location.href='/shop-packages'">⬆️ Upgrade / Renew</button> <button onclick="location.href='/sell?mode=form'">➕ Add Product</button></div>`;
- if(isOwner){let sd=$('side');sd.style.display='block';sd.innerHTML=`<h3>🏠 Seller Menu</h3><a href="#" onclick="ov();return false">🏠 Overview</a><a href="#" onclick="mp();return false">📦 My Products</a><a href="#" onclick="mr();return false">🎬 My Reels</a><a href="#" onclick="mo();return false">🛒 Orders</a><a href="#">👥 Customers</a><a href="/chat">💬 Messages</a><a href="#">📊 Statistics</a><a href="#">🎨 Shop Design</a><a href="#">⚙️ Shop Settings</a><a href="/shop-packages">👑 Subscription</a>`}
+ if(isOwner){let sd=$('side');sd.style.display='block';sd.innerHTML=`<h3>🏠 Seller Menu</h3><a href="#" onclick="ov();return false">🏠 Overview</a><a href="#" onclick="mp();return false">📦 My Products</a><a href="#" onclick="mr();return false">🎬 My Reels</a><a href="#" onclick="mo();return false">🛒 Orders</a><a href="#">👥 Customers</a><a href="/chat">💬 Messages</a><a href="#" onclick="ms(30);return false">📊 Statistics</a><a href="#">🎨 Shop Design</a><a href="#">⚙️ Shop Settings</a><a href="/shop-packages">👑 Subscription</a>`}
  render();
  let s=await fetch('/api/shop/'+slug+'/stats').then(r=>r.json()).catch(()=>({}));
  $('followers').innerText=s.followers||0;$('following').innerText=s.following||0;$('likes').innerText=s.total_likes||0;$('views').innerText=s.total_views||0;
@@ -354,6 +354,37 @@ panel.innerHTML=`<button onclick="tab('p')" style="padding:10px 14px;border-radi
 async function submitReview(id){
 let r=await fetch('/api/product/'+id+'/review',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:$('rvName').value,phone:$('rvPhone').value,email:$('rvEmail').value,rating:$('rvRating').value,comment:$('rvComment').value})});
 let d=await r.json();alert(d.message);if(d.success)prodReviews(id)}
+async function ms(days,from,to){
+$('grid').style.display='none';$('reels').style.display='none';
+let p=$('panel');p.style.display='block';p.innerHTML='⏳ Loading Statistics...';
+let url='/api/shop/'+slug+'/statistics';
+if(from&&to)url+='?from='+from+'&to='+to;
+else if(days){let d=new Date(Date.now()-days*864e5);url+='?from='+d.toISOString().slice(0,10)}
+let s=await fetch(url).then(r=>r.json()).catch(()=>({}));
+let card=(t,v,sub='')=>`<div style="background:#fff;border:1px solid #dbeafe;border-radius:14px;padding:18px"><div style="color:#555;font-weight:800;font-size:13px">${t}</div><b style="font-size:26px">${v}</b><div style="color:#666">${sub}</div></div>`;
+let prod=(t,x,v)=>card(t,x?`<img src="${x.image||''}" style="width:100%;height:120px;object-fit:cover;border-radius:10px">`:'—',x?`${x.name||x.title||''}<br>${v}`:'No data yet');
+let maxO=Math.max(1,...(s.daily||[]).map(d=>d.orders));
+p.innerHTML=`<h2>📊 Statistics</h2>
+<p style="display:flex;gap:6px;flex-wrap:wrap"><button onclick="ms(7)" style="padding:11px 16px;border-radius:9px;font-weight:900">7 Days</button>
+<button onclick="ms(30)" style="padding:11px 16px;border-radius:9px;font-weight:900">30 Days</button>
+<input type="date" id="msFrom" style="padding:10px;border:1px solid #dbeafe;border-radius:9px">
+<input type="date" id="msTo" style="padding:10px;border:1px solid #dbeafe;border-radius:9px">
+<button onclick="ms(0,$('msFrom').value,$('msTo').value)" style="background:#0066ff;color:#fff;border:none;padding:11px 16px;border-radius:9px;font-weight:900">Custom Range</button></p>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px">
+${card('👁 TOTAL SHOP VIEWS',s.shop_views||0)}
+${card('👀 TOTAL PRODUCT VIEWS',s.product_views||0)}
+${card('🛒 ORDERS RECEIVED',s.total_orders||0,'All time: '+(s.all_time_orders||0))}
+${card('💬 CUSTOMER ENQUIRIES',s.enquiries||0,(s.unread_enquiries||0)+' unread')}
+${card('💰 DELIVERED REVENUE','UGX '+Number(s.revenue||0).toLocaleString())}
+${card('📅 LAST 7 DAYS',(s.seven_day?.orders||0)+' orders','UGX '+Number(s.seven_day?.revenue||0).toLocaleString()+' • '+(s.seven_day?.delivered||0)+' delivered')}
+${card('📅 LAST 30 DAYS',(s.thirty_day?.orders||0)+' orders','UGX '+Number(s.thirty_day?.revenue||0).toLocaleString()+' • '+(s.thirty_day?.delivered||0)+' delivered')}
+${prod('🔥 MOST VIEWED PRODUCT',s.most_viewed,(s.most_viewed?.views||0)+' views')}
+${prod('🏆 MOST ORDERED PRODUCT',s.most_ordered,(s.most_ordered?.units_ordered||0)+' units ordered')}
+</div>
+<div style="background:#fff;border:1px solid #dbeafe;border-radius:14px;padding:18px;margin-top:12px"><h3>📈 Orders Per Day</h3>
+${(s.daily||[]).length?s.daily.map(d=>`<div style="display:flex;gap:8px;align-items:center;margin:6px 0"><span style="width:95px;font-size:12px">${d.date}</span><div style="flex:1;background:#dbeafe;border-radius:8px"><div style="width:${d.orders/maxO*100}%;background:#0066ff;color:#fff;border-radius:8px;padding:4px 8px;font-weight:900">${d.orders}</div></div><span style="font-size:12px">UGX ${Number(d.revenue).toLocaleString()}</span></div>`).join(''):'<p>No orders in this period</p>'}</div>
+<div style="background:#fff;border:1px solid #dbeafe;border-radius:14px;padding:18px;margin-top:12px"><h3>🕒 Recent Shop Activity</h3>
+${(s.activities||[]).map(a=>`<p>${a.text} <span style="color:#888">${a.at?new Date(a.at).toLocaleString():''}</span></p>`).join('')||'<p>No activity in this period</p>'}</div>`}
 load();
 </script></body></html>
 """
