@@ -96,7 +96,23 @@ function render(){
  $('grid').innerHTML=list.length?list.map(p=>{
   let disc=Number(p.discount_price||0),price=Number(p.price||0);
   let off=disc&&price?`<span class="old">UGX ${price.toLocaleString()}</span> <span class="off">-${Math.round((1-disc/price)*100)}%</span>`:'';
-  return `<div class="card"><span class="heart" onclick="this.innerText=this.innerText=='♡'?'♥':'♡'">♡</span><img loading="lazy" src="${p.image||''}"><div class="body"><h4>${(p.name||p.title||'').replace(/</g,'&lt;')}</h4><div class="stars">★★★★★ <span style="color:#888">(${p.reviews||p.sold||0})</span></div><span class="price">UGX ${Number(disc||price).toLocaleString()}</span> ${off}<a class="view" href="/product/${p.id||p._id}">👁 View Product</a></div></div>`}).join(''):'<p>No products</p>';
+  let avail=p.availability||((p.stock??p.quantity??1)>0?'In Stock':'Out of Stock');
+  let vars=Array.isArray(p.variations)?p.variations.join(', '):(p.variations||'');
+  return `<div class="card"><span class="heart" onclick="this.innerText=this.innerText=='♡'?'♥':'♡'">♡</span><img loading="lazy" src="${p.image||''}"><div class="body"><h4>${(p.name||p.title||'').replace(/</g,'&lt;')}</h4>
+  <div style="font-size:12px;color:#555;height:32px;overflow:hidden">${(p.description||'').replace(/</g,'&lt;').slice(0,90)}</div>
+  ${vars?`<div style="font-size:12px">🎨 ${vars}</div>`:''}
+  <div style="font-size:12px;font-weight:900;color:${avail.toLowerCase().includes('out')?'#dc2626':'#16a34a'}">● ${avail}${(p.stock??p.quantity)!==undefined?' ('+(p.stock??p.quantity)+' left)':''}</div>
+  <div class="stars">★★★★★ <span style="color:#888">(${p.reviews_count||p.reviews||0} reviews • ${p.sold||0} sold)</span></div>
+  <span class="price">UGX ${Number(disc||price).toLocaleString()}</span> ${off}
+  <a class="view" href="/product/${p.id||p._id}">👁 View Product</a>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px">
+  <button onclick="addCart('${p.id||p._id}',false)" style="padding:10px;border:2px solid #0066ff;background:#fff;color:#0066ff;border-radius:9px;font-weight:900">🛒 Add to Cart</button>
+  <button onclick="addCart('${p.id||p._id}',true)" style="padding:10px;border:none;background:#16a34a;color:#fff;border-radius:9px;font-weight:900">⚡ Buy Now</button>
+  <button onclick="enquire('${p.id||p._id}')" style="padding:9px;border:1px solid #dbeafe;background:#fff;border-radius:9px;font-weight:900">💬 Enquire</button>
+  <button onclick="shareProd('${p.id||p._id}')" style="padding:9px;border:1px solid #dbeafe;background:#fff;border-radius:9px;font-weight:900">↗️ Share</button>
+  </div>
+  <button onclick="prodReels('${p.id||p._id}')" style="width:100%;margin-top:6px;padding:9px;border:none;background:#000;color:#FFCC02;border-radius:9px;font-weight:900">🎬 Product Reels</button>
+  </div></div>`}).join(''):'<p>No products</p>';
 }
 async function follow(){
  let me=null;try{me=JSON.parse(localStorage.getItem('sannlas_user')||'null')}catch(e){}
@@ -287,6 +303,33 @@ ${['PENDING','NEW','CONFIRMED','PACKED'].includes(s)?`<button onclick="if(confir
 async function moStatus(tid,st){
 let r=await fetch('/api/shop/'+slug+'/order/'+tid+'/status',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({status:st})});
 let d=await r.json();alert(d.success?'✅ Order '+st:d.message);if(d.success)mo()}
+function addCart(id,buy){
+let p=prods.find(x=>String(x.id||x._id)==String(id));if(!p)return;
+let cart=[];try{cart=JSON.parse(localStorage.getItem('sannlas_cart')||'[]')}catch(e){}
+let ex=cart.find(x=>String(x.product_id||x.id)==String(id));
+if(ex)ex.qty=(ex.qty||ex.quantity||1)+1,ex.quantity=ex.qty;
+else cart.push({product_id:id,id:id,name:p.name||p.title,price:p.discount_price||p.price,image:p.image,qty:1,quantity:1,shop_slug:slug,shop_name:shop.business_name||shop.name,seller_email:shop.owner_email||shop.email});
+localStorage.setItem('sannlas_cart',JSON.stringify(cart));localStorage.setItem('cart',JSON.stringify(cart));
+if(buy)location.href='/product/'+id;else alert('🛒 Added to cart')}
+function shareProd(id){
+let p=prods.find(x=>String(x.id||x._id)==String(id))||{};
+let url=location.origin+'/product/'+id;
+navigator.share?navigator.share({title:p.name||p.title||'Product',text:'Check this on SANNLAS',url}):(navigator.clipboard.writeText(url),alert('🔗 Product link copied!'))}
+function enquire(id){
+let p=prods.find(x=>String(x.id||x._id)==String(id))||{};
+let msg=encodeURIComponent('Hello, I am enquiring about: '+(p.name||p.title||'')+' '+location.origin+'/product/'+id);
+let phone=(shop.phone||'').replace(/[^0-9]/g,'');
+location.href=phone?'https://wa.me/'+phone+'?text='+msg:'/chat?shop='+slug+'&product='+id}
+async function prodReels(id){
+let p=prods.find(x=>String(x.id||x._id)==String(id))||{};
+$('grid').style.display='none';$('reels').style.display='none';
+let panel=$('panel');panel.style.display='block';panel.innerHTML='⏳ Loading product reels...';
+let d=await fetch('/api/sannlas/reels/product/'+id).then(r=>r.json()).catch(()=>({}));
+let list=d.reels||[];
+panel.innerHTML=`<button onclick="tab('p')" style="padding:10px 14px;border-radius:9px;font-weight:900">← Back to Products</button>
+<h2>🎬 Reels: ${p.name||p.title||''}</h2>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px">
+${list.length?list.map(r=>`<div style="background:#fff;border-radius:14px;overflow:hidden"><video src="${r.video_url}" controls playsinline style="width:100%;height:320px;object-fit:cover;background:#000"></video><div style="padding:12px">${r.caption||''}<br><small>👁 ${r.views||0} • ❤️ ${r.likes||0}</small><button onclick="addCart('${id}',true)" style="width:100%;margin-top:8px;background:#16a34a;color:#fff;border:none;padding:12px;border-radius:9px;font-weight:900">🛒 Buy Now</button></div></div>`).join(''):'<p>No reels linked to this product yet</p>'}</div>`}
 load();
 </script></body></html>
 """
