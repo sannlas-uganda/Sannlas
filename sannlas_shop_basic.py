@@ -143,7 +143,7 @@ p.innerHTML=`<h2>🏠 Overview</h2>
 <p><button onclick="location.href='/sell?mode=form'" style="background:#0066ff;color:#fff;border:none;padding:13px 20px;border-radius:9px;font-weight:900">➕ ADD NEW PRODUCT</button>
 <button onclick="location.href='/orders'" style="background:#fff;color:#0066ff;border:2px solid #bfdbfe;padding:12px 20px;border-radius:9px;font-weight:900">🛒 VIEW ALL ORDERS</button></p>
 <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px">
-${card('📦 MY PRODUCTS',prods.length+' / 20',pct+'% used • '+(20-prods.length)+' slots remaining',`<div style="height:9px;background:#dbeafe;border-radius:9px"><div style="height:9px;width:${pct}%;background:#0066ff;border-radius:9px"></div></div>`+btn('+ ADD PRODUCT','/sell?mode=form'))}
+${card('📦 MY PRODUCTS',prods.length+' / 20',pct+'% used • '+Math.max(0,20-prods.length)+' slots remaining',`<div style="height:9px;background:#dbeafe;border-radius:9px"><div style="height:9px;width:${pct}%;background:#0066ff;border-radius:9px"></div></div>`+btn('+ ADD PRODUCT','/sell?mode=form'))}
 ${card('🛒 TOTAL ORDERS',o.total??0,'Today '+(o.today??0)+' • Week '+(o.week??0)+' • Month '+(o.month??0),btn('VIEW ORDERS →','/orders'))}
 ${card('⏳ PENDING ORDERS',o.pending??0,'Orders requiring attention',btn('PROCESS ORDERS →','/orders?status=pending'))}
 ${card('✅ COMPLETED ORDERS',o.completed??o.delivered??0,'Successfully delivered',btn('VIEW COMPLETED →','/orders?status=delivered'))}
