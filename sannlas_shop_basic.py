@@ -74,7 +74,7 @@ async function load(){
  let logo=shop.logo||shop.logo_url||'';
  $('avatar').innerHTML=logo?`<img src="${logo}">`:'SANNLAS<br><small>BASIC SHOP</small>';
  let me=null;try{me=JSON.parse(localStorage.getItem('sannlas_user')||'null')}catch(e){}
- let isOwner=me&&me.email&&(shop.owner_email||shop.email||'').toLowerCase()===me.email.toLowerCase();
+ let isOwner=me&&(((shop.owner_email||shop.email||'').toLowerCase()&& (shop.owner_email||shop.email||'').toLowerCase()===(me.email||'').toLowerCase())||clean(me.shop_slug||me.business_name||me.shop_name||'')===slug||String(me.id||me._id||'')===String(shop.owner_id||shop.user_id||'x'));
  let phone=(shop.phone||'').replace(/[^0-9]/g,'');
  $('actions').innerHTML=isOwner?`<button class="follow">👑 YOUR Shop</button><button class="msg" onclick="share()">↗️ Share</button>`
  :`<button class="follow" id="followBtn" onclick="follow()">+ Follow</button><button class="msg" onclick="location.href='/chat?shop=${slug}'">💬 Message</button><a class="wa" href="https://wa.me/${phone}">WhatsApp</a><a class="call" href="tel:${shop.phone||''}">📞 Call</a>`;
