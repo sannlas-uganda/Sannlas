@@ -46,12 +46,7 @@ HTML = r"""
 <a href="/">Home</a><a href="/all-shops">Shop</a><a href="/">Flash Deals</a><a href="/">Categories</a><a href="/sell?mode=form">Become a Seller</a><a href="/">♡ Wishlist</a><a href="/">🛒</a><a href="/login">Account</a></div>
 
 <div class="banner">
-<svg style="position:absolute;left:0;bottom:0;width:100%;height:130px" viewBox="0 0 1200 130" preserveAspectRatio="none">
-<path d="M0,10 Q380,125 525,118" fill="none" stroke="#fff" stroke-width="5"/>
-<path d="M0,35 Q380,140 525,125" fill="none" stroke="#7dd3fc" stroke-width="4"/>
-<path d="M1200,10 Q820,125 675,118" fill="none" stroke="#fff" stroke-width="5"/>
-<path d="M1200,35 Q820,140 675,125" fill="none" stroke="#7dd3fc" stroke-width="4"/>
-</svg>
+<svg style="position:absolute;left:0;bottom:0;width:100%;height:130px;pointer-events:none" viewBox="0 0 1200 130" preserveAspectRatio="none"><path d="M0,130 L0,55 Q280,130 520,122 L520,130 Z" fill="#7dd3fc" opacity=".7"/><path d="M0,130 L0,85 Q280,130 520,126 L520,130 Z" fill="#fff"/><path d="M1200,130 L1200,55 Q920,130 680,122 L680,130 Z" fill="#7dd3fc" opacity=".7"/><path d="M1200,130 L1200,85 Q920,130 680,126 L680,130 Z" fill="#fff"/></svg>
 <div class="avatar" id="avatar">S</div></div>
 
 <div class="profile"><div class="shopname"><span id="shopName">Loading...</span> <span style="color:#0095ff">✔</span></div>
