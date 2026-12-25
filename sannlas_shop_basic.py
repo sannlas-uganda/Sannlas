@@ -83,13 +83,14 @@ async function load(){
  ownerView=isOwner;
  let phone=(shop.phone||'').replace(/[^0-9]/g,'');
  $('actions').innerHTML=isOwner?`<button class="follow">👑 YOUR Shop</button><button class="msg" onclick="share()">↗️ Share</button>`
- :`<button class="follow" id="followBtn" onclick="follow()">+ Follow</button><button class="msg" onclick="enquireShop()">💬 Message</button><a class="wa" href="https://wa.me/${phone}">WhatsApp</a><a class="call" href="tel:${shop.phone||''}">📞 Call</a>`;
+ :`<button class="follow" id="followBtn" onclick="follow()">+ Follow</button><button class="msg" onclick="enquireShop()">💬 Message</button><a class="wa" href="https://wa.me/${phone}">WhatsApp</a><button class="call" onclick="sannlasCall()">📞 Call</button>`;
  if(isOwner)$('owner').innerHTML=`<div class="owner">👑 BASIC OWNER <button onclick="location.href='/shop-packages'">⬆️ Upgrade / Renew</button> <button onclick="location.href='/sell?mode=form'">➕ Add Product</button></div>`;
  if(isOwner){let sd=$('side');sd.style.display='block';sd.innerHTML=`<h3>🏠 Seller Menu</h3><a href="#" onclick="ov();return false">🏠 Overview</a><a href="#" onclick="mp();return false">📦 My Products</a><a href="#" onclick="mr();return false">🎬 My Reels</a><a href="#" onclick="mo();return false">🛒 Orders</a><a href="#" onclick="mcust();return false">👥 Customers</a><a href="#" id="msgLink" onclick="mmsg();return false">💬 Messages</a><a href="#" onclick="ms(30);return false">📊 Statistics</a><a href="#" onclick="md();return false">🎨 Shop Design</a><a href="#" onclick="mset();return false">⚙️ Shop Settings</a><a href="#" onclick="msub();return false">👑 Subscription</a>`}
  render();applyDesign(isOwner);
  if(!isOwner){let vid=localStorage.getItem('sannlas_visitor')||Math.random().toString(36).slice(2);localStorage.setItem('sannlas_visitor',vid);
  fetch('/api/shop/'+slug+'/view',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({visitor_id:vid})}).catch(()=>{})}
  let s=await fetch('/api/shop/'+slug+'/stats').then(r=>r.json()).catch(()=>({}));
+ if(isOwner)setInterval(checkIncomingCall,4000);
  $('followers').innerText=s.followers||0;$('following').innerText=s.following||0;$('likes').innerText=s.total_likes||0;$('views').innerText=s.total_views||0;
 }
 function render(){
@@ -710,6 +711,76 @@ async function replyMsg(id){
 let text=$('reply_'+id).value;if(!text)return alert('Write reply');
 let r=await fetch('/api/shop/'+slug+'/messages',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,action:'reply',text})}).then(x=>x.json()).catch(()=>({}));
 if(r.success){openConv=id;mmsg()}else alert('❌ Failed')}
+let pc=null,localStream=null,callId=null,callTimer=null,iceSeen=0,callSide='';
+function callUI(html){
+let d=$('callBox');if(!d){d=document.createElement('div');d.id='callBox';
+d.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:9999;display:flex;align-items:center;justify-content:center';
+document.body.appendChild(d)}
+d.style.display='flex';
+d.innerHTML=`<div style="background:#fff;border-radius:20px;padding:28px;text-align:center;width:320px;max-width:92%">
+<div style="font-size:64px">📞</div>${html}
+<audio id="remoteAudio" autoplay></audio></div>`}
+function newPC(){
+pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'}]});
+pc.ontrack=e=>{let a=$('remoteAudio');if(a)a.srcObject=e.streams[0]};
+pc.onicecandidate=e=>{if(e.candidate&&callId)fetch('/api/call/'+callId,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ice:e.candidate,side:callSide})})};
+localStream.getTracks().forEach(t=>pc.addTrack(t,localStream))}
+async function sannlasCall(){
+let me=null;try{me=JSON.parse(localStorage.getItem('sannlas_user')||'null')}catch(e){}
+if(!me?.email){alert('Login first to call shop');location.href='/login';return}
+try{localStream=await navigator.mediaDevices.getUserMedia({audio:true})}
+catch(e){return alert('Allow microphone to call')}
+callSide='caller';iceSeen=0;newPC();
+let offer=await pc.createOffer();await pc.setLocalDescription(offer);
+let r=await fetch('/api/shop/'+slug+'/call/start',{method:'POST',headers:{'Content-Type':'application/json'},
+body:JSON.stringify({name:me.name,email:me.email,phone:me.phone,offer})}).then(x=>x.json());
+callId=r.id;
+callUI(`<h2>Calling ${shop.business_name||shop.name||'Shop'}...</h2><p>🔔 Ringing through SANNLAS</p>
+<button onclick="endCall()" style="background:#dc2626;color:#fff;border:none;padding:14px 26px;border-radius:30px;font-weight:900">📵 End Call</button>`);
+callTimer=setInterval(pollCall,2000)}
+async function pollCall(){
+if(!callId)return;
+let d=await fetch('/api/call/'+callId).then(r=>r.json()).catch(()=>({})),c=d.call;if(!c)return;
+if(c.status=='rejected'||c.status=='ended'){alert('Call '+c.status);cleanupCall();return}
+if(callSide=='caller'&&c.answer&&!pc.currentRemoteDescription){
+await pc.setRemoteDescription(c.answer);
+callUI(`<h2>🟢 Connected</h2><p>${shop.business_name||shop.name||'Shop'}</p>
+<button onclick="toggleMute()" style="padding:13px 20px;border-radius:30px;font-weight:900">🎤 Mute</button>
+<button onclick="endCall()" style="background:#dc2626;color:#fff;border:none;padding:14px 26px;border-radius:30px;font-weight:900">📵 End</button>`)}
+let ice=callSide=='caller'?c.callee_ice:c.caller_ice;
+for(let i=iceSeen;i<(ice||[]).length;i++){try{await pc.addIceCandidate(ice[i])}catch(e){}}
+iceSeen=(ice||[]).length}
+async function checkIncomingCall(){
+if(callId)return;
+let d=await fetch('/api/shop/'+slug+'/calls/incoming').then(r=>r.json()).catch(()=>({}));
+let c=(d.calls||[])[0];if(!c)return;
+window._incoming=c;
+callUI(`<h2>📞 Incoming Call</h2><p><b>${c.caller_name||'Customer'}</b><br>${c.caller_phone||c.caller_email||''}</p>
+<button onclick="acceptCall()" style="background:#16a34a;color:#fff;border:none;padding:14px 24px;border-radius:30px;font-weight:900">✅ Accept</button>
+<button onclick="rejectCall()" style="background:#dc2626;color:#fff;border:none;padding:14px 24px;border-radius:30px;font-weight:900">📵 Reject</button>`)}
+async function acceptCall(){
+let c=window._incoming;callId=c.id;callSide='callee';iceSeen=0;
+try{localStream=await navigator.mediaDevices.getUserMedia({audio:true})}
+catch(e){return alert('Allow microphone')}
+newPC();await pc.setRemoteDescription(c.offer);
+let ans=await pc.createAnswer();await pc.setLocalDescription(ans);
+await fetch('/api/call/'+callId,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({answer:ans})});
+callUI(`<h2>🟢 Connected</h2><p>${c.caller_name||'Customer'}</p>
+<button onclick="toggleMute()" style="padding:13px 20px;border-radius:30px;font-weight:900">🎤 Mute</button>
+<button onclick="endCall()" style="background:#dc2626;color:#fff;border:none;padding:14px 26px;border-radius:30px;font-weight:900">📵 End</button>`);
+callTimer=setInterval(pollCall,2000)}
+async function rejectCall(){
+await fetch('/api/call/'+window._incoming.id,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({status:'rejected'})});
+cleanupCall()}
+function toggleMute(){if(localStream)localStream.getAudioTracks().forEach(t=>t.enabled=!t.enabled)}
+async function endCall(){
+if(callId)await fetch('/api/call/'+callId,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({status:'ended'})}).catch(()=>{});
+cleanupCall()}
+function cleanupCall(){
+clearInterval(callTimer);callTimer=null;callId=null;
+if(pc)pc.close();pc=null;
+if(localStream)localStream.getTracks().forEach(t=>t.stop());localStream=null;
+let d=$('callBox');if(d)d.style.display='none'}
 load();
 </script></body></html>
 """
