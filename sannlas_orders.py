@@ -404,3 +404,44 @@ def get_notifications_list():
 @orders_bp.route('/track/<tracking_id>')
 def track_page(tracking_id):
     return render_template('track.html', tracking_id=tracking_id)
+
+@orders_bp.route('/api/shop/<slug>/overview')
+def shop_overview(slug):
+    shop={}
+    for s in load_db('shops.json',[]):
+        if clean_slug(s.get('shop_slug') or s.get('business_name') or s.get('name'))==clean_slug(slug):
+            shop=s;break
+    email=(shop.get('owner_email') or shop.get('email') or '').lower().strip()
+    orders=[]
+    for o in get_orders():
+        if email and email in [(o.get('seller_email') or '').lower(),(o.get('shop_email') or '').lower(),(o.get('shop_owner_email') or '').lower()]:
+            orders.append(o)
+        elif any(clean_slug(i.get('shop_slug') or i.get('shop_name'))==clean_slug(slug) for i in o.get('items',[])):
+            orders.append(o)
+    now=int(time.time())
+    def cnt(days=None,sts=None):
+        return len([o for o in orders if (not sts or str(o.get('status','')).upper() in sts) and (not days or now-int(o.get('timestamp') or 0)<=days*86400)])
+    prods=[p for p in load_db('products.json',[]) if email and (p.get('seller_email') or p.get('owner_email') or '').lower()==email]
+    units={}
+    for o in orders:
+        if str(o.get('status','')).upper()=='CANCELLED': continue
+        for i in o.get('items',[]):
+            k=str(i.get('product_id') or i.get('id') or i.get('name'))
+            units[k]=units.get(k,0)+int(i.get('qty') or i.get('quantity') or 1)
+    mo=None
+    if units:
+        pid=max(units,key=units.get)
+        mo=next((dict(p,units_ordered=units[pid]) for p in prods if str(p.get('id'))==pid),{'name':pid,'units_ordered':units[pid]})
+    notifs=[n for n in load_db('notifications.json',[]) if email and (n.get('recipient_email') or '').lower()==email]
+    notifs.sort(key=lambda x:x.get('timestamp',0),reverse=True)
+    acts=[{'description':f"🛒 Order {o.get('tracking_id')} - {o.get('status')} - {o.get('product_name','')}",'created_at':o.get('created_at')} for o in sorted(orders,key=lambda x:x.get('timestamp',0),reverse=True)[:10]]
+    return jsonify({
+      'orders':{'total':len(orders),'pending':cnt(sts=['PENDING','NEW','CONFIRMED','PACKED']),'completed':cnt(sts=['DELIVERED']),'today':cnt(1),'week':cnt(7),'month':cnt(30)},
+      'enquiries':{'total':0,'unread':0,'replied':0},
+      'product_views':sum(int(p.get('views') or 0) for p in prods),
+      'shop_views':shop.get('views') or shop.get('total_views'),
+      'most_ordered':mo,
+      'subscription':shop,
+      'activities':acts,
+      'notifications':[{'title':n.get('title'),'description':n.get('message'),'created_at':n.get('created_at')} for n in notifs if not n.get('is_read')][:10]
+    })
