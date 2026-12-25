@@ -112,12 +112,16 @@ def submit_payment():
         return jsonify({'success':False,'message':f"You have {used} products. {pkg['name']} allows {pkg['product_limit']}. Choose a bigger package."}),400
     if shop.get('subscription_status')=='active' and float(shop.get('subscription_expiry') or 0) > time.time():
         _cur = int(shop.get('product_limit_custom') or 0)
-    if shop.get('subscription_status')=='active' and float(shop.get('subscription_expiry') or 0)>time.time() and pkg['product_limit'] < int(shop.get('product_limit_custom') or 0):
-        return jsonify({'success':False,'message':'You already have a bigger active package. Downgrade not allowed.'}),400
     if any(p.get('email')==email and p.get('status')=='pending' for p in payments):
         return jsonify({'success':False,'message':'You already have a pending payment. Wait for admin approval.'}),400
     pay={'id':int(time.time()*1000),'email':email,'phone':phone,'shop_slug':shop.get('shop_slug',''),'package':package_id,'amount':pkg['price'],'days':pkg['days'],'product_limit':pkg['product_limit'],'momo_code':code,'status':'pending','created':time.time()}
     payments.append(pay); save_db('shop_payments.json',payments)
+    if package_id=='basic' and shop:
+        shops2=load_db('shops.json',[]) or []
+        for s in shops2:
+            if str(s.get('owner_email','')).lower()==email:
+                s['basic_status']='pending_approval'
+        save_db('shops.json',shops2)
     return jsonify({'success':True,'message':'Payment submitted. Admin will verify and activate your shop.','payment':pay})
 
 @shop_packages_bp.route('/api/shop-packages/start-trial',methods=['POST'])
@@ -158,11 +162,15 @@ def admin_decide():
     shops=load_db('shops.json',[]) or []
     shop=next((s for s in shops if str(s.get('owner_email','')).lower()==str(pay.get('email','')).lower()),None)
     if not shop: return jsonify({'success':False,'message':'Shop not found for '+str(pay.get('email'))}),404
-    now=int(time.time()); old=int(shop.get('subscription_expiry') or 0)
-    base=old if old>now else now
+    now=int(time.time()); old=int(float(shop.get('subscription_expiry') or 0))
+    same_package=str(shop.get('package') or '').lower()==str(pay['package']).lower()
+    base=old if (old>now and same_package) else now
     shop['package']=pay['package']; shop['subscription_status']='active'
     shop['subscription_expiry']=base+int(pay.get('days',30))*24*60*60
     shop['product_limit_custom']=int(pay.get('product_limit',0))
+    shop['basic_status']='approved' if pay['package']=='basic' else 'locked'
+    shop['basic_approved']=pay['package']=='basic'
+    shop['basic_expiry']=shop['subscription_expiry']*1000 if pay['package']=='basic' else 0
     save_db('shops.json',shops)
     pay['status']='approved'; pay['approved_at']=now; save_db('shop_payments.json',pays)
     return jsonify({'success':True,'message':'Approved: '+str(shop.get('business_name') or shop.get('name','shop'))+' now '+pay['package']})
