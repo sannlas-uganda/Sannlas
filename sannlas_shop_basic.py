@@ -561,6 +561,7 @@ if(!exp)exp=(1797552000+2592000)*1000;
 if(exp&&!isNaN(exp))exp=Number(exp)<1e12?Number(exp)*1000:Number(exp);
 let start=s.subscription_start||s.start_date||s.created_at||'';
 if(start&&!isNaN(start))start=Number(start)<1e12?Number(start)*1000:Number(start);
+if(!start)start=exp-30*864e5;
 let days=Math.ceil((new Date(exp)-Date.now())/864e5);
 let status=days<0?'🔴 EXPIRED':days<=7?'🟠 EXPIRING SOON':'🟢 ACTIVE';
 let used=d.active_products??prods.length,limit=20,pct=Math.min(100,used/limit*100);
