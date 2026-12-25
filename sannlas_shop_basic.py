@@ -45,7 +45,7 @@ HTML = r"""
 <div class="top"><a class="logo" href="/">SANNLAS</a><div class="topsearch"><input id="topQ" placeholder="Search for products, brands and shops..." oninput="q.value=this.value;render()"><button>🔍</button></div>
 <a href="/">Home</a><a href="/all-shops">Shop</a><a href="/">Flash Deals</a><a href="/">Categories</a><a href="/sell?mode=form">Become a Seller</a><a href="/">♡ Wishlist</a><a href="/">🛒</a><a href="/login">Account</a></div>
 
-<div class="banner"><div><h1>Quality Essentials.<br>Everyday Prices. 🇺🇬</h1><p>Fashion • Electronics • Home & More —<br>Delivered Across Uganda</p><button class="cta" onclick="document.getElementById('grid').scrollIntoView()">Shop New Arrivals →</button></div>
+<div class="banner">
 <div class="avatar" id="avatar">S</div></div>
 
 <div class="profile"><div class="shopname"><span id="shopName">Loading...</span> <span style="color:#0095ff">✔</span></div>
