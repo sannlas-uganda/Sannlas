@@ -93,7 +93,7 @@ async function load(){
  $('followers').innerText=s.followers||0;$('following').innerText=s.following||0;$('likes').innerText=s.total_likes||0;$('views').innerText=s.total_views||0;
 }
 function render(){
- let list=prods.filter(p=>(p.name||p.title||'').toLowerCase().includes($('q').value.toLowerCase()));
+ let list=prods.filter(p=>(typeof catFilter=='undefined'||!catFilter||p.category==catFilter)&&(p.name||p.title||'').toLowerCase().includes($('q').value.toLowerCase()));
  if($('sort').value==='low')list.sort((a,b)=>(a.discount_price||a.price)-(b.discount_price||b.price));
  if($('sort').value==='high')list.sort((a,b)=>(b.discount_price||b.price)-(a.discount_price||a.price));
  $('grid').innerHTML=list.length?list.map(p=>{
@@ -477,9 +477,6 @@ ${d.show_categories?'<p>🏷 Categories shown</p>':''}${d.show_featured?'<p>⭐ 
 async function shareShop(){let url=location.origin+'/shop/'+slug;
 if(navigator.share)await navigator.share({title:document.title,url});
 else{await navigator.clipboard.writeText(url);alert('🔗 Shop link copied')}}
-load();
-</script></body></html>
-"""
 let catFilter='';
 function applyDesign(isOwner){
 let c=shop.theme_color||'#0066ff',banner=document.querySelector('.banner');
@@ -500,4 +497,6 @@ $('designExtra').innerHTML=
 (shop.show_categories!==false&&cats.length?`<div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0"><button onclick="catFilter='';render();applyDesign(${isOwner})" style="padding:9px 14px;border-radius:20px;border:1px solid ${c};font-weight:900">All</button>${cats.map(x=>`<button onclick="catFilter='${x}';render();applyDesign(${isOwner})" style="padding:9px 14px;border-radius:20px;border:1px solid ${c};font-weight:900;${catFilter==x?`background:${c};color:#fff`:''}">${x}</button>`).join('')}</div>`:'')+
 (shop.show_featured!==false&&feat.length?`<h3>⭐ Featured Products</h3><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:12px">${feat.map(p=>`<a href="/product/${p.id||p._id}" style="background:#fff;border:1px solid #dbeafe;border-radius:12px;overflow:hidden;text-decoration:none;color:#111"><img src="${p.image||''}" style="width:100%;height:110px;object-fit:cover"><div style="padding:9px"><b>${p.name||p.title||''}</b><br>UGX ${Number(p.discount_price||p.price||0).toLocaleString()}</div></a>`).join('')}</div>`:'');
 }
-
+load();
+</script></body></html>
+"""
