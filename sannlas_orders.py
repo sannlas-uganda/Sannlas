@@ -847,11 +847,12 @@ def shop_subscription(slug):
           'amount':d.get('amount'),'method':d.get('method'),'action':d.get('action') or 'renew',
           'status':'PENDING_CONFIRMATION','timestamp':int(time.time()),'created_at':datetime.now().isoformat()})
         save_db('subscription_requests.json',reqs)
-        shops=load_db('shops.json',[])
-for s in shops:
-    if clean_slug(s.get('shop_slug') or s.get('business_name') or s.get('name'))==clean_slug(slug):
-        if not _basic_access(s)['approved']:s['basic_status']='pending_approval'
-save_db('shops.json',shops)
+                shops=load_db('shops.json',[])
+        for s in shops:
+            if clean_slug(s.get('shop_slug') or s.get('business_name') or s.get('name'))==clean_slug(slug):
+                if not _basic_access(s)['approved']:
+                    s['basic_status']='pending_approval'
+        save_db('shops.json',shops)
         return jsonify({'success':True,'message':'Payment submitted for confirmation'})
     payments=[]
     for fn in ['payments.json','subscription_payments.json','transactions.json','subscription_requests.json']:
