@@ -84,7 +84,7 @@ async function load(){
  $('actions').innerHTML=isOwner?`<button class="follow">👑 YOUR Shop</button><button class="msg" onclick="share()">↗️ Share</button>`
  :`<button class="follow" id="followBtn" onclick="follow()">+ Follow</button><button class="msg" onclick="location.href='/chat?shop=${slug}'">💬 Message</button><a class="wa" href="https://wa.me/${phone}">WhatsApp</a><a class="call" href="tel:${shop.phone||''}">📞 Call</a>`;
  if(isOwner)$('owner').innerHTML=`<div class="owner">👑 BASIC OWNER <button onclick="location.href='/shop-packages'">⬆️ Upgrade / Renew</button> <button onclick="location.href='/sell?mode=form'">➕ Add Product</button></div>`;
- if(isOwner){let sd=$('side');sd.style.display='block';sd.innerHTML=`<h3>🏠 Seller Menu</h3><a href="#" onclick="ov();return false">🏠 Overview</a><a href="#" onclick="tab('p');return false">📦 My Products</a><a href="#" onclick="tab('r');return false">🎬 My Reels</a><a href="/orders">🛒 Orders</a><a href="#">👥 Customers</a><a href="/chat">💬 Messages</a><a href="#">📊 Statistics</a><a href="#">🎨 Shop Design</a><a href="#">⚙️ Shop Settings</a><a href="/shop-packages">👑 Subscription</a>`}
+ if(isOwner){let sd=$('side');sd.style.display='block';sd.innerHTML=`<h3>🏠 Seller Menu</h3><a href="#" onclick="ov();return false">🏠 Overview</a><a href="#" onclick="mp();return false">📦 My Products</a><a href="#" onclick="tab('r');return false">🎬 My Reels</a><a href="/orders">🛒 Orders</a><a href="#">👥 Customers</a><a href="/chat">💬 Messages</a><a href="#">📊 Statistics</a><a href="#">🎨 Shop Design</a><a href="#">⚙️ Shop Settings</a><a href="/shop-packages">👑 Subscription</a>`}
  render();
  let s=await fetch('/api/shop/'+slug+'/stats').then(r=>r.json()).catch(()=>({}));
  $('followers').innerText=s.followers||0;$('following').innerText=s.following||0;$('likes').innerText=s.total_likes||0;$('views').innerText=s.total_views||0;
@@ -161,6 +161,41 @@ ${card('🔔 NOTIFICATIONS',alerts.length,alerts.length?'Needs your attention':'
 <div style="background:#fff;border:1px solid #dbeafe;border-radius:14px;padding:18px;margin-top:12px"><h3>🕒 Recent Shop Activities</h3>${(d.activities||[]).slice(0,10).map(a=>`<p>${a.description||a.title||a} <span style="color:#888">${a.created_at?new Date(a.created_at).toLocaleString():''}</span></p>`).join('')||'<p>Your shop activities will appear here.</p>'}</div>
 <div style="background:#fff;border:1px solid #dbeafe;border-radius:14px;padding:18px;margin-top:12px"><h3>🔔 Notifications & Alerts</h3>${alerts.map(a=>`<p><b>${a.title||''}</b><br>${a.description||''}</p>`).join('')||'<p>No notifications yet.</p>'}</div>`;
 }
+let mpList=[],mpLimit=20;
+async function mp(){$('grid').style.display='none';$('reels').style.display='none';let p=$('panel');p.style.display='block';p.innerHTML='⏳ Loading My Products...';
+let d=await fetch('/api/shop/'+slug+'/my-products').then(r=>r.json()).catch(()=>({}));
+mpList=d.products||[];mpLimit=d.limit||20;mpRender()}
+function mpRender(){
+let active=mpList.filter(x=>!x.is_hidden&&!x.hidden).length;
+let cats=[...new Set(mpList.map(x=>x.category).filter(Boolean))];
+$('panel').innerHTML=`<h2>📦 My Products (${active}/${mpLimit} active)</h2>
+${active>=mpLimit?`<p style="background:#fee2e2;color:#dc2626;padding:12px;border-radius:10px;font-weight:900">⚠️ Limit reached. <a href="/shop-packages">Upgrade package</a></p>`:active>=mpLimit-3?`<p style="background:#fef9c3;padding:12px;border-radius:10px;font-weight:900">⚠️ Only ${mpLimit-active} slots remaining</p>`:''}
+<p><button onclick="location.href='/sell?mode=form'" style="background:#0066ff;color:#fff;border:none;padding:12px 18px;border-radius:9px;font-weight:900">➕ Add Product</button></p>
+<div style="display:flex;gap:8px;flex-wrap:wrap"><input id="mpQ" placeholder="🔍 Search products..." oninput="mpDraw()" style="flex:1;padding:11px;border:1px solid #dbeafe;border-radius:9px">
+<select id="mpCat" onchange="mpDraw()" style="padding:11px;border:1px solid #dbeafe;border-radius:9px"><option value="">All Categories</option>${cats.map(c=>`<option>${c}</option>`).join('')}</select></div>
+<div id="mpGrid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-top:12px"></div><div id="mpEdit"></div>`;mpDraw()}
+function mpDraw(){
+let q=($('mpQ')?.value||'').toLowerCase(),c=$('mpCat')?.value||'';
+let list=mpList.filter(x=>(x.name||x.title||'').toLowerCase().includes(q)&&(!c||x.category==c));
+$('mpGrid').innerHTML=list.length?list.map(x=>{let hid=x.is_hidden||x.hidden;return `<div style="background:#fff;border:1px solid #dbeafe;border-radius:14px;overflow:hidden"><img src="${x.image||''}" style="width:100%;height:150px;object-fit:cover"><div style="padding:12px"><b>${x.name||x.title||''}</b><br>${x.currency||'UGX'} ${Number(x.discount_price||x.price||0).toLocaleString()}<br><small>${x.category||''} • Stock: ${x.stock??x.quantity??0} • ${hid?'🔴 Unpublished':'🟢 Published'}${x.sku?' • SKU: '+x.sku:''}</small>
+<p style="display:flex;gap:6px;flex-wrap:wrap"><button onclick="mpEdit('${x.id}')">✏️ Edit</button><button onclick="mpAct('${x.id}','${hid?'publish':'unpublish'}')">${hid?'📢 Publish':'🙈 Unpublish'}</button><button onclick="if(confirm('Archive this product?'))mpAct('${x.id}','archive')">🗑 Archive</button></p></div></div>`}).join(''):'<p>No products found</p>'}
+async function mpAct(id,act){
+let r=await fetch('/api/shop/'+slug+'/product/'+id,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:act})});
+let d=await r.json();if(!d.success){alert(d.message);if(d.upgrade)location.href='/shop-packages';return}mp()}
+function mpEdit(id){
+let x=mpList.find(p=>String(p.id)==String(id));if(!x)return;
+let f=(k,l,v='',t='text')=>`<label style="font-weight:800">${l}<input id="e_${k}" type="${t}" value="${String(v??'').replace(/"/g,'&quot;')}" style="width:100%;padding:11px;margin:5px 0 10px;border:1px solid #dbeafe;border-radius:9px"></label>`;
+$('mpEdit').innerHTML=`<div style="background:#fff;border:2px solid #0066ff;border-radius:14px;padding:18px;margin-top:14px"><h3>✏️ Edit Product</h3>
+${f('name','Product Name',x.name||x.title)}${f('description','Description',x.description)}${f('price','Price',x.price,'number')}
+${f('currency','Currency',x.currency||'UGX')}${f('category','Category',x.category)}${f('stock','Stock Quantity',x.stock??x.quantity??0,'number')}
+${f('sku','SKU (optional)',x.sku)}${f('variations','Variations size, colour, model',Array.isArray(x.variations)?x.variations.join(', '):x.variations)}
+${f('availability','Availability',x.availability||'In Stock')}
+<button onclick="mpSave('${id}')" style="background:#0066ff;color:#fff;border:none;padding:13px 20px;border-radius:9px;font-weight:900">💾 Save</button></div>`;
+$('mpEdit').scrollIntoView({behavior:'smooth'})}
+async function mpSave(id){
+let d={action:'edit'};['name','description','price','currency','category','stock','sku','variations','availability'].forEach(k=>d[k]=$('e_'+k).value);
+let r=await fetch('/api/shop/'+slug+'/product/'+id,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(d)});
+let x=await r.json();alert(x.success?'✅ Saved':x.message);if(x.success)mp()}
 load();
 </script></body></html>
 """
