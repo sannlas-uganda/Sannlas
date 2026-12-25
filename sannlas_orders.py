@@ -77,6 +77,19 @@ def save_db(file, data):
 def get_orders(): return load_db('orders.json', [])
 def save_orders(d): save_db('orders.json', d)
 def gen_tracking(): return f"SN-{random.randint(100000, 999999)}"
+def _apply_sold(o):
+    if o.get('sold_applied'): return
+    o['sold_applied'] = True
+    try:
+        conn = get_conn(); cur = conn.cursor()
+        for it in (o.get('items') or []):
+            pid = it.get('product_id') or it.get('id')
+            qty = max(1, int(it.get('qty') or it.get('quantity') or 1))
+            if pid:
+                cur.execute("UPDATE products SET data = jsonb_set(jsonb_set(data, '{sold}', to_jsonb(COALESCE(NULLIF(data->>'sold','')::int,0)+%s)), '{stock}', to_jsonb(GREATEST(COALESCE(NULLIF(data->>'stock','')::int,0)-%s,0))) WHERE (data->>'id')=%s", (qty, qty, str(pid)))
+        conn.commit(); cur.close(); conn.close()
+    except Exception as e:
+        print("apply sold fail", e)
 def clean_slug(s): return re.sub(r'[^a-z0-9]+','-',str(s or '').lower()).strip('-') or 'shop'
 
 # ===== FIND REAL SELLER FROM PRODUCT + SHOP =====
@@ -325,7 +338,9 @@ def shop_owner_update_order():
     orders = get_orders()
     for o in orders:
         if str(o.get('tracking_id'))==oid or str(o.get('id'))==oid:
+            old_status = str(o.get('status','')).upper()
             o['status']=status; o['updated_at']=datetime.now().isoformat()
+            if status=='DELIVERED' and old_status!='DELIVERED': _apply_sold(o)
             save_orders(orders)
                         # --- 🔔 Seller -> ONLY Buyer ---
             try:
@@ -347,7 +362,9 @@ def update_status(tracking_id):
     orders = get_orders()
     for o in orders:
         if str(o.get('tracking_id'))==str(tracking_id):
+            old_status = str(o.get('status','')).upper()
             if data.get('status'): o['status']=data.get('status').upper()
+            if o.get('status')=='DELIVERED' and old_status!='DELIVERED': _apply_sold(o)
             save_orders(orders)
             try:
                 from push import send_to_email
