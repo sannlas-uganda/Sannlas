@@ -63,7 +63,7 @@ HTML = r"""
 <div class="search"><input id="q" placeholder="🔍 Search in shop..." oninput="render()"><select id="sort" onchange="render()"><option value="">Sort by: Most Popular</option><option value="low">Price: Low to High</option><option value="high">Price: High to Low</option></select></div></div>
 
 <div id="loading" style="text-align:center;padding:40px">⏳ Loading...</div>
-<div class="layout"><div style="flex:1;min-width:0"><div id="panel" style="display:none;padding:12px 16px"></div><div class="grid" id="grid"></div><div class="grid" id="reels" style="display:none"></div></div><div class="side" id="side" style="display:none"></div></div>
+<div class="layout"><div style="flex:1;min-width:0"><div id="panel" style="display:none;padding:12px 16px"></div><div id="panel" style="display:none;padding:12px 16px"></div><div class="grid" id="grid"></div><div class="grid" id="reels" style="display:none"></div></div><div class="side" id="side" style="display:none"></div></div>
 
 <script>
 let slug='__SLUG__',shop={},prods=[];
@@ -106,7 +106,7 @@ async function follow(){
  if(r.success||r.followers!==undefined)b.innerText=isF?'+ Follow':'✓ Following';
 }
 function share(){navigator.share?navigator.share({title:$('shopName').innerText,url:location.href}):(navigator.clipboard.writeText(location.href),alert('Link copied!'))}
-async function tab(t){$('panel').style.display='none';
+async function tab(t){$('panel').style.display='none';$('panel').style.display='none';
  $('tp').classList.toggle('active',t==='p');$('tr').classList.toggle('active',t==='r');
  $('grid').style.display=t==='p'?'grid':'none';$('reels').style.display=t==='r'?'grid':'none';
  if(t==='r'&&!$('reels').innerHTML){let r=await fetch('/api/sannlas/reels/feed?shop='+slug).then(r=>r.json()).catch(()=>[]);
@@ -120,6 +120,45 @@ let c=[['📦 Total Products',prods.length+'/20'],['🛒 Total Orders',0],['⏳ 
 p.innerHTML=`<h2>🏠 Overview</h2><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px">${c.map(x=>`<div style="background:#fff;border:1px solid #dbeafe;border-radius:14px;padding:18px"><div style="color:#555;font-weight:700">${x[0]}</div><b style="font-size:22px">${x[1]}</b></div>`).join('')}</div>
 <div style="background:#fff;border:1px solid #dbeafe;border-radius:14px;padding:18px;margin-top:12px"><h3>🕒 Recent Activity</h3>${prods.slice(0,5).map(x=>`<p>📦 ${x.name||x.title||''}</p>`).join('')||'<p>No activity</p>'}</div>
 <p><button class="follow" style="padding:12px 20px;border:none;border-radius:9px" onclick="location.href='/sell?mode=form'">➕ Add Product</button> <button class="msg" style="padding:12px 20px;border-radius:9px" onclick="location.href='/orders'">🛒 View Orders</button></p>`}
+async function ov(){
+$('grid').style.display='none';$('reels').style.display='none';
+let p=$('panel');p.style.display='block';p.innerHTML='⏳ Loading Overview...';
+let d=await fetch('/api/shop/'+slug+'/overview').then(r=>r.ok?r.json():{}).catch(()=>({}));
+let o=d.orders||{},e=d.enquiries||{},sub=d.subscription||shop;
+let mv=[...prods].sort((a,b)=>(b.views||0)-(a.views||0))[0];
+let mo=d.most_ordered||[...prods].sort((a,b)=>(b.sold||0)-(a.sold||0))[0];
+let pv=d.product_views??prods.reduce((s,x)=>s+Number(x.views||0),0);
+let exp=sub.expiry_date||sub.subscription_expiry||sub.expires_at||'';
+let days=exp?Math.ceil((new Date(exp)-Date.now())/864e5):null;
+let status=days!==null&&days<0?'EXPIRED':(sub.status||sub.subscription_status||'ACTIVE');
+let pct=Math.min(100,prods.length/20*100);
+let card=(t,v,s='',b='')=>`<div style="background:#fff;border:1px solid #dbeafe;border-radius:14px;padding:18px"><div style="color:#555;font-weight:800;font-size:13px">${t}</div><b style="font-size:26px">${v}</b><div style="color:#666">${s}</div>${b}</div>`;
+let btn=(t,u)=>`<p><a href="${u}" style="color:#0066ff;font-weight:900">${t}</a></p>`;
+let prod=(t,x,v)=>card(t,x?`<img src="${x.image||''}" style="width:100%;height:130px;object-fit:cover;border-radius:10px">`:'—',x?`${x.name||x.title||''}<br>${v}<br>UGX ${Number(x.discount_price||x.price||0).toLocaleString()}`:'No data yet',x?btn('VIEW PRODUCT →','/product/'+(x.id||x._id)):'');
+let alerts=[...(d.notifications||[])];
+if(o.pending)alerts.push({title:'🛒 Pending orders',description:o.pending+' orders need attention'});
+if(prods.length>=20)alerts.push({title:'📦 Product limit reached',description:'Upgrade to publish more'});
+if(days!==null&&days<=7&&days>=0)alerts.push({title:'👑 Subscription expiring',description:days+' days remaining'});
+p.innerHTML=`<h2>🏠 Overview</h2>
+<p><button onclick="location.href='/sell?mode=form'" style="background:#0066ff;color:#fff;border:none;padding:13px 20px;border-radius:9px;font-weight:900">➕ ADD NEW PRODUCT</button>
+<button onclick="location.href='/orders'" style="background:#fff;color:#0066ff;border:2px solid #bfdbfe;padding:12px 20px;border-radius:9px;font-weight:900">🛒 VIEW ALL ORDERS</button></p>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px">
+${card('📦 MY PRODUCTS',prods.length+' / 20',pct+'% used • '+(20-prods.length)+' slots remaining',`<div style="height:9px;background:#dbeafe;border-radius:9px"><div style="height:9px;width:${pct}%;background:#0066ff;border-radius:9px"></div></div>`+btn('+ ADD PRODUCT','/sell?mode=form'))}
+${card('🛒 TOTAL ORDERS',o.total??0,'Today '+(o.today??0)+' • Week '+(o.week??0)+' • Month '+(o.month??0),btn('VIEW ORDERS →','/orders'))}
+${card('⏳ PENDING ORDERS',o.pending??0,'Orders requiring attention',btn('PROCESS ORDERS →','/orders?status=pending'))}
+${card('✅ COMPLETED ORDERS',o.completed??o.delivered??0,'Successfully delivered',btn('VIEW COMPLETED →','/orders?status=delivered'))}
+${card('👁 SHOP VIEWS',d.shop_views??$('views').innerText,'Today '+(d.shop_views_today??0)+' • Week '+(d.shop_views_week??0)+' • Month '+(d.shop_views_month??0))}
+${card('👀 PRODUCT VIEWS',pv,'Views across all products')}
+${card('💬 CUSTOMER ENQUIRIES',e.total??0,(e.unread??0)+' unread • '+(e.replied??0)+' replied',btn('VIEW MESSAGES →','/chat'))}
+${card('👑 SUBSCRIPTION',status,'Basic Shop • UGX 10,000/month',btn('MANAGE →','/shop-packages'))}
+${card('📅 SUBSCRIPTION EXPIRY',exp?new Date(exp).toDateString():'—',days===null?'':days<0?'Expired':days+' days remaining',btn('RENEW NOW →','/shop-packages'))}
+${prod('🔥 MOST VIEWED PRODUCT',mv,(mv?.views||0)+' views')}
+${prod('🏆 MOST ORDERED PRODUCT',mo,(mo?.units_ordered||mo?.sold||0)+' units ordered')}
+${card('🔔 NOTIFICATIONS',alerts.length,alerts.length?'Needs your attention':'No new alerts')}
+</div>
+<div style="background:#fff;border:1px solid #dbeafe;border-radius:14px;padding:18px;margin-top:12px"><h3>🕒 Recent Shop Activities</h3>${(d.activities||[]).slice(0,10).map(a=>`<p>${a.description||a.title||a} <span style="color:#888">${a.created_at?new Date(a.created_at).toLocaleString():''}</span></p>`).join('')||'<p>Your shop activities will appear here.</p>'}</div>
+<div style="background:#fff;border:1px solid #dbeafe;border-radius:14px;padding:18px;margin-top:12px"><h3>🔔 Notifications & Alerts</h3>${alerts.map(a=>`<p><b>${a.title||''}</b><br>${a.description||''}</p>`).join('')||'<p>No notifications yet.</p>'}</div>`;
+}
 load();
 </script></body></html>
 """
