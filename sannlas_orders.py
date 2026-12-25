@@ -557,3 +557,22 @@ def reel_moderate(rid):
     r['moderation_note']=d.get('note','')
     save_db('reels.json',rs)
     return jsonify({'success':True,'reel':r})
+
+@orders_bp.route('/api/shop/<slug>/reel/upload',methods=['POST'])
+def reel_upload(slug):
+    import os,time
+    from werkzeug.utils import secure_filename
+    email,shop=_shop_email(slug)
+    f=request.files.get('video')
+    if not f or not f.filename: return jsonify({'success':False,'message':'Choose a video'}),400
+    ext=f.filename.rsplit('.',1)[-1].lower()
+    if ext not in ['mp4','mov','webm']: return jsonify({'success':False,'message':'MP4, MOV or WebM only'}),400
+    folder=os.path.join(os.getcwd(),'static','uploads','reels');os.makedirs(folder,exist_ok=True)
+    name=f"{int(time.time())}_{secure_filename(f.filename)}";f.save(os.path.join(folder,name))
+    rs=load_db('reels.json',[])
+    r={'id':str(int(time.time()*1000)),'seller_email':email,'shop_slug':slug,
+       'video_url':'/static/uploads/reels/'+name,'caption':request.form.get('caption',''),
+       'product_id':request.form.get('product_id',''),'status':'pending',
+       'views':0,'likes':0,'comments':0,'shares':0,'clicks':0,'buy_clicks':0}
+    rs.append(r);save_db('reels.json',rs)
+    return jsonify({'success':True,'reel':r,'message':'⏳ Uploaded, waiting moderation'})
