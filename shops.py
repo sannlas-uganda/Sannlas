@@ -979,6 +979,23 @@ function closeNotifPanel(){ document.getElementById('notifPanel').style.display=
 loadNotifs(); setInterval(loadNotifs, 30000);
 </script></body></html>
 """
+# ===== PACKAGE SHOP COPIES - same as Trial for now =====
+@shops_bp.route('/shop-basic/<path:slug>')
+def shop_basic_page(slug):
+    return shop_page_slug(slug)
+
+@shops_bp.route('/shop-business/<path:slug>')
+def shop_business_page(slug):
+    return shop_page_slug(slug)
+
+@shops_bp.route('/shop-premium/<path:slug>')
+def shop_premium_page(slug):
+    return shop_page_slug(slug)
+
+@shops_bp.route('/shop-enterprise/<path:slug>')
+def shop_enterprise_page(slug):
+    return shop_page_slug(slug)
+
 @shops_bp.route('/my-shop')
 def my_shop_redirect():
     email = (session.get('user_email') or session.get('email') or '').lower().strip()
