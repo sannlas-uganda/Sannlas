@@ -97,6 +97,49 @@ function stockOf(p){let v=p.stock??p.quantity??p.inventory??p.qty;return v===und
 async function openPanel(key,title,btn){
  document.querySelectorAll('.sidebtn').forEach(b=>b.classList.remove('active'));btn.classList.add('active');
  panel.style.display='block';
+ if(key==='bi'){
+  let ords=[];try{let d=await fetch('/api/shop/'+slug+'/orders').then(r=>r.json());ords=d.orders||d||[]}catch(e){}
+  if(!Array.isArray(ords))ords=[];
+  let sv=+views.innerText||0,pv=prods.reduce((a,p)=>a+(+p.views||0),0);
+  let sold=prods.reduce((a,p)=>a+(+p.sold||0),0);
+  let sales=prods.reduce((a,p)=>a+(+p.sold||0)*(+(p.discount_price||p.price)||0),0);
+  let conv=sv?((ords.length/sv)*100).toFixed(2):0;
+  let aov=ords.length?Math.round(sales/ords.length):0;
+  let avgPrice=prods.length?Math.round(prods.reduce((a,p)=>a+(+p.price||0),0)/prods.length):0;
+  let best=[...prods].sort((a,b)=>(b.sold||0)-(a.sold||0))[0];
+  let weak=[...prods].filter(p=>!(+p.sold)).sort((a,b)=>(a.views||0)-(b.views||0)).slice(0,5);
+  let restock=prods.filter(p=>{let s=stockOf(p);return s!==null&&s<=5&&(+p.sold||0)>0});
+  let forecast=Math.round(sales*1.1);
+  let score=Math.min(100,Math.round((prods.length>=20?25:prods.length)+(sold?25:0)+(ords.length?25:0)+(sv>1000?25:sv/40)));
+  let recs=[];
+  if(pv<sv*0.01)recs.push('👁️ Many shop views but few product views: improve product photos/titles.');
+  if(weak.length)recs.push('🐌 '+weak.length+' products with 0 sales: discount them or post reels for them.');
+  if(restock.length)recs.push('📦 Restock fast-selling low-stock products before they finish.');
+  if(!prods.some(p=>p.discount_price))recs.push('🔥 No discounts running: create a promotion to increase orders.');
+  if(conv<1)recs.push('🎯 Conversion below 1%: add clear prices, WhatsApp reply fast, offer delivery info.');
+  if(!recs.length)recs.push('✅ Shop performing well: keep posting products and reels.');
+  window.biCSV=function(){
+   let csv=`Business Health Score,${score}\nShop Views,${sv}\nProduct Views,${pv}\nOrders,${ords.length}\nConversion %,${conv}\nSales UGX,${sales}\nAvg Order Value,${aov}\nForecast UGX,${forecast}\nBest Product,"${best?best.name:''}"`;
+   let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='bi-report.csv';a.click();
+  };
+  panel.innerHTML=`
+  <h2 style="margin:0;color:#7c3aed">🧠 Intelligence & Reporting</h2>
+  <p>Smart insights to grow your business.</p>
+  <div class="dcards">
+   <div class="dcard">❤️ Business Health Score<b>${score}/100</b><div class="bar"><i style="width:${score}%"></i></div></div>
+   <div class="dcard">🎯 Conversion Rate<b>${conv}%</b><small>${ords.length} orders / ${sv} shop views</small></div>
+   <div class="dcard">🧾 Average Order Value<b>UGX ${aov.toLocaleString()}</b></div>
+   <div class="dcard">🔮 Sales Forecast<b>UGX ${forecast.toLocaleString()}</b><small>estimated next period (+10%)</small></div>
+   <div class="dcard">🏷️ Average Product Price<b>UGX ${avgPrice.toLocaleString()}</b></div>
+   <div class="dcard">🏆 Best Product<b style="font-size:16px">${best?esc(best.name):'—'}</b><small>${best?best.sold||0:0} sold</small></div>
+  </div>
+  <div class="dsec"><h3>💡 Smart Recommendations</h3>${recs.map(r=>`<p>• ${r}</p>`).join('')}</div>
+  <div class="warn"><h3>🐌 Dead Stock Alert (0 sales)</h3>${weak.length?weak.map(p=>`<p>• ${esc(p.name)} - 👁️ ${p.views||0} views, 0 sold</p>`).join(''):'✅ None'}</div>
+  <div class="warn"><h3>📦 Restock Alert</h3>${restock.length?restock.map(p=>`<p>• ${esc(p.name)} - ${stockOf(p)} left, ${p.sold} sold</p>`).join(''):'✅ None'}</div>
+  <button onclick="biCSV()">⬇️ Download BI Report</button>
+  <button onclick="panel.style.display='none'">✖ Close</button>`;
+  panel.scrollIntoView({behavior:'smooth'});return;
+ }
  if(key==='analytics'){
   let ords=[],enq=[];try{let d=await fetch('/api/shop/'+slug+'/orders').then(r=>r.json());ords=d.orders||d||[]}catch(e){}
   try{let d=await fetch('/api/shop/'+slug+'/enquiries').then(r=>r.json());enq=d.enquiries||d||[]}catch(e){}
