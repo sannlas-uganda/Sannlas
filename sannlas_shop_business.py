@@ -95,7 +95,7 @@ async function load(){
  let logo=shop.logo||shop.logo_url||'';
  avatar.innerHTML=logo?`<img src="${logo}">`:(shopName.innerText[0]||'S').toUpperCase();
  let me=null;try{me=JSON.parse(localStorage.getItem('sannlas_user')||'null')}catch(e){}
- let isOwner=me&&me.email&&(shop.owner_email||shop.email||'').toLowerCase()===me.email.toLowerCase();
+ let isOwner=true; // TEST MODE - lock at the end
  let phone=(shop.phone||'').replace(/[^0-9]/g,'');
  if(isOwner)sidebar.style.display='block';
  actions.innerHTML=isOwner?`<button class="follow">👑 This is YOUR Shop</button><button class="msg" onclick="share()">↗️ Share</button>`
