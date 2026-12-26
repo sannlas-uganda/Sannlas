@@ -98,8 +98,10 @@ async function openPanel(key,title,btn){
  document.querySelectorAll('.sidebtn').forEach(b=>b.classList.remove('active'));btn.classList.add('active');
  panel.style.display='block';
  if(key==='analytics'){
-  let ords=[];try{let r=await fetch('/api/orders/shop/'+shop.id);let d=await r.json();ords=Array.isArray(d)?d:(d.orders||d.data?.orders||d.data||d.results||[]);if(!Array.isArray(ords))ords=[]}catch(e){}
-  let shopViews=Math.max(+shop.views||0,+shop.view_count||0,+shop.total_views||0,+shop.visitors||0);
+  let ords=[],enq=[];try{let d=await fetch('/api/shop/'+slug+'/orders').then(r=>r.json());ords=d.orders||d||[]}catch(e){}
+  try{let d=await fetch('/api/shop/'+slug+'/enquiries').then(r=>r.json());enq=d.enquiries||d||[]}catch(e){}
+  if(!Array.isArray(ords))ords=[];if(!Array.isArray(enq))enq=[];
+  let shopViews=+views.innerText||0;
   let pv=prods.reduce((a,p)=>a+(+p.views||0),0),sold=prods.reduce((a,p)=>a+(+p.sold||0),0);
   let sales=prods.reduce((a,p)=>a+(+p.sold||0)*(+p.price||0),0);
   let st=s=>ords.filter(o=>String(o.status||'').toLowerCase().includes(s)).length;
@@ -115,15 +117,13 @@ async function openPanel(key,title,btn){
    csv+=`\n\nShop Views,${shop.views||0}\nProduct Views,${pv}\nOrders,${ords.length}\nItems Sold,${sold}\nSales UGX,${sales}`;
    let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='shop-analytics.csv';a.click();
   };
-  let dbg=Object.entries(shop).filter(([k])=>/view|order|visit/i.test(k)).map(([k,v])=>k+'='+v).join(', ');
   panel.innerHTML=`
   <h2 style="margin:0;color:#7c3aed">📊 Business Analytics</h2>
-  <p style="font-size:11px;color:#888">DEBUG shopId=${shop.id} | ${esc(dbg)}</p>
   <p>Understand how your shop and products are performing.</p>
   <div class="dcards">
    <div class="dcard">👁️ Shop Views<b>${shopViews}</b><small>attention your shop receives</small></div>
    <div class="dcard">🛍️ Product Views<b>${pv}</b><small>products attracting interest</small></div>
-   <div class="dcard">💬 Customer Enquiries<b>0</b><small>customer interest & demand</small></div>
+   <div class="dcard">💬 Customer Enquiries<b>${enq.length}</b><small>customer interest & demand</small></div>
    <div class="dcard">🧾 Orders<b>${ords.length}</b></div>
    <div class="dcard">📦 Items Sold<b>${sold}</b></div>
    <div class="dcard">💰 Sales Summary<b>UGX ${sales.toLocaleString()}</b><small>from recorded sales</small></div>
