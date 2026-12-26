@@ -99,18 +99,18 @@ async function openPanel(key,title,btn){
  panel.style.display='block';
  if(key==='reelsins'||key==='reels'||key==='reelsinsights'){
   let reels=[];
-  try{let d=await fetch('/api/shop/'+slug+'/reels').then(r=>r.json());reels=d.reels||d||[]}catch(e){}
-  if(!Array.isArray(reels)||!reels.length){
-   try{let d=await fetch('/api/reels?shop='+slug).then(r=>r.json());reels=d.reels||d||[]}catch(e){}
-  }
+  try{let d=await fetch('/api/sannlas/reels/user/'+slug).then(r=>r.json());reels=d.reels||d||[]}catch(e){}
   if(!Array.isArray(reels))reels=[];
   let linked=reels.map(r=>({
-   title:r.title||r.caption||r.product_name||'Product Reel',
-   product:r.product_name||r.product||r.linked_product||'Linked product',
-   views:Number(r.views||r.view_count||0),
-   clicks:Number(r.product_clicks||r.clicks||0),
-   visits:Number(r.product_visits||r.visits||r.page_visits||0),
-   source:r.campaign||r.source||r.traffic_source||'SANNLAS Reels'
+   title:(r.caption||'Product Reel').slice(0,80),
+   product:r.product_id?('Product #'+r.product_id):'No product linked',
+   views:Number(r.views||0),
+   clicks:Number(r.clicks||0)+Number(r.buy_clicks||0),
+   visits:Number(r.buy_clicks||0),
+   likes:Number(r.likes||0),shares:Number(r.shares||0),
+   saves:Number(r.saves||0),comments:Number(r.comments_count||0),
+   status:r.status||'published',
+   source:'SANNLAS Reels'+(r.category?' • '+r.category:'')
   }));
   if(!linked.length){
    linked=(window._prods||[]).map(p=>({
@@ -135,7 +135,8 @@ async function openPanel(key,title,btn){
   <div class="dsec"><h3>🎥 Individual Reel Performance & Reel-to-Product Tracking</h3>
   ${linked.length?linked.map(r=>`<p><b>${esc(r.title)}</b><br>
   <small>🛍️ Linked: ${esc(r.product)}<br>
-  👁️ Views: ${r.views.toLocaleString()} • 🖱️ Product clicks: ${r.clicks} • Visits: ${r.visits}<br>
+  👁️ Views: ${r.views.toLocaleString()} • 🖱️ Product clicks: ${r.clicks} • 🛒 Buy clicks: ${r.visits}<br>
+  ❤️ ${r.likes||0} • 💬 ${r.comments||0} • 🔁 ${r.shares||0} shares • 🔖 ${r.saves||0} saves • Status: ${esc(r.status||'')}<br>
   📍 Campaign/Source: ${esc(r.source)}</small></p>`).join(''):'No linked reels yet. Upload a Reel explaining a product, customer clicks Buy Now, interaction is recorded here.'}
   </div>
   <div class="dsec"><h3>📍 Campaign & Source Tracking</h3>
