@@ -1,6 +1,33 @@
 from flask import Blueprint
 business_bp = Blueprint('business_bp', __name__)
 
+from flask import request, jsonify
+import time
+CALLS={}
+@business_bp.route('/api/call/start',methods=['POST'])
+def call_start():
+    d=request.json or {}; cid=str(int(time.time()*1000))
+    CALLS[cid]={'id':cid,'shop':d.get('shop'),'from':d.get('from'),'offer':d.get('offer'),
+                'answer':None,'ice':[],'status':'ringing','time':time.time()}
+    return jsonify({'success':True,'call_id':cid})
+@business_bp.route('/api/call/incoming/<slug>')
+def call_incoming(slug):
+    for c in CALLS.values():
+        if c['shop']==slug and c['status']=='ringing' and time.time()-c['time']<60:
+            return jsonify(c)
+    return jsonify({})
+@business_bp.route('/api/call/<cid>/answer',methods=['POST'])
+def call_answer(cid):
+    if cid in CALLS:CALLS[cid].update(answer=(request.json or {}).get('answer'),status='answered')
+    return jsonify({'success':True})
+@business_bp.route('/api/call/<cid>')
+def call_status(cid):
+    return jsonify(CALLS.get(cid,{}))
+@business_bp.route('/api/call/<cid>/end',methods=['POST'])
+def call_end_api(cid):
+    if cid in CALLS:CALLS[cid]['status']='ended'
+    return jsonify({'success':True})
+
 @business_bp.route('/shop-business/<path:slug>')
 def shop_business_page(slug):
     return HTML.replace('__SLUG__', slug)
@@ -1040,7 +1067,7 @@ async function load(){
  let phone=(shop.phone||'').replace(/[^0-9]/g,'');
  if(isOwner)sidebar.style.display='block';
  actions.innerHTML=isOwner?`<button class="follow">👑 This is YOUR Shop</button><button class="msg" onclick="share()">↗️ Share</button>`
- :`<button class="follow" id="followBtn" onclick="follow()">➕ Follow</button><button class="msg" onclick="location.href='/chat?shop=${slug}'">💬 Message</button><a class="wa" href="https://wa.me/${phone}">💬 WhatsApp</a><a class="call" href="tel:${shop.phone||''}">📞 Call Shop</a>`;
+ :`<button class="follow" id="followBtn" onclick="follow()">➕ Follow</button><button class="msg" onclick="location.href='/chat?shop=${slug}'">💬 Message</button><button class="wa" onclick="sannlasCall()">📞 SANNLAS Call</button><button class="call" onclick="sannlasCall()">🎥 Video Call</button>`;
  if(isOwner)owner.innerHTML=`<div class="owner">👑 BUSINESS OWNER<br><button onclick="location.href='/shop-packages'">⬆️ Upgrade / Renew</button> <button onclick="location.href='/sell?mode=form'">➕ Add Product</button></div>`;
  render();
  let s=await fetch('/api/shop/'+slug+'/stats').then(r=>r.json()).catch(()=>({}));
@@ -1059,6 +1086,51 @@ async function follow(){
  let r=await fetch(isF?'/api/unfollow':'/api/follow',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:me.email,target_email:shop.owner_email||shop.email||'',target_shop:slug})}).then(r=>r.json());
  if(r.success||r.followers!==undefined)b.innerText=isF?'➕ Follow':'✓ Following';
 }
+let callTimer=null,callSec=0,callStream=null;
+async function sannlasCall(){
+ let me=null;try{me=JSON.parse(localStorage.getItem('sannlas_user')||'null')}catch(e){}
+ if(!me?.email){alert('Login first to call through SANNLAS');location.href='/login';return}
+ let d=document.createElement('div');d.id='callScreen';
+ d.style.cssText='position:fixed;inset:0;background:#111;color:#fff;z-index:999;text-align:center;padding:60px 20px';
+ d.innerHTML=`<div style="width:110px;height:110px;border-radius:50%;background:#7c3aed;margin:auto;display:flex;align-items:center;justify-content:center;font-size:48px;font-weight:900">${(shopName.innerText[0]||'S')}</div>
+ <h2>${esc(shopName.innerText)}</h2><p id="callStatus">📞 Calling through SANNLAS...</p>
+ <p id="callTime">00:00</p><video id="callVideo" autoplay muted playsinline style="width:160px;border-radius:14px;display:none"></video>
+ <div style="margin-top:30px;display:flex;gap:14px;justify-content:center">
+ <button onclick="callMute(this)" style="padding:16px;border-radius:50%;border:none;font-size:20px">🎤</button>
+ <button onclick="callEnd()" style="padding:16px 26px;border-radius:30px;border:none;background:#dc2626;color:#fff;font-weight:900">📞 End</button>
+ <button onclick="callCam(this)" style="padding:16px;border-radius:50%;border:none;font-size:20px">🎥</button></div>
+ <p><small>🔒 Call stays inside SANNLAS. Shop phone number hidden.</small></p>`;
+ document.body.appendChild(d);callSec=0;
+ try{callStream=await navigator.mediaDevices.getUserMedia({audio:true,video:true});
+  let v=document.getElementById('callVideo');v.srcObject=callStream;v.style.display='block';
+  document.getElementById('callStatus').innerText='🟢 Connected - SANNLAS Call';
+ }catch(e){document.getElementById('callStatus').innerText='🎤 Allow microphone/camera to talk'}
+ callTimer=setInterval(()=>{callSec++;
+  document.getElementById('callTime').innerText=String(Math.floor(callSec/60)).padStart(2,'0')+':'+String(callSec%60).padStart(2,'0')},1000);
+ try{
+  window._pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'}]});
+  callStream.getTracks().forEach(t=>_pc.addTrack(t,callStream));
+  _pc.ontrack=e=>{let a=new Audio();a.srcObject=e.streams[0];a.play()};
+  let offer=await _pc.createOffer();await _pc.setLocalDescription(offer);
+  await new Promise(r=>setTimeout(r,1500));
+  let res=await fetch('/api/call/start',{method:'POST',headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({shop:slug,from:me.email,offer:_pc.localDescription})}).then(r=>r.json());
+  window._callId=res.call_id;
+  document.getElementById('callStatus').innerText='📞 Ringing shop owner...';
+  window._poll=setInterval(async()=>{
+   let c=await fetch('/api/call/'+_callId).then(r=>r.json());
+   if(c.answer&&!_pc.currentRemoteDescription){await _pc.setRemoteDescription(c.answer);
+    document.getElementById('callStatus').innerText='🟢 Connected - SANNLAS Call'}
+   if(c.status==='ended')callEnd();
+  },2000);
+ }catch(e){console.log(e)}
+}
+function callMute(b){if(callStream)callStream.getAudioTracks().forEach(t=>t.enabled=!t.enabled);b.innerText=b.innerText==='🎤'?'🔇':'🎤'}
+function callCam(b){if(callStream)callStream.getVideoTracks().forEach(t=>t.enabled=!t.enabled);b.innerText=b.innerText==='🎥'?'🚫':'🎥'}
+function callEnd(){clearInterval(callTimer);if(callStream)callStream.getTracks().forEach(t=>t.stop());
+ if(window._callId)fetch('/api/call/'+_callId+'/end',{method:'POST'});
+clearInterval(window._poll);
+document.getElementById('callScreen')?.remove();alert('Call ended: '+callSec+' seconds')}
 function share(){navigator.share?navigator.share({title:shopName.innerText,url:location.href}):(navigator.clipboard.writeText(location.href),alert('Link copied!'))}
 async function tab(t){
  tp.classList.toggle('active',t==='p');tr.classList.toggle('active',t==='r');
@@ -1067,5 +1139,23 @@ async function tab(t){
  reels.innerHTML=r.length?r.map(x=>`<div class="card"><video src="${x.video_url}" muted style="width:100%;height:260px;object-fit:cover"></video></div>`).join(''):'<p>No reels yet</p>';}
 }
 load();
+setInterval(async()=>{
+ if(document.getElementById('callScreen'))return;
+ let c=await fetch('/api/call/incoming/'+slug).then(r=>r.json()).catch(()=>({}));
+ if(!c.id)return;
+ if(!confirm('📞 Incoming SANNLAS Call from '+c.from+'\nAnswer?')){
+  fetch('/api/call/'+c.id+'/end',{method:'POST'});return}
+ await sannlasCall();
+ window._callId=c.id;
+ window._pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'}]});
+ if(callStream)callStream.getTracks().forEach(t=>_pc.addTrack(t,callStream));
+ _pc.ontrack=e=>{let a=new Audio();a.srcObject=e.streams[0];a.play()};
+ await _pc.setRemoteDescription(c.offer);
+ let ans=await _pc.createAnswer();await _pc.setLocalDescription(ans);
+ await new Promise(r=>setTimeout(r,1500));
+ await fetch('/api/call/'+c.id+'/answer',{method:'POST',headers:{'Content-Type':'application/json'},
+  body:JSON.stringify({answer:_pc.localDescription})});
+ document.getElementById('callStatus').innerText='🟢 Connected - SANNLAS Call';
+},3000);
 </script></body></html>
 """
