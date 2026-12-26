@@ -97,6 +97,62 @@ function stockOf(p){let v=p.stock??p.quantity??p.inventory??p.qty;return v===und
 async function openPanel(key,title,btn){
  document.querySelectorAll('.sidebtn').forEach(b=>b.classList.remove('active'));btn.classList.add('active');
  panel.style.display='block';
+ if(key==='crm'){
+  let ords=[],enq=[];
+  try{let d=await fetch('/api/shop/'+slug+'/orders').then(r=>r.json());ords=d.orders||d||[]}catch(e){}
+  try{let d=await fetch('/api/shop/'+slug+'/enquiries').then(r=>r.json());enq=d.enquiries||d||[]}catch(e){}
+  if(!Array.isArray(ords))ords=[];if(!Array.isArray(enq))enq=[];
+  let notes=JSON.parse(localStorage.getItem('crm_notes_'+slug)||'{}');
+  let consent=JSON.parse(localStorage.getItem('crm_consent_'+slug)||'{}');
+  let groups={};
+  ords.forEach(o=>{
+   let name=o.buyer_name||o.customer_name||o.buyer||o.customer||o.name&&o.product_name?o.buyer_name||o.customer_name||'Guest Customer':'Guest Customer';
+   let contact=o.buyer_email||o.customer_email||o.email||o.buyer_phone||o.phone||'Contact not shared by backend yet';
+   let key=name+'|'+contact;
+   if(!groups[key])groups[key]={name,contact,orders:[],total:0};
+   groups[key].orders.push(o);groups[key].total+=Number(o.amount||o.total||o.price||0);
+  });
+  let custs=Object.values(groups);
+  window.crmNote=function(k){
+   let n=prompt('Private follow-up note:',notes[k]||'');if(n===null)return;
+   notes[k]=n;localStorage.setItem('crm_notes_'+slug,JSON.stringify(notes));
+   openPanel('crm','',document.querySelector('.sidebtn.active'));
+  };
+  window.crmConsent=function(k,v){consent[k]=v;localStorage.setItem('crm_consent_'+slug,JSON.stringify(consent))};
+  window.crmFilter=function(f){
+   document.querySelectorAll('.crmcust').forEach(el=>{
+    el.style.display=(f==='all'||el.dataset.type===f)?'block':'none'});
+  };
+  panel.innerHTML=`
+  <h2 style="margin:0;color:#7c3aed">👥 Customer Management (CRM)</h2>
+  <p>Understand customers from legitimate orders & enquiries, maintain better relationships.</p>
+  <div class="dcards">
+   <div class="dcard">👥 Customer Records<b>${custs.length}</b></div>
+   <div class="dcard">🆕 First-Time Customers<b>${custs.filter(c=>c.orders.length===1).length}</b></div>
+   <div class="dcard">🔁 Repeat Customers<b>${custs.filter(c=>c.orders.length>1).length}</b></div>
+   <div class="dcard">💬 Enquiries<b>${enq.length}</b></div>
+  </div>
+  <button onclick="crmFilter('all')">All Customers</button>
+  <button onclick="crmFilter('first')">🆕 First-Time Group</button>
+  <button onclick="crmFilter('repeat')">🔁 Repeat Group</button>
+  <div class="dsec"><h3>👤 Customer Profiles & Purchase History</h3>
+  ${custs.length?custs.map(c=>{let k=c.name+'|'+c.contact;let dates=c.orders.map(o=>o.created_at||o.date||'').filter(Boolean).sort();
+   return `<div class="crmcust" data-type="${c.orders.length>1?'repeat':'first'}" style="border-bottom:1px solid #ede9fe;padding:10px 0">
+   <b>${esc(c.name)}</b> ${c.orders.length>1?'🔁 Repeat Customer':'🆕 First-Time'}<br>
+   <small>📞 ${esc(c.contact)}<br>
+   Purchases: <b>${c.orders.length}</b> • Total spent: <b>UGX ${c.total.toLocaleString()}</b><br>
+   First purchase: ${esc(dates[0]||'—')} • Most recent: ${esc(dates[dates.length-1]||'—')}</small>
+   ${c.orders.map(o=>`<p style="margin:4px 0">• ${esc(o.product_name||o.title||'Order')} - UGX ${Number(o.amount||o.total||o.price||0).toLocaleString()} - ${esc(o.status||'')}</p>`).join('')}
+   <p>📝 Follow-up note: <i>${esc(notes[k]||'No note yet')}</i>
+   <button onclick="crmNote('${k.replace(/'/g,'')}')">✏️ Note</button></p>
+   <label><input type="checkbox" ${consent[k]?'checked':''} onchange="crmConsent('${k.replace(/'/g,'')}',this.checked)">
+   ✅ Marketing consent given</label>
+   <br><small>Only market to customers with consent. Protects customer privacy.</small>
+   </div>`}).join(''):'No customer orders yet.'}
+  </div>
+  <button onclick="panel.style.display='none'">✖ Close</button>`;
+  panel.scrollIntoView({behavior:'smooth'});return;
+ }
  if(key==='promotions'){
   let coupons=JSON.parse(localStorage.getItem('coupons_'+slug)||'[]');
   window.cpCreate=function(){
