@@ -115,8 +115,10 @@ async function openPanel(key,title,btn){
    csv+=`\n\nShop Views,${shop.views||0}\nProduct Views,${pv}\nOrders,${ords.length}\nItems Sold,${sold}\nSales UGX,${sales}`;
    let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='shop-analytics.csv';a.click();
   };
+  let dbg=Object.entries(shop).filter(([k])=>/view|order|visit/i.test(k)).map(([k,v])=>k+'='+v).join(', ');
   panel.innerHTML=`
   <h2 style="margin:0;color:#7c3aed">📊 Business Analytics</h2>
+  <p style="font-size:11px;color:#888">DEBUG shopId=${shop.id} | ${esc(dbg)}</p>
   <p>Understand how your shop and products are performing.</p>
   <div class="dcards">
    <div class="dcard">👁️ Shop Views<b>${shopViews}</b><small>attention your shop receives</small></div>
