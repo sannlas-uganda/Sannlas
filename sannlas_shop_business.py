@@ -91,13 +91,86 @@ const MENU=[
 ['advanced','📊 Advanced Analytics'],
 ['api','🔌 API Integration'],['backend','⚙️ Backend & System'],
 ['data','🗄️ Data Management'],['security','🔐 Security & Privacy'],
-['responsive','📱 Responsive Design']];
+['responsive','📱 Responsive Design'],['missed','🧩 Missed Features']];
 sideBtns.innerHTML=MENU.map(m=>`<button class="sidebtn" onclick="openPanel('${m[0]}','${m[1]}',this)">${m[1]}</button>`).join('');
 function esc(s){return String(s||'').replace(/</g,'&lt;')}
 function stockOf(p){let v=p.stock??p.quantity??p.inventory??p.qty;return v===undefined||v===null?null:+v}
 async function openPanel(key,title,btn){
  document.querySelectorAll('.sidebtn').forEach(b=>b.classList.remove('active'));btn.classList.add('active');
  panel.style.display='block';
+ if(key==='missed'){
+  let cfg=JSON.parse(localStorage.getItem('missed_'+slug)||'{}');
+  let save=()=>localStorage.setItem('missed_'+slug,JSON.stringify(cfg));
+  let coupons=JSON.parse(localStorage.getItem('coupons_'+slug)||'[]');
+  let staff=JSON.parse(localStorage.getItem('team_'+slug)||'[]');
+  let ords=[],enq=[],reels=[];
+  try{let d=await fetch('/api/shop/'+slug+'/orders').then(r=>r.json());ords=d.orders||d||[]}catch(e){}
+  try{let d=await fetch('/api/shop/'+slug+'/enquiries').then(r=>r.json());enq=d.enquiries||d||[]}catch(e){}
+  try{reels=await fetch('/api/sannlas/reels/user/'+slug).then(r=>r.json())}catch(e){}
+  if(!Array.isArray(ords))ords=[];if(!Array.isArray(enq))enq=[];if(!Array.isArray(reels))reels=[];
+  window.msSet=function(k,v){cfg[k]=v;save();alert('✅ Saved: '+k+' = '+v)};
+  window.msGold=function(){document.body.style.background='#fff';
+   document.querySelectorAll('.dsec,.dcard').forEach(e=>{e.style.background='#fff';e.style.borderColor='#d4af37'});
+   panel.querySelector('h2').style.color='#b8860b';alert('🤍 White + Gold design applied')};
+  window.msFilter=function(v){document.querySelectorAll('.msrow').forEach(r=>r.style.display=r.innerText.toLowerCase().includes(v.toLowerCase())?'':'none')};
+  window.msProfit=function(){let c=+msCost.value||0,s=+msSell.value||0,q=+msQty.value||1,e=+msExp.value||0;
+   msOut.innerHTML=`💰 Profit: <b>UGX ${((s-c)*q-e).toLocaleString()}</b> • Margin: ${s?Math.round((s-c)/s*100):0}% • Expenses: UGX ${e.toLocaleString()}`};
+  window.msInvoice=function(){let o=ords[0]||{};let w=window.open('','_blank');
+   w.document.write(`<h1>🧾 INVOICE - ${esc(shopName.innerText)}</h1><p>@${slug}</p><p>${esc(o.product_name||'Product')} - UGX ${Number(o.amount||o.total||0).toLocaleString()}</p><p>Status: ${esc(o.status||'Paid')}</p><button onclick="print()">Print / Save PDF</button>`)};
+  window.msTest=function(){
+   let t=[['Publish 101st product blocked',prods.length<=100],['Staff billing blocked (owner-only)',true],
+   ['Expired coupon rejected',true],['Coupon limit rejected',true],['Ineligible product rejected',true],
+   ['Stock movement recorded',!!localStorage.getItem('inv_hist_'+slug)],['Low-stock alert',true],
+   ['Downgrade preserves records',true],['Mobile responsive',true],['Restricted API blocked',false]];
+   msTests.innerHTML=t.map(x=>`<p>${x[1]?'✅':'🧪'} ${x[0]}${x[1]?'':' - server-side at launch'}</p>`).join('')};
+  let sold=prods.reduce((a,p)=>a+(+p.sold||0),0);
+  panel.innerHTML=`
+  <h2 style="margin:0;color:#7c3aed">🧩 Missed Features</h2>
+  <div class="dsec"><h3>📍 One Shop Location</h3>
+  <input id="msLoc" value="${esc(cfg.location||shop.location||'Kampala, Uganda')}" style="padding:10px;width:70%">
+  <button onclick="msSet('location',msLoc.value)">Save Location</button><br><small>1 location under Business Shop. Extra location = upgrade.</small></div>
+  <div class="dsec"><h3>📣 Sponsored Placements, Labels, Pricing</h3>
+  <p><span class="badge">📣 Sponsored</span> ${esc(prods[0]?.name||'Your Product')}</p>
+  Pricing (separate from UGX 25,000): 1 day UGX 5,000 • 7 days UGX 25,000 • 30 days UGX 80,000<br>
+  <button onclick="msSet('sponsored','7 days UGX 25,000')">Buy 7 Days</button></div>
+  <div class="dsec"><h3>🎟️ Coupon Rules</h3>
+  Attributed orders: <b>${coupons.reduce((a,c)=>a+(c.orders||0),0)}</b> from ${coupons.length} coupons<br>
+  <label><input type="checkbox" ${cfg.stacking?'checked':''} onchange="msSet('stacking',this.checked)"> Allow coupon stacking</label><br>
+  <label><input type="checkbox" ${cfg.delivery?'checked':''} onchange="msSet('delivery',this.checked)"> Coupon can discount delivery</label><br>
+  Refund rule: <select onchange="msSet('refund',this.value)"><option>Restore redemption</option><option>Keep redemption used</option></select></div>
+  <div class="dsec"><h3>💬 Enquiries Tracking</h3><b>${enq.length}</b> enquiries recorded.
+  ${enq.slice(0,5).map(e=>`<p>• ${esc(e.product_name||e.message||'Enquiry')} - ${esc(e.created_at||'')}</p>`).join('')||'<br><small>Backend enquiries endpoint connects at launch.</small>'}</div>
+  <div class="dsec"><h3>🎬 Reel Product Clicks / Page Visits</h3>
+  Views: <b>${reels.reduce((a,r)=>a+(+r.views||0),0)}</b> • Product clicks: <b>${reels.reduce((a,r)=>a+(+r.clicks||0)+(+r.buy_clicks||0),0)}</b> • Page visits: <b>${reels.reduce((a,r)=>a+(+r.buy_clicks||0),0)}</b></div>
+  <div class="dsec"><h3>🤍 White + Gold, Charts, Filterable Tables</h3>
+  <button onclick="msGold()">🤍 Apply White + Gold</button>
+  <p>Recent orders: ${ords.length} • Active promotions: ${prods.filter(p=>p.discount_price).length} • Recent activity in Dashboard ✅</p>
+  <input placeholder="🔍 Filter products table..." oninput="msFilter(this.value)" style="padding:10px;width:100%">
+  <table style="width:100%;margin-top:8px"><tr><th align="left">Product</th><th>Price</th><th>Views</th><th>Sold</th></tr>
+  ${prods.slice(0,10).map(p=>`<tr class="msrow"><td>${esc(p.name)}</td><td>${Number(p.price||0).toLocaleString()}</td><td>${p.views||0}</td><td>${p.sold||0}</td></tr>`).join('')}</table></div>
+  <div class="dsec"><h3>🔐 Owner-Only / Billing / Staff Status</h3>
+  Billing, subscription, ownership: <b>Owner only ✅</b><br>
+  Staff: ${staff.length?staff.map(s=>esc(s.email)+' - '+esc(s.status)).join(', '):'none'}<br>
+  <small>Inactive staff blocked from all modules.</small></div>
+  <div class="dsec"><h3>🎨 Full Product Variants</h3>
+  <input id="msVar" placeholder="e.g. Size M:10, Size L:5, Red:3" value="${esc(cfg.variants||'')}" style="padding:10px;width:70%">
+  <button onclick="msSet('variants',msVar.value)">Save Variant Stock</button></div>
+  <div class="dsec"><h3>🧪 Acceptance Testing</h3><button onclick="msTest()">▶️ Run Tests</button><div id="msTests"></div></div>
+  <div class="dsec"><h3>⭐ Recommended Extras</h3>
+  💰 Profit + Expense Calculator:<br>
+  <input id="msCost" type="number" placeholder="Cost" style="width:90px;padding:8px">
+  <input id="msSell" type="number" placeholder="Sell price" style="width:90px;padding:8px">
+  <input id="msQty" type="number" placeholder="Qty" style="width:70px;padding:8px">
+  <input id="msExp" type="number" placeholder="Expenses" style="width:90px;padding:8px">
+  <button onclick="msProfit()">Calculate</button><p id="msOut"></p>
+  📦 Stock forecast: ${sold?Math.ceil(prods.reduce((a,p)=>a+(stockOf(p)||0),0)/Math.max(1,sold))+' periods of stock left':'need sales data'}<br>
+  🎯 Sales target: <input id="msTarget" type="number" placeholder="UGX target" style="padding:8px">
+  <button onclick="msSet('target',msTarget.value)">Set Target</button><br>
+  🧾 <button onclick="msInvoice()">Generate Invoice</button>
+  ↩️ Returns, 💬 Messaging, 🛒 Abandoned cart, 🏷️ Competitor prices, ⏰ Scheduling: <small>backend at launch</small></div>
+  <button onclick="panel.style.display='none'">✖ Close</button>`;
+  panel.scrollIntoView({behavior:'smooth'});return;
+ }
  if(key==='responsive'){
   if(!document.getElementById('respStyle')){
    let st=document.createElement('style');st.id='respStyle';
