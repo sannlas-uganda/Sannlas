@@ -43,6 +43,20 @@ HTML = r"""
 .card{background:#fff;border:1px solid #ddd6fe;border-radius:14px;overflow:hidden}.card img{width:100%;height:170px;object-fit:cover}
 .body{padding:10px}.body h4{margin:0 0 6px;height:34px;overflow:hidden}.price{color:#7c3aed;font-weight:900}
 .view{display:block;background:#7c3aed;color:#fff;text-align:center;padding:9px;border-radius:9px;text-decoration:none;font-weight:900;margin-top:8px}
+.dcards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0}
+.dcard{background:#faf5ff;border:2px solid #ddd6fe;border-radius:12px;padding:14px}
+.dcard b{font-size:23px;color:#7c3aed;display:block}
+.dsec{background:#faf5ff;border:1px solid #ede9fe;border-radius:12px;padding:14px;margin:10px 0}
+.bar{height:14px;background:#ede9fe;border-radius:8px;overflow:hidden;margin:4px 0 10px}
+.bar i{display:block;height:100%;background:#7c3aed}
+.warn{background:#fff7ed;border:2px solid #fb923c;border-radius:12px;padding:12px;margin:10px 0}
+.dcards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0}
+.dcard{background:#faf5ff;border:2px solid #ddd6fe;border-radius:12px;padding:14px}
+.dcard b{font-size:23px;color:#7c3aed;display:block}
+.dsec{background:#faf5ff;border:1px solid #ede9fe;border-radius:12px;padding:14px;margin:10px 0}
+.bar{height:14px;background:#ede9fe;border-radius:8px;overflow:hidden;margin:4px 0 10px}
+.bar i{display:block;height:100%;background:#7c3aed}
+.warn{background:#fff7ed;border:2px solid #fb923c;border-radius:12px;padding:12px;margin:10px 0}
 </style></head><body>
 <div class="top"><a href="/all-shops">← Shops</a><b>SANNLAS</b><span>🛒</span></div>
 <div class="banner"><h1>SANNLAS</h1><div class="sub">BUSINESS SHOP</div><p>Grow Faster. Sell Smarter.</p>
@@ -78,10 +92,46 @@ const MENU=[
 ['data','🗄️ Data Management'],['security','🔐 Security & Privacy'],
 ['responsive','📱 Responsive Design']];
 sideBtns.innerHTML=MENU.map(m=>`<button class="sidebtn" onclick="openPanel('${m[0]}','${m[1]}',this)">${m[1]}</button>`).join('');
-function openPanel(key,title,btn){
+function esc(s){return String(s||'').replace(/</g,'&lt;')}
+function stockOf(p){let v=p.stock??p.quantity??p.inventory??p.qty;return v===undefined||v===null?null:+v}
+async function openPanel(key,title,btn){
  document.querySelectorAll('.sidebtn').forEach(b=>b.classList.remove('active'));btn.classList.add('active');
  panel.style.display='block';
- panel.innerHTML=`<h2 style="margin:0;color:#7c3aed">${title}</h2><p>Coming next Boss. We build this panel step by step.</p><button onclick="panel.style.display='none'">✖ Close</button>`;
+ if(key!=='dashboard'){
+  panel.innerHTML=`<h2 style="margin:0;color:#7c3aed">${title}</h2><p>Coming next Boss.</p><button onclick="panel.style.display='none'">✖ Close</button>`;
+  panel.scrollIntoView({behavior:'smooth'});return;
+ }
+ panel.innerHTML='<h2 style="color:#7c3aed">📊 Business Dashboard</h2><p>⏳ Loading...</p>';
+ let orders=[],enquiries=[];
+ try{let r=await fetch('/api/shop/'+slug+'/orders').then(r=>r.json());orders=r.orders||r||[]}catch(e){}
+ try{let r=await fetch('/api/shop/'+slug+'/enquiries').then(r=>r.json());enquiries=r.enquiries||r||[]}catch(e){}
+ if(!Array.isArray(orders))orders=[]; if(!Array.isArray(enquiries))enquiries=[];
+ let sold=prods.reduce((a,p)=>a+(+p.sold||0),0);
+ let sales=prods.reduce((a,p)=>a+(+p.sold||0)*(+(p.discount_price||p.price)||0),0);
+ let pviews=prods.reduce((a,p)=>a+(+p.views||0),0);
+ let low=prods.filter(p=>{let s=stockOf(p);return s!==null&&s<=5});
+ let promos=prods.filter(p=>p.discount_price&&p.price&&+p.discount_price<+p.price);
+ let top=[...prods].sort((a,b)=>(b.views||0)-(a.views||0)).slice(0,5);
+ let maxV=Math.max(1,...top.map(p=>+p.views||0));
+ let recent=[...prods].sort((a,b)=>new Date(b.created_at||0)-new Date(a.created_at||0)).slice(0,5);
+ panel.innerHTML=`
+ <h2 style="margin:0;color:#7c3aed">📊 Business Dashboard</h2>
+ <div class="dsec"><h3>🏪 Shop Overview</h3><b>${esc(shopName.innerText)}</b> • @${clean(shop.shop_slug||shop.business_name)}<br>
+ 📍 ${esc(shop.location||'Kampala, Uganda')} • ${esc(shop.category||'Shop')}<br>🛍️ ${prods.length} products • 👥 ${followers.innerText} followers • ❤️ ${likes.innerText} likes</div>
+ <div class="dcards">
+  <div class="dcard">👀 Shop Views<b>${views.innerText}</b></div>
+  <div class="dcard">👁️ Product Views<b>${pviews}</b></div>
+  <div class="dcard">🧾 Total Orders<b>${orders.length||sold}</b></div>
+  <div class="dcard">💬 Total Enquiries<b>${enquiries.length}</b></div>
+ </div>
+ <div class="dsec"><h3>💰 Sales Summary</h3>Items sold: <b>${sold}</b><br>Estimated sales: <b style="color:#7c3aed">UGX ${sales.toLocaleString()}</b></div>
+ <div class="dsec"><h3>🧾 Recent Orders</h3>${orders.length?orders.slice(0,5).map(o=>`<p>• ${esc(o.product_name||o.name||'Order')} - UGX ${Number(o.amount||o.total||o.price||0).toLocaleString()} - ${esc(o.status||'')}</p>`).join(''):'<p>No orders data yet from backend.</p>'}</div>
+ <div class="dsec"><h3>🕒 Recent Activity</h3>${recent.length?recent.map(p=>`<p>• ${esc(p.name||p.title)} - 👁️ ${p.views||0} - 🛒 ${p.sold||0} sold</p>`).join(''):'<p>No activity yet.</p>'}</div>
+ <div class="dsec"><h3>📈 Performance Charts</h3><small>Top products by views</small>
+ ${top.map(p=>`<div>${esc(p.name||p.title)} (${p.views||0})</div><div class="bar"><i style="width:${Math.round((+p.views||0)/maxV*100)}%"></i></div>`).join('')||'<p>No data yet.</p>'}</div>
+ <div class="warn"><h3>⚠️ Low-Stock Notifications</h3>${low.length?low.map(p=>`<p>• ${esc(p.name||p.title)} - only ${stockOf(p)} left</p>`).join(''):'<p>✅ No low-stock products, or stock not set on products.</p>'}</div>
+ <div class="dsec"><h3>🔥 Active Promotions Overview</h3>${promos.length?promos.map(p=>`<p>• ${esc(p.name||p.title)}: <s>UGX ${Number(p.price).toLocaleString()}</s> <b>UGX ${Number(p.discount_price).toLocaleString()}</b></p>`).join(''):'<p>No active promotions yet.</p>'}</div>
+ <button onclick="panel.style.display='none'">✖ Close</button>`;
  panel.scrollIntoView({behavior:'smooth'});
 }
 function clean(s){return (s||'shop').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')}
