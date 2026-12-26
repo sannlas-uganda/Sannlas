@@ -97,6 +97,39 @@ function stockOf(p){let v=p.stock??p.quantity??p.inventory??p.qty;return v===und
 async function openPanel(key,title,btn){
  document.querySelectorAll('.sidebtn').forEach(b=>b.classList.remove('active'));btn.classList.add('active');
  panel.style.display='block';
+ if(key==='subscription'){
+  let status=shop.subscription_status||shop.plan_status||shop.status||'TEST MODE - Not verified';
+  let expiry=shop.subscription_expiry||shop.expiry_date||shop.expires_at||shop.plan_expiry||'Not set in database yet';
+  let plan=shop.package||shop.plan||shop.shop_package||'Business Shop (Test)';
+  let used=prods.length,limit=100,pct=Math.min(100,Math.round(used/limit*100));
+  panel.innerHTML=`
+  <h2 style="margin:0;color:#7c3aed">💳 Subscription Management</h2>
+  <p>This controls your Business Shop subscription and which features you can access.</p>
+  <div class="dcards">
+   <div class="dcard">💼 Current Plan<b>${esc(plan)}</b></div>
+   <div class="dcard">💰 Monthly Subscription<b>UGX 25,000</b><small>every month</small></div>
+   <div class="dcard">📌 Subscription Status<b>${esc(status)}</b></div>
+   <div class="dcard">📅 Subscription Expiry<b>${esc(expiry)}</b></div>
+  </div>
+  <div class="dsec"><h3>🛍️ 100-Product Limit</h3>
+  <b>${used} / ${limit}</b> active products used (${pct}%)
+  <div class="bar"><i style="width:${pct}%"></i></div>
+  ${pct>=80?'<p>⚠️ <b>Upgrade notification:</b> You are approaching your package limit.</p>':'<p>✅ You are within your product limit.</p>'}
+  </div>
+  <div class="dsec"><h3>📍 One Shop Location</h3>${esc(shop.location||'Kampala, Uganda')}<br><small>One business location under this package.</small></div>
+  <div class="dsec"><h3>🔓 Feature Unlocking</h3>Business features become available after payment verification.<br>
+  Current access: <b>${String(status).toLowerCase().includes('active')?'✅ Unlocked':'🧪 Test mode unlocked for building'}</b></div>
+  <div class="dsec"><h3>⬇️ Plan Downgrade</h3>
+  <p>Move to a lower package. <b>Product preservation:</b> your products are preserved when you downgrade, not deleted.</p>
+  <button onclick="location.href='/shop-packages'">⬆️ Renew / Upgrade</button>
+  <button onclick="location.href='/shop-packages'">⬇️ Downgrade Plan</button></div>
+  <div class="dsec"><h3>⚙️ How It Works</h3>
+    1. Seller selects Business Shop<br>2. Seller pays UGX 25,000<br>3. Payment is verified<br>
+    4. Business Shop features are activated<br>5. System enforces 100-product limit<br>
+    6. When subscription expires, expiry restrictions apply</div>
+  <button onclick="panel.style.display='none'">✖ Close</button>`;
+  panel.scrollIntoView({behavior:'smooth'});return;
+ }
  if(key!=='dashboard'){
   panel.innerHTML=`<h2 style="margin:0;color:#7c3aed">${title}</h2><p>Coming next Boss.</p><button onclick="panel.style.display='none'">✖ Close</button>`;
   panel.scrollIntoView({behavior:'smooth'});return;
