@@ -38,7 +38,7 @@ HTML = r"""
 <div class="top"><a href="/all-shops">← Shops</a><b>SANNLAS</b><span>🛒</span></div>
 <div class="banner"><h1>SANNLAS</h1><div class="sub">BUSINESS SHOP</div><p>Grow Faster. Sell Smarter.</p>
 <div class="profile"><div class="avatar" id="avatar">S</div><div>
-<div class="name" id="name">Loading...</div><span class="badge">💼 BUSINESS SHOP</span>
+<div class="name" id="shopName">Loading...</div><span class="badge">💼 BUSINESS SHOP</span>
 <div id="meta" style="margin-top:8px"></div>
 <div class="stats"><div><b id="following">0</b><span>Following</span></div><div><b id="followers">0</b><span>Followers</span></div><div><b id="likes">0</b><span>Likes</span></div><div><b id="views">0</b><span>Views</span></div></div>
 </div></div></div>
@@ -56,10 +56,10 @@ async function load(){
  let d=await fetch('/api/shop/'+slug).then(r=>r.json());
  if(!d.shop){loading.innerHTML='❌ Shop not found';return}
  shop=d.shop;prods=(d.products||[]).filter(p=>!p.is_hidden&&!p.hidden);loading.style.display='none';
- name.innerText=shop.business_name||shop.name||slug;
+ shopName.innerText=shop.business_name||shop.name||slug;
  meta.innerHTML='@'+clean(shop.shop_slug||shop.business_name)+' • '+(shop.category||'Shop')+'<br>📍 '+(shop.location||'Kampala, Uganda')+'<br>'+(shop.description||'');
  let logo=shop.logo||shop.logo_url||'';
- avatar.innerHTML=logo?`<img src="${logo}">`:(name.innerText[0]||'S').toUpperCase();
+ avatar.innerHTML=logo?`<img src="${logo}">`:(shopName.innerText[0]||'S').toUpperCase();
  let me=null;try{me=JSON.parse(localStorage.getItem('sannlas_user')||'null')}catch(e){}
  let isOwner=me&&me.email&&(shop.owner_email||shop.email||'').toLowerCase()===me.email.toLowerCase();
  let phone=(shop.phone||'').replace(/[^0-9]/g,'');
@@ -83,7 +83,7 @@ async function follow(){
  let r=await fetch(isF?'/api/unfollow':'/api/follow',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:me.email,target_email:shop.owner_email||shop.email||'',target_shop:slug})}).then(r=>r.json());
  if(r.success||r.followers!==undefined)b.innerText=isF?'➕ Follow':'✓ Following';
 }
-function share(){navigator.share?navigator.share({title:name.innerText,url:location.href}):(navigator.clipboard.writeText(location.href),alert('Link copied!'))}
+function share(){navigator.share?navigator.share({title:shopName.innerText,url:location.href}):(navigator.clipboard.writeText(location.href),alert('Link copied!'))}
 async function tab(t){
  tp.classList.toggle('active',t==='p');tr.classList.toggle('active',t==='r');
  grid.style.display=t==='p'?'grid':'none';reels.style.display=t==='r'?'grid':'none';
