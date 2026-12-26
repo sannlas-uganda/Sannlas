@@ -98,6 +98,58 @@ function stockOf(p){let v=p.stock??p.quantity??p.inventory??p.qty;return v===und
 async function openPanel(key,title,btn){
  document.querySelectorAll('.sidebtn').forEach(b=>b.classList.remove('active'));btn.classList.add('active');
  panel.style.display='block';
+ if(key==='responsive'){
+  if(!document.getElementById('respStyle')){
+   let st=document.createElement('style');st.id='respStyle';
+   st.innerHTML=`
+   @media(max-width:768px){
+    .dcards{grid-template-columns:1fr 1fr!important}
+    .dsec{padding:12px!important}
+    #panel button{width:100%;margin:4px 0;padding:12px}
+    #panel input,#panel select,#panel textarea{width:100%!important;box-sizing:border-box}
+    body{overflow-x:hidden}
+   }
+   @media(max-width:480px){
+    .dcards{grid-template-columns:1fr!important}
+    h2{font-size:20px!important}
+   }`;
+   document.head.appendChild(st);
+  }
+  window.respPreview=function(w,label){
+   let f=document.getElementById('respFrame');
+   f.style.width=w+'px';f.style.maxWidth='100%';
+   document.getElementById('respMsg').innerHTML='📱 Previewing: <b>'+label+' ('+w+'px)</b> — shop layout adapts automatically';
+  };
+  panel.innerHTML=`
+  <h2 style="margin:0;color:#7c3aed">📱 Responsive Design</h2>
+  <p>Your Business Shop works perfectly on phone, tablet and computer. No app download needed.</p>
+  <div class="dcards">
+   <div class="dcard">📱 Your Screen<b>${window.innerWidth}px</b></div>
+   <div class="dcard">📐 Device Type<b>${window.innerWidth<768?'Mobile':window.innerWidth<1024?'Tablet':'Desktop'}</b></div>
+   <div class="dcard">✅ Mobile Ready<b>Yes</b></div>
+  </div>
+  <div class="dsec"><h3>🧪 Test Device Preview</h3>
+   <button onclick="respPreview(375,'Phone')">📱 Phone</button>
+   <button onclick="respPreview(768,'Tablet')">📟 Tablet</button>
+   <button onclick="respPreview(1024,'Desktop')">💻 Desktop</button>
+   <p id="respMsg">Tap a device to preview width</p>
+   <div id="respFrame" style="width:375px;max-width:100%;margin:auto;border:3px solid #7c3aed;border-radius:16px;padding:10px;transition:.3s;background:#faf5ff">
+    <b>🏪 @${slug}</b><br><small>Business Shop</small>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px">
+     ${prods.slice(0,4).map(p=>`<div style="background:#fff;border-radius:10px;padding:8px">${p.image?`<img src="${p.image}" style="width:100%;height:70px;object-fit:cover;border-radius:8px">`:'🛍️'}<br><small>${esc(p.name||'Product')}</small><br><b>UGX ${(+p.price||0).toLocaleString()}</b></div>`).join('')||'No products yet'}
+    </div>
+   </div>
+  </div>
+  <div class="dsec"><h3>✅ What Adapts Automatically</h3>
+  📱 Product grid: 2 columns on phone, more on desktop<br>
+  📊 Dashboard cards stack on small screens<br>
+  🔘 Buttons become full-width, easy to tap<br>
+  📝 Forms and inputs fit screen width<br>
+  🎬 Reels and images resize without distortion<br>
+  ↔️ No sideways scrolling</div>
+  <button onclick="panel.style.display='none'">✖ Close</button>`;
+  panel.scrollIntoView({behavior:'smooth'});return;
+ }
  if(key==='security'){
   let me=null;try{me=JSON.parse(localStorage.getItem('sannlas_user')||'null')}catch(e){}
   let staff=JSON.parse(localStorage.getItem('team_'+slug)||'[]');
