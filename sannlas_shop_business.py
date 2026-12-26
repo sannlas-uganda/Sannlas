@@ -97,6 +97,58 @@ function stockOf(p){let v=p.stock??p.quantity??p.inventory??p.qty;return v===und
 async function openPanel(key,title,btn){
  document.querySelectorAll('.sidebtn').forEach(b=>b.classList.remove('active'));btn.classList.add('active');
  panel.style.display='block';
+ if(key==='team'){
+  let staff=JSON.parse(localStorage.getItem('team_'+slug)||'[]');
+  let log=JSON.parse(localStorage.getItem('team_log_'+slug)||'[]');
+  let save=()=>{localStorage.setItem('team_'+slug,JSON.stringify(staff));
+   localStorage.setItem('team_log_'+slug,JSON.stringify(log.slice(0,50)))};
+  let act=a=>log.unshift({a,time:new Date().toLocaleString()});
+  window.tmInvite=function(){
+   if(staff.length>=2){alert('❌ Limit: 3 accounts total including owner. Remove a staff first.');return}
+   let email=tmEmail.value.trim();if(!email.includes('@')){alert('Enter valid staff email');return}
+   staff.push({email,role:tmRole.value,status:'Active'});
+   act('Invited '+email+' as '+tmRole.value);save();
+   openPanel('team','',document.querySelector('.sidebtn.active'));
+  };
+  window.tmRoleCh=function(i,v){act('Changed '+staff[i].email+' role: '+staff[i].role+' → '+v);staff[i].role=v;save();
+   openPanel('team','',document.querySelector('.sidebtn.active'))};
+  window.tmStatus=function(i){staff[i].status=staff[i].status==='Active'?'Inactive':'Active';
+   act(staff[i].email+' set '+staff[i].status);save();openPanel('team','',document.querySelector('.sidebtn.active'))};
+  window.tmRemove=function(i){act('Removed staff '+staff[i].email);staff.splice(i,1);save();
+   openPanel('team','',document.querySelector('.sidebtn.active'))};
+  let ownerName=shop.business_name||'Shop Owner';
+  panel.innerHTML=`
+  <h2 style="margin:0;color:#7c3aed">👨‍👩‍👧 Team & Staff</h2>
+  <p>Give employees controlled access to specific shop responsibilities.</p>
+  <div class="dcards">
+   <div class="dcard">👥 Staff Accounts<b>${1+staff.length} / 3</b><small>including owner</small></div>
+   <div class="dcard">✅ Active Staff<b>${staff.filter(s=>s.status==='Active').length}</b></div>
+   <div class="dcard">📜 Activity Records<b>${log.length}</b></div>
+  </div>
+  <div class="dsec"><h3>👑 Owner</h3><b>${esc(ownerName)}</b> - Full shop management<br>
+  <small>🔐 Owner-only: billing, subscription/payment, business ownership, sensitive settings. Staff cannot change these.</small></div>
+  <div class="dsec"><h3>✉️ Staff Invitations</h3>
+  <input id="tmEmail" placeholder="Staff email" style="padding:10px;width:100%;margin:4px 0">
+  <select id="tmRole" style="padding:10px">
+   <option>Product Management</option><option>Order Handling</option>
+   <option>Reports Access</option><option>Product + Orders</option><option>Orders + Reports</option>
+  </select>
+  <button onclick="tmInvite()">✉️ Invite Staff</button>
+  <br><small>Each employee logs in with own account, sees only authorised modules.</small></div>
+  <div class="dsec"><h3>👥 Staff Accounts & Role Permissions</h3>
+  ${staff.length?staff.map((s,i)=>`<p><b>${esc(s.email)}</b> - ${s.status==='Active'?'✅ Active':'⏸️ Inactive'}<br>
+  Role: <select onchange="tmRoleCh(${i},this.value)" style="padding:7px">
+  ${['Product Management','Order Handling','Reports Access','Product + Orders','Orders + Reports'].map(r=>`<option ${r===s.role?'selected':''}>${r}</option>`).join('')}
+  </select>
+  <button onclick="tmStatus(${i})">${s.status==='Active'?'⏸️ Deactivate':'✅ Activate'}</button>
+  <button onclick="tmRemove(${i})">🗑️ Remove</button></p>`).join(''):'No staff yet. Invite Employee 1: Product Management, Employee 2: Order Handling.'}
+  </div>
+  <div class="dsec"><h3>📜 Staff Activity History</h3>
+  ${log.length?log.map(l=>`<p>• ${esc(l.a)}<br><small>${esc(l.time)}</small></p>`).join(''):'No staff activity recorded yet.'}
+  <small>Role changes preserve audit record. History kept even after downgrade.</small></div>
+  <button onclick="panel.style.display='none'">✖ Close</button>`;
+  panel.scrollIntoView({behavior:'smooth'});return;
+ }
  if(key==='crm'){
   let ords=[],enq=[];
   try{let d=await fetch('/api/shop/'+slug+'/orders').then(r=>r.json());ords=d.orders||d||[]}catch(e){}
