@@ -81,7 +81,7 @@ HTML = r"""
 .warn{background:#fff7ed;border:2px solid #fb923c;border-radius:12px;padding:12px;margin:10px 0}
 </style></head><body>
 <div class="top"><a href="/all-shops">← Shops</a><b>SANNLAS</b><span>🛒</span></div>
-<div class="banner"><h1>SANNLAS</h1><div class="sub">BUSINESS SHOP</div><p>Grow Faster. Sell Smarter.</p>
+<div class="banner">
 <div class="profile"><div class="avatar" id="avatar">S</div><div>
 <div class="name" id="shopName">Loading...</div><span class="badge">💼 BUSINESS SHOP</span>
 <div id="meta" style="margin-top:8px"></div>
