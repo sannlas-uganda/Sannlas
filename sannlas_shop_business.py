@@ -56,7 +56,7 @@ HTML = r"""
 .owner{max-width:1200px;margin:12px auto;background:#ede9fe;border:2px solid #7c3aed;border-radius:12px;padding:12px;text-align:center;font-weight:900}
 /* LAYOUT: sidebar left, products right */
 .layout{display:flex;align-items:flex-start;width:100%;max-width:none;margin:0}
-.sidebar{display:none;width:250px;flex-shrink:0;background:#fff;border:2px solid #ddd6fe;border-radius:14px;margin:16px 0 16px 12px;padding:10px;position:sticky;top:60px;max-height:85vh;overflow:auto}
+.sidebar{display:none;width:250px;flex-shrink:0;background:#fff;border:2px solid #ddd6fe;border-radius:14px;margin:16px 0 16px 12px;padding:10px;position:sticky;top:52px;height:calc(100vh - 62px);overflow-y:auto;align-self:flex-start;z-index:5}
 .sidebar h3{margin:6px;color:#7c3aed}
 .sidebtn{display:block;width:100%;text-align:left;padding:11px;margin:5px 0;border:1px solid #ede9fe;background:#faf5ff;border-radius:10px;font-weight:800;cursor:pointer}
 .sidebtn.active,.sidebtn:hover{background:#7c3aed;color:#fff}
