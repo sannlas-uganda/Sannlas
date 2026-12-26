@@ -97,6 +97,49 @@ function stockOf(p){let v=p.stock??p.quantity??p.inventory??p.qty;return v===und
 async function openPanel(key,title,btn){
  document.querySelectorAll('.sidebtn').forEach(b=>b.classList.remove('active'));btn.classList.add('active');
  panel.style.display='block';
+ if(key==='analytics'){
+  let ords=[];try{let r=await fetch('/api/orders/shop/'+shop.id);let d=await r.json();ords=Array.isArray(d)?d:(d.orders||d.data||[])}catch(e){}
+  let pv=prods.reduce((a,p)=>a+(+p.views||0),0),sold=prods.reduce((a,p)=>a+(+p.sold||0),0);
+  let sales=prods.reduce((a,p)=>a+(+p.sold||0)*(+p.price||0),0);
+  let st=s=>ords.filter(o=>String(o.status||'').toLowerCase().includes(s)).length;
+  let topV=[...prods].sort((a,b)=>(b.views||0)-(a.views||0)).slice(0,5);
+  let topO=[...prods].sort((a,b)=>(b.sold||0)-(a.sold||0)).slice(0,5);
+  window.anFilter=function(days,label){
+   let cut=Date.now()-days*86400000;
+   let f=ords.filter(o=>!o.created_at||new Date(o.created_at).getTime()>=cut);
+   document.getElementById('anPeriod').innerHTML=`<b>${label}:</b> ${f.length} orders in this period`;
+  };
+  window.anCSV=function(){
+   let csv='Product,Price,Views,Sold,Stock\n'+prods.map(p=>`"${(p.name||'').replace(/"/g,'')}",${p.price||0},${p.views||0},${p.sold||0},${p.stock??''}`).join('\n');
+   csv+=`\n\nShop Views,${shop.views||0}\nProduct Views,${pv}\nOrders,${ords.length}\nItems Sold,${sold}\nSales UGX,${sales}`;
+   let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='shop-analytics.csv';a.click();
+  };
+  panel.innerHTML=`
+  <h2 style="margin:0;color:#7c3aed">📊 Business Analytics</h2>
+  <p>Understand how your shop and products are performing.</p>
+  <div class="dcards">
+   <div class="dcard">👁️ Shop Views<b>${shop.views||0}</b><small>attention your shop receives</small></div>
+   <div class="dcard">🛍️ Product Views<b>${pv}</b><small>products attracting interest</small></div>
+   <div class="dcard">💬 Customer Enquiries<b>0</b><small>customer interest & demand</small></div>
+   <div class="dcard">🧾 Orders<b>${ords.length}</b></div>
+   <div class="dcard">📦 Items Sold<b>${sold}</b></div>
+   <div class="dcard">💰 Sales Summary<b>UGX ${sales.toLocaleString()}</b><small>from recorded sales</small></div>
+  </div>
+  <div class="dsec"><h3>🧾 Order Status Analysis</h3>
+  ⏳ Pending: <b>${st('pending')}</b> &nbsp; ✅ Paid/Delivered: <b>${st('paid')+st('delivered')+st('completed')}</b><br>
+  ❌ Cancelled: <b>${st('cancel')}</b> &nbsp; ↩️ Refunded: <b>${st('refund')}</b>
+  <br><small>Prevents confusing unpaid orders with completed sales.</small></div>
+  <div class="dsec"><h3>📅 Date Filters</h3>
+  <button onclick="anFilter(1,'Daily')">Daily</button>
+  <button onclick="anFilter(7,'Weekly')">Weekly</button>
+  <button onclick="anFilter(30,'Monthly')">Monthly</button>
+  <p id="anPeriod">Select daily, weekly or monthly.</p></div>
+  <div class="dsec"><h3>👁️ Top Viewed Products</h3>${topV.map((p,i)=>`${i+1}. ${esc(p.name)} - ${p.views||0} views`).join('<br>')||'No data'}</div>
+  <div class="dsec"><h3>🏆 Top Ordered Products</h3>${topO.map((p,i)=>`${i+1}. ${esc(p.name)} - ${p.sold||0} sold`).join('<br>')||'No data'}</div>
+  <button onclick="anCSV()">⬇️ Export CSV Report</button>
+  <button onclick="panel.style.display='none'">✖ Close</button>`;
+  panel.scrollIntoView({behavior:'smooth'});return;
+ }
  if(key==='expiry'){
   let expiry=shop.subscription_expiry||shop.expiry_date||shop.expires_at||shop.plan_expiry||'';
   let days=expiry?Math.ceil((new Date(expiry)-new Date())/86400000):null;
