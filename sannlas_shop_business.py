@@ -88,6 +88,7 @@ const MENU=[
 ['inventory','📦 Inventory Management'],['orders','🧾 Order Management'],
 ['promotions','🎟️ Promotions & Coupons'],['crm','👥 Customer Management'],
 ['team','👨‍👩‍👧 Team & Staff'],['reels','🎬 Reels Insights'],
+['advanced','📊 Advanced Analytics'],
 ['api','🔌 API Integration'],['backend','⚙️ Backend & System'],
 ['data','🗄️ Data Management'],['security','🔐 Security & Privacy'],
 ['responsive','📱 Responsive Design']];
@@ -97,7 +98,7 @@ function stockOf(p){let v=p.stock??p.quantity??p.inventory??p.qty;return v===und
 async function openPanel(key,title,btn){
  document.querySelectorAll('.sidebtn').forEach(b=>b.classList.remove('active'));btn.classList.add('active');
  panel.style.display='block';
- if(key==='analytics'||key==='advanced'||key==='advancedanalytics'){
+ if(key==='advanced'){
   let ords=[],reels=[];
   try{let d=await fetch('/api/shop/'+slug+'/orders').then(r=>r.json());ords=d.orders||d||[]}catch(e){}
   try{let d=await fetch('/api/sannlas/reels/user/'+slug).then(r=>r.json());reels=d||[]}catch(e){}
