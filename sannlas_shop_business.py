@@ -98,6 +98,44 @@ function stockOf(p){let v=p.stock??p.quantity??p.inventory??p.qty;return v===und
 async function openPanel(key,title,btn){
  document.querySelectorAll('.sidebtn').forEach(b=>b.classList.remove('active'));btn.classList.add('active');
  panel.style.display='block';
+ if(key==='data'){
+  let coupons=JSON.parse(localStorage.getItem('coupons_'+slug)||'[]');
+  let staff=JSON.parse(localStorage.getItem('team_'+slug)||'[]');
+  let inv=JSON.parse(localStorage.getItem('inv_hist_'+slug)||'[]');
+  let notes=JSON.parse(localStorage.getItem('crm_notes_'+slug)||'{}');
+  let ords=[],reels=[];
+  try{let d=await fetch('/api/shop/'+slug+'/orders').then(r=>r.json());ords=d.orders||d||[]}catch(e){}
+  try{reels=await fetch('/api/sannlas/reels/user/'+slug).then(r=>r.json())}catch(e){}
+  if(!Array.isArray(ords))ords=[];if(!Array.isArray(reels))reels=[];
+  let mods=[
+   ['shop_entitlements','Package, product limit (100), staff limit (3), enabled features','Business Shop • '+prods.length+'/100 products'],
+   ['shop_staff','Staff accounts, roles, invitations, statuses',staff.length+' staff + owner'],
+   ['inventory_movements','Stock changes, reasons, actors, timestamps',inv.length+' movements'],
+   ['shop_coupons','Coupon codes, discount values, eligibility, dates',coupons.length+' coupons'],
+   ['coupon_redemptions','Coupon usage, orders, customers',coupons.reduce((a,c)=>a+(c.used||0),0)+' redemptions'],
+   ['customer_shop_profiles','Purchase history, notes, consent',ords.length+' orders • '+Object.keys(notes).length+' notes'],
+   ['campaign_tracking','Campaign sources, products, interactions',reels.length+' reels • '+reels.reduce((a,r)=>a+(+r.views||0),0)+' views']
+  ];
+  window.dataExport=function(){
+   let backup={shop:slug,exported:new Date().toISOString(),entitlements:{plan:'Business',product_limit:100,staff_limit:3},
+    staff,inventory_movements:inv,coupons,customer_notes:notes,orders:ords.length,reels:reels.length};
+   let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(backup,null,2)],{type:'application/json'}));
+   a.download=slug+'-data-backup.json';a.click();
+  };
+  panel.innerHTML=`
+  <h2 style="margin:0;color:#7c3aed">🗄️ Data Management</h2>
+  <p>Database modules supporting Business Shop features.</p>
+  <div class="dcards"><div class="dcard">🗄️ Data Modules<b>7</b></div>
+  <div class="dcard">🛍️ Products Stored<b>${prods.length}</b></div>
+  <div class="dcard">🧾 Orders Stored<b>${ords.length}</b></div></div>
+  ${mods.map(m=>`<div class="dsec"><h3>🗄️ ${m[0]}</h3>${m[1]}<br><b>Current: ${m[2]}</b></div>`).join('')}
+  <div class="dsec"><h3>⬇️ Export / Backup My Shop Data</h3>
+  Download entitlements, staff, inventory, coupons and customer notes as JSON backup.<br>
+  <button onclick="dataExport()">⬇️ Export Data Backup</button></div>
+  <p><small>⚠️ These are proposed data structures, not necessarily existing database tables yet. Current counts from live shop data. Records preserved on expiry/downgrade.</small></p>
+  <button onclick="panel.style.display='none'">✖ Close</button>`;
+  panel.scrollIntoView({behavior:'smooth'});return;
+ }
  if(key==='backend'){
   let me=null;try{me=JSON.parse(localStorage.getItem('sannlas_user')||'null')}catch(e){}
   let staff=JSON.parse(localStorage.getItem('team_'+slug)||'[]');
