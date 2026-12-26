@@ -97,6 +97,67 @@ function stockOf(p){let v=p.stock??p.quantity??p.inventory??p.qty;return v===und
 async function openPanel(key,title,btn){
  document.querySelectorAll('.sidebtn').forEach(b=>b.classList.remove('active'));btn.classList.add('active');
  panel.style.display='block';
+ if(key==='promotions'){
+  let coupons=JSON.parse(localStorage.getItem('coupons_'+slug)||'[]');
+  window.cpCreate=function(){
+   let code=cpCode.value.trim().toUpperCase(),val=+cpVal.value;
+   if(!code||!val){alert('Enter coupon code and discount value');return}
+   coupons.unshift({code,type:cpType.value,val,min:+cpMin.value||0,limit:+cpLimit.value||0,
+    start:cpStart.value,end:cpEnd.value,product:cpProd.value,used:0,orders:0});
+   localStorage.setItem('coupons_'+slug,JSON.stringify(coupons));
+   openPanel('promotions','',document.querySelector('.sidebtn.active'));
+  };
+  window.cpTest=function(){
+   let code=cpTestCode.value.trim().toUpperCase(),amount=+cpTestAmt.value||0;
+   let c=coupons.find(x=>x.code===code);
+   if(!c){cpMsg.innerHTML='❌ Coupon not found';return}
+   let today=new Date().toISOString().slice(0,10);
+   if(c.start&&today<c.start){cpMsg.innerHTML='❌ Coupon not started yet';return}
+   if(c.end&&today>c.end){cpMsg.innerHTML='❌ Coupon expired';return}
+   if(amount<c.min){cpMsg.innerHTML='❌ Minimum order UGX '+c.min.toLocaleString()+' required';return}
+   if(c.limit&&c.used>=c.limit){cpMsg.innerHTML='❌ Redemption limit reached';return}
+   let disc=c.type==='percent'?Math.round(amount*c.val/100):c.val;
+   cpMsg.innerHTML=`✅ ${code} valid: discount UGX ${disc.toLocaleString()}, customer pays UGX ${(amount-disc).toLocaleString()}`;
+  };
+  window.cpDel=function(i){coupons.splice(i,1);localStorage.setItem('coupons_'+slug,JSON.stringify(coupons));
+   openPanel('promotions','',document.querySelector('.sidebtn.active'))};
+  let today=new Date().toISOString().slice(0,10);
+  let promos=prods.filter(p=>p.discount_price&&+p.discount_price<+p.price);
+  panel.innerHTML=`
+  <h2 style="margin:0;color:#7c3aed">🎟️ Promotions & Coupons</h2>
+  <p>Create discounts and campaigns to attract customers.</p>
+  <div class="dcards">
+   <div class="dcard">🎟️ Coupons Created<b>${coupons.length}</b></div>
+   <div class="dcard">🔥 Products on Discount<b>${promos.length}</b></div>
+   <div class="dcard">🧾 Coupon Orders<b>${coupons.reduce((a,c)=>a+(c.orders||0),0)}</b></div>
+  </div>
+  <div class="dsec"><h3>➕ Create Coupon</h3>
+  <input id="cpCode" placeholder="Code e.g. BUSINESS10" style="padding:10px;width:100%;margin:4px 0">
+  <select id="cpType" style="padding:10px"><option value="percent">Percentage % off</option><option value="fixed">Fixed UGX off</option></select>
+  <input id="cpVal" type="number" placeholder="10 or 5000" style="padding:10px;width:130px">
+  <input id="cpMin" type="number" placeholder="Min order UGX" style="padding:10px;width:150px">
+  <input id="cpLimit" type="number" placeholder="Max redemptions" style="padding:10px;width:150px"><br>
+  Start: <input id="cpStart" type="date" style="padding:9px"> End: <input id="cpEnd" type="date" style="padding:9px"><br>
+  Eligible: <select id="cpProd" style="padding:10px;max-width:100%"><option>All products</option>${prods.map(p=>`<option>${esc(p.name)}</option>`).join('')}</select><br>
+  <button onclick="cpCreate()">🎟️ Create Coupon</button></div>
+  <div class="dsec"><h3>📋 My Coupons & Performance Tracking</h3>
+  ${coupons.length?coupons.map((c,i)=>`<p><b>${esc(c.code)}</b> - ${c.type==='percent'?c.val+'% off':'UGX '+c.val.toLocaleString()+' off'}<br>
+  <small>Eligible: ${esc(c.product)} • Min: UGX ${c.min.toLocaleString()} • ${c.start||'now'} → ${c.end||'no expiry'}<br>
+  Status: <b>${c.end&&today>c.end?'🔴 Expired':c.start&&today<c.start?'🟠 Upcoming':'🟢 Active'}</b> •
+  Redeemed: ${c.used}/${c.limit||'∞'} • Attributed orders: ${c.orders}</small>
+  <button onclick="cpDel(${i})">🗑️</button></p>`).join(''):'No coupons yet. Create BUSINESS10 above.'}
+  </div>
+  <div class="dsec"><h3>🧪 Test Coupon (Checkout Check)</h3>
+  <input id="cpTestCode" placeholder="Coupon code" style="padding:10px">
+  <input id="cpTestAmt" type="number" placeholder="Order amount" style="padding:10px">
+  <button onclick="cpTest()">Check</button><p id="cpMsg"></p></div>
+  <div class="dsec"><h3>📣 Sponsored Placements</h3>
+  Sponsored visibility is <b>paid separately, NOT included</b> in UGX 25,000 subscription. Pricing shown transparently before payment.<br>
+  Preview: <span class="badge">📣 Sponsored</span> label clearly shown on paid placements.<br>
+  <button onclick="alert('Sponsored pricing page connects in Backend feature')">📣 Buy Sponsored Placement</button></div>
+  <button onclick="panel.style.display='none'">✖ Close</button>`;
+  panel.scrollIntoView({behavior:'smooth'});return;
+ }
  if(key==='orders'){
   let ords=[];try{let d=await fetch('/api/shop/'+slug+'/orders').then(r=>r.json());ords=d.orders||d||[]}catch(e){}
   if(!Array.isArray(ords))ords=[];
