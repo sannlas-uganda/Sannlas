@@ -97,7 +97,7 @@ function stockOf(p){let v=p.stock??p.quantity??p.inventory??p.qty;return v===und
 async function openPanel(key,title,btn){
  document.querySelectorAll('.sidebtn').forEach(b=>b.classList.remove('active'));btn.classList.add('active');
  panel.style.display='block';
- if(key==='reelsins'){
+ if(key==='reelsins'||key==='reels'||key==='reelsinsights'){
   let reels=[];
   try{let d=await fetch('/api/shop/'+slug+'/reels').then(r=>r.json());reels=d.reels||d||[]}catch(e){}
   if(!Array.isArray(reels)||!reels.length){
