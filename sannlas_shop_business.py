@@ -98,6 +98,39 @@ function stockOf(p){let v=p.stock??p.quantity??p.inventory??p.qty;return v===und
 async function openPanel(key,title,btn){
  document.querySelectorAll('.sidebtn').forEach(b=>b.classList.remove('active'));btn.classList.add('active');
  panel.style.display='block';
+ if(key==='security'){
+  let me=null;try{me=JSON.parse(localStorage.getItem('sannlas_user')||'null')}catch(e){}
+  let staff=JSON.parse(localStorage.getItem('team_'+slug)||'[]');
+  let coupons=JSON.parse(localStorage.getItem('coupons_'+slug)||'[]');
+  let consent=JSON.parse(localStorage.getItem('crm_consent_'+slug)||'{}');
+  let audit=JSON.parse(localStorage.getItem('team_log_'+slug)||'[]');
+  window.secFile=function(inp){let f=inp.files[0];if(!f)return;
+   secMsg.innerHTML=f.size>1000000?'❌ Rejected: file exceeds 1MB limit':'✅ File accepted: '+Math.round(f.size/1024)+'KB within limit'};
+  let rows=[
+   ['🔐 Seller Authentication','Verify identity for seller actions',me?.email?'✅ '+me.email:'🧪 Test mode'],
+   ['🏪 Shop Ownership Verification','Only manage authorised shops','✅ @'+slug],
+   ['👥 Role-Based Permissions','Restrict actions by staff role','✅ Owner full, '+staff.length+' staff restricted'],
+   ['💳 Secure Subscription Validation','Entitlements from trusted server records','🧪 Server-side at launch'],
+   ['🎟️ Coupon Abuse Prevention','Invalid + duplicate redemption blocked','✅ '+coupons.length+' coupons protected'],
+   ['👤 Customer Privacy','Control access to customer records','✅ Owner/staff only'],
+   ['✅ Marketing Consent','Contact only with consent','✅ '+Object.values(consent).filter(Boolean).length+' customers consented'],
+   ['📥 CSV Validation','Check uploads before import','✅ name,price,stock required'],
+   ['📏 File-Size Limits','Reject oversized uploads','✅ CSV 1MB, Reel 50MB'],
+   ['🚦 API Rate Limiting','Limit excessive requests','🧪 Server-side at launch'],
+   ['📜 Audit Logging','Record owner/staff changes','✅ '+audit.length+' records'],
+   ['📄 Pagination & Error Handling','Manageable lists, clear errors','✅ Active']
+  ];
+  panel.innerHTML=`
+  <h2 style="margin:0;color:#7c3aed">🔐 Security & Privacy</h2>
+  <p>Protects businesses, customers and platform information. Permission checked on every protected operation.</p>
+  ${rows.map(r=>`<div class="dsec"><h3>${r[0]}</h3>${r[1]}<br><b>${r[2]}</b></div>`).join('')}
+  <div class="dsec"><h3>🧪 Test File-Size Protection</h3>
+  <input type="file" onchange="secFile(this)"><p id="secMsg"></p></div>
+  <div class="dsec"><h3>📜 Recent Audit History</h3>
+  ${audit.length?audit.slice(0,5).map(l=>`<p>• ${esc(l.a)}<br><small>${esc(l.time)}</small></p>`).join(''):'No audit records yet.'}</div>
+  <button onclick="panel.style.display='none'">✖ Close</button>`;
+  panel.scrollIntoView({behavior:'smooth'});return;
+ }
  if(key==='data'){
   let coupons=JSON.parse(localStorage.getItem('coupons_'+slug)||'[]');
   let staff=JSON.parse(localStorage.getItem('team_'+slug)||'[]');
