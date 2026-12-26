@@ -38,13 +38,15 @@ HTML = r"""
 *{box-sizing:border-box}body{font-family:system-ui;margin:0;background:#faf5ff;color:#111}
 .top{background:#000;color:#fff;padding:12px 16px;display:flex;justify-content:space-between;position:sticky;top:0;z-index:9}
 .top a{color:#fff;text-decoration:none;font-weight:900}.top b{color:#c084fc}
-.banner{background:linear-gradient(100deg,#4c1d95 55%,#db2777);color:#fff;padding:16px 20px;border-radius:0 0 24px 24px;max-width:1200px;margin:0 auto}
-.banner h1{margin:0;font-size:28px}.banner .sub{letter-spacing:6px;font-weight:900}
-.profile{max-width:1200px;margin:auto;display:flex;gap:16px;align-items:center;padding:18px 0 0;flex-wrap:wrap}
+.banner{background:linear-gradient(100deg,#4c1d95 55%,#db2777);color:#fff;padding:10px 22px 14px;border-radius:0;width:100%}
+.banner h1{margin:0;font-size:24px;display:inline}
+.banner .sub{display:inline;margin-left:10px}
+.banner p{display:none}.banner .sub{letter-spacing:6px;font-weight:900}
+.profile{display:flex;gap:14px;align-items:center;padding:8px 0 0;flex-wrap:wrap}
 .avatar{width:80px;height:80px;border-radius:50%;border:4px solid #fff;overflow:hidden;background:#fff;color:#7c3aed;display:flex;align-items:center;justify-content:center;font-size:44px;font-weight:900}
 .avatar img{width:100%;height:100%;object-fit:cover}
-.name{font-size:28px;font-weight:900}.badge{background:#fff;color:#7c3aed;padding:5px 12px;border-radius:8px;font-weight:900;font-size:12px}
-.stats{display:flex;gap:26px;margin-top:10px;text-align:center}.stats b{display:block;font-size:19px}.stats span{font-size:12px;opacity:.9}
+.name{font-size:22px;font-weight:900;display:inline;margin-right:8px}.badge{background:#fff;color:#7c3aed;padding:5px 12px;border-radius:8px;font-weight:900;font-size:12px}
+.stats{display:flex;gap:22px;margin-top:4px;text-align:center}.stats b{display:block;font-size:19px}.stats span{font-size:12px;opacity:.9}
 .actions,.features{max-width:1200px;margin:auto;display:flex;gap:8px;padding:16px 16px 0;flex-wrap:wrap}
 .actions button,.actions a{flex:1;min-width:130px;padding:12px;border:none;border-radius:10px;font-weight:900;text-align:center;text-decoration:none;cursor:pointer}
 .follow{background:#7c3aed;color:#fff}.msg{background:#fff;color:#7c3aed;border:2px solid #7c3aed!important}
