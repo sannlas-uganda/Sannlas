@@ -50,13 +50,6 @@ HTML = r"""
 .bar{height:14px;background:#ede9fe;border-radius:8px;overflow:hidden;margin:4px 0 10px}
 .bar i{display:block;height:100%;background:#7c3aed}
 .warn{background:#fff7ed;border:2px solid #fb923c;border-radius:12px;padding:12px;margin:10px 0}
-.dcards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0}
-.dcard{background:#faf5ff;border:2px solid #ddd6fe;border-radius:12px;padding:14px}
-.dcard b{font-size:23px;color:#7c3aed;display:block}
-.dsec{background:#faf5ff;border:1px solid #ede9fe;border-radius:12px;padding:14px;margin:10px 0}
-.bar{height:14px;background:#ede9fe;border-radius:8px;overflow:hidden;margin:4px 0 10px}
-.bar i{display:block;height:100%;background:#7c3aed}
-.warn{background:#fff7ed;border:2px solid #fb923c;border-radius:12px;padding:12px;margin:10px 0}
 </style></head><body>
 <div class="top"><a href="/all-shops">← Shops</a><b>SANNLAS</b><span>🛒</span></div>
 <div class="banner"><h1>SANNLAS</h1><div class="sub">BUSINESS SHOP</div><p>Grow Faster. Sell Smarter.</p>
@@ -82,7 +75,7 @@ HTML = r"""
 <script>
 let slug='__SLUG__',shop={},prods=[];
 const MENU=[
-['dashboard','📊 Business Dashboard'],['subscription','💳 Subscription Management'],
+['dashboard','👑 Business Dashboard'],['subscription','💳 Subscription Management'],
 ['expiry','⏳ Expiry & Downgrade'],['analytics','📈 Business Analytics'],
 ['bi','🧠 Intelligence & Reporting'],['products','🛍️ Product Management'],
 ['inventory','📦 Inventory Management'],['orders','🧾 Order Management'],
@@ -301,7 +294,7 @@ async function openPanel(key,title,btn){
    ...JSON.parse(localStorage.getItem('inv_hist_'+slug)||'[]').map(h=>'Stock: '+h.product+' '+h.prev+'→'+h.new+' • '+h.time)];
   let sub=shop.subscription_status||shop.plan_status||'TEST MODE';
   let page=1,per=5;
-  window.bePage=function(p){page=p;beList.innerHTML=prods.slice((p-1)*per,p*per).map(x=>`<p>• ${esc(x.name)}</p>`).join('')||'No products';
+  window.bePage=function(p){page=p;window._bePage=p;beList.innerHTML=prods.slice((p-1)*per,p*per).map(x=>`<p>• ${esc(x.name)}</p>`).join('')||'No products';
    bePg.innerHTML='Page '+p+' / '+Math.max(1,Math.ceil(prods.length/per))};
   window.beCSV=function(inp){let f=inp.files[0];if(!f)return;
    if(f.size>1000000){beMsg.innerHTML='❌ Error: CSV exceeds 1MB limit';return}
@@ -333,7 +326,8 @@ async function openPanel(key,title,btn){
   <input type="file" accept=".csv" onchange="beCSV(this)"><p id="beMsg"></p>
   <button onclick="beErr()">🧪 Test Error Handling</button></div>
   <div class="dsec"><h3>📄 Pagination (5 per page)</h3><div id="beList"></div><p id="bePg"></p>
-  <button onclick="bePage(Math.max(1,${1}-1))">⬅️ Prev</button>
+  <button onclick="bePage(Math.max(1,window._bePage-1))">⬅️ Prev</button>
+  <button onclick="bePage(Math.min(Math.ceil(prods.length/5),window._bePage+1))">Next ➡️</button>
   <button onclick="bePage(1)">1</button><button onclick="bePage(2)">2</button><button onclick="bePage(3)">3</button></div>
   <div class="dsec"><h3>🚦 Rate Limiting</h3>Protected endpoints restrict excessive requests per user/IP to prevent abuse.</div>
   <div class="dsec"><h3>🗄️ Data Preservation</h3>
