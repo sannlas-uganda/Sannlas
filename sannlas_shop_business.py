@@ -98,7 +98,8 @@ async function openPanel(key,title,btn){
  document.querySelectorAll('.sidebtn').forEach(b=>b.classList.remove('active'));btn.classList.add('active');
  panel.style.display='block';
  if(key==='analytics'){
-  let ords=[];try{let r=await fetch('/api/orders/shop/'+shop.id);let d=await r.json();ords=Array.isArray(d)?d:(d.orders||d.data||[])}catch(e){}
+  let ords=[];try{let r=await fetch('/api/orders/shop/'+shop.id);let d=await r.json();ords=Array.isArray(d)?d:(d.orders||d.data?.orders||d.data||d.results||[]);if(!Array.isArray(ords))ords=[]}catch(e){}
+  let shopViews=Math.max(+shop.views||0,+shop.view_count||0,+shop.total_views||0,+shop.visitors||0);
   let pv=prods.reduce((a,p)=>a+(+p.views||0),0),sold=prods.reduce((a,p)=>a+(+p.sold||0),0);
   let sales=prods.reduce((a,p)=>a+(+p.sold||0)*(+p.price||0),0);
   let st=s=>ords.filter(o=>String(o.status||'').toLowerCase().includes(s)).length;
@@ -118,7 +119,7 @@ async function openPanel(key,title,btn){
   <h2 style="margin:0;color:#7c3aed">📊 Business Analytics</h2>
   <p>Understand how your shop and products are performing.</p>
   <div class="dcards">
-   <div class="dcard">👁️ Shop Views<b>${shop.views||0}</b><small>attention your shop receives</small></div>
+   <div class="dcard">👁️ Shop Views<b>${shopViews}</b><small>attention your shop receives</small></div>
    <div class="dcard">🛍️ Product Views<b>${pv}</b><small>products attracting interest</small></div>
    <div class="dcard">💬 Customer Enquiries<b>0</b><small>customer interest & demand</small></div>
    <div class="dcard">🧾 Orders<b>${ords.length}</b></div>
