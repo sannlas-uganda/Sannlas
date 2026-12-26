@@ -29,7 +29,7 @@ HTML = r"""
 .tabs button.active{color:#7c3aed;border-bottom:3px solid #7c3aed}
 .search{max-width:1200px;margin:auto;display:flex;gap:8px;padding:10px;background:#fff}
 .search input,.search select{padding:11px;border:1px solid #ddd6fe;border-radius:10px}.search input{flex:1}
-.grid{max-width:1200px;margin:auto;display:grid;grid-template-columns:repeat(2,1fr);gap:12px;padding:12px}
+.grid{max-width:1200px;margin:0 0 0 auto;display:grid;grid-template-columns:repeat(2,1fr);gap:12px;padding:12px}
 @media(min-width:900px){.grid{grid-template-columns:repeat(4,1fr)}.banner h1{font-size:54px}}
 .card{background:#fff;border:1px solid #ddd6fe;border-radius:14px;overflow:hidden}.card img{width:100%;height:170px;object-fit:cover}
 .body{padding:10px}.body h4{margin:0 0 6px;height:34px;overflow:hidden}.price{color:#7c3aed;font-weight:900}
