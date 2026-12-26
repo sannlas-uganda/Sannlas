@@ -84,13 +84,66 @@ const MENU=[
 ['advanced','📊 Advanced Analytics'],
 ['api','🔌 API Integration'],['backend','⚙️ Backend & System'],
 ['data','🗄️ Data Management'],['security','🔐 Security & Privacy'],
-['responsive','📱 Responsive Design'],['missed','🧩 Missed Features']];
+['responsive','📱 Responsive Design'],['missed','🧩 Missed Features'],['settings','⚙️ Shop Settings']];
 sideBtns.innerHTML=MENU.map(m=>`<button class="sidebtn" onclick="openPanel('${m[0]}','${m[1]}',this)">${m[1]}</button>`).join('');
 function esc(s){return String(s||'').replace(/</g,'&lt;')}
 function stockOf(p){let v=p.stock??p.quantity??p.inventory??p.qty;return v===undefined||v===null?null:+v}
 async function openPanel(key,title,btn){
  document.querySelectorAll('.sidebtn').forEach(b=>b.classList.remove('active'));btn.classList.add('active');
  panel.style.display='block';
+ if(key==='settings'){
+  let cfg=JSON.parse(localStorage.getItem('shop_settings_'+slug)||'{}');
+  window.ssImg=function(inp,id){let f=inp.files[0];if(!f)return;
+   if(f.size>2000000){alert('❌ Image max 2MB');return}
+   let r=new FileReader();r.onload=e=>{document.getElementById(id).value=e.target.result;
+    document.getElementById(id+'Prev').src=e.target.result};r.readAsDataURL(f)};
+  window.ssSave=function(){
+   cfg={name:ssName.value,logo:ssLogo.value,banner:ssBanner.value,color:ssColor.value,
+    location:ssLoc.value,type:ssType.value,desc:ssDesc.value,phone:ssPhone.value,wa:ssWa.value,
+    open:ssOpen.value,close:ssClose.value,days:ssDays.value};
+   localStorage.setItem('shop_settings_'+slug,JSON.stringify(cfg));
+   shopName.innerText=cfg.name||shopName.innerText;
+   if(cfg.logo)avatar.innerHTML=`<img src="${cfg.logo}">`;
+   if(cfg.color)document.querySelector('.banner').style.background=cfg.color;
+   if(cfg.banner)document.querySelector('.banner').style.backgroundImage=`url(${cfg.banner})`;
+   document.querySelector('.banner').style.backgroundSize='cover';
+   meta.innerHTML='@'+slug+' • '+esc(cfg.type)+'<br>📍 '+esc(cfg.location)+
+    '<br>🕒 '+esc(cfg.days)+' '+esc(cfg.open)+' - '+esc(cfg.close)+'<br>'+esc(cfg.desc);
+   ssMsg.innerHTML='✅ Shop settings saved & applied above. Backend saving connects at launch.';
+   window.scrollTo({top:0,behavior:'smooth'});
+  };
+  panel.innerHTML=`
+  <h2 style="margin:0;color:#7c3aed">⚙️ Shop Settings</h2>
+  <p>Edit how customers see your shop.</p>
+  <div class="dsec"><h3>🏪 Shop Name & Type</h3>
+  <input id="ssName" value="${esc(cfg.name||shop.business_name||'')}" placeholder="Shop name" style="padding:11px;width:100%;margin:4px 0">
+  <select id="ssType" style="padding:11px;width:100%">
+  ${['General Shop','Fashion','Electronics','Beauty','Food & Groceries','Home & Furniture','Phones','Cars','Services','Other'].map(t=>`<option ${t===(cfg.type||shop.category)?'selected':''}>${t}</option>`).join('')}
+  </select></div>
+  <div class="dsec"><h3>🖼️ Logo</h3>
+  <img id="ssLogoPrev" src="${cfg.logo||shop.logo||shop.logo_url||''}" style="width:80px;height:80px;border-radius:50%;object-fit:cover;background:#ede9fe"><br>
+  <input type="file" accept="image/*" onchange="ssImg(this,'ssLogo')">
+  <input id="ssLogo" value="${esc(cfg.logo||'')}" placeholder="Or paste logo URL" style="padding:10px;width:100%"></div>
+  <div class="dsec"><h3>🎨 Banner</h3>
+  <img id="ssBannerPrev" src="${cfg.banner||''}" style="width:100%;height:100px;object-fit:cover;background:#ede9fe;border-radius:10px"><br>
+  <input type="file" accept="image/*" onchange="ssImg(this,'ssBanner')">
+  <input id="ssBanner" value="${esc(cfg.banner||'')}" placeholder="Or paste banner URL" style="padding:10px;width:100%"><br>
+  Banner colour: <input id="ssColor" type="color" value="${cfg.color||'#4c1d95'}" style="width:60px;height:40px"></div>
+  <div class="dsec"><h3>📍 Location & Description</h3>
+  <input id="ssLoc" value="${esc(cfg.location||shop.location||'')}" placeholder="e.g. Kampala Road, Kampala" style="padding:11px;width:100%;margin:4px 0">
+  <textarea id="ssDesc" placeholder="Shop description..." style="padding:11px;width:100%;height:90px">${esc(cfg.desc||shop.description||'')}</textarea></div>
+  <div class="dsec"><h3>🕒 Opening Hours</h3>
+  <select id="ssDays" style="padding:10px">${['Mon - Sat','Mon - Fri','Every Day','Mon - Sun'].map(d=>`<option ${d===cfg.days?'selected':''}>${d}</option>`).join('')}</select>
+  Open: <input id="ssOpen" type="time" value="${cfg.open||'08:00'}" style="padding:9px">
+  Close: <input id="ssClose" type="time" value="${cfg.close||'20:00'}" style="padding:9px"></div>
+  <div class="dsec"><h3>📞 Contact</h3>
+  <input id="ssPhone" value="${esc(cfg.phone||shop.phone||'')}" placeholder="Phone number" style="padding:11px;width:100%;margin:4px 0">
+  <input id="ssWa" value="${esc(cfg.wa||shop.phone||'')}" placeholder="WhatsApp number" style="padding:11px;width:100%"></div>
+  <button onclick="ssSave()" style="background:#7c3aed;color:#fff;padding:14px;border:none;border-radius:10px;font-weight:900;width:100%">💾 Save Shop Settings</button>
+  <p id="ssMsg"></p>
+  <button onclick="panel.style.display='none'">✖ Close</button>`;
+  panel.scrollIntoView({behavior:'smooth'});return;
+ }
  if(key==='missed'){
   let cfg=JSON.parse(localStorage.getItem('missed_'+slug)||'{}');
   let save=()=>localStorage.setItem('missed_'+slug,JSON.stringify(cfg));
