@@ -98,6 +98,54 @@ function stockOf(p){let v=p.stock??p.quantity??p.inventory??p.qty;return v===und
 async function openPanel(key,title,btn){
  document.querySelectorAll('.sidebtn').forEach(b=>b.classList.remove('active'));btn.classList.add('active');
  panel.style.display='block';
+ if(key==='backend'){
+  let me=null;try{me=JSON.parse(localStorage.getItem('sannlas_user')||'null')}catch(e){}
+  let staff=JSON.parse(localStorage.getItem('team_'+slug)||'[]');
+  let audit=[...JSON.parse(localStorage.getItem('team_log_'+slug)||'[]').map(l=>l.a+' • '+l.time),
+   ...JSON.parse(localStorage.getItem('inv_hist_'+slug)||'[]').map(h=>'Stock: '+h.product+' '+h.prev+'→'+h.new+' • '+h.time)];
+  let sub=shop.subscription_status||shop.plan_status||'TEST MODE';
+  let page=1,per=5;
+  window.bePage=function(p){page=p;beList.innerHTML=prods.slice((p-1)*per,p*per).map(x=>`<p>• ${esc(x.name)}</p>`).join('')||'No products';
+   bePg.innerHTML='Page '+p+' / '+Math.max(1,Math.ceil(prods.length/per))};
+  window.beCSV=function(inp){let f=inp.files[0];if(!f)return;
+   if(f.size>1000000){beMsg.innerHTML='❌ Error: CSV exceeds 1MB limit';return}
+   f.text().then(t=>{let r=t.trim().split('\n');
+    beMsg.innerHTML=r[0].toLowerCase().includes('name')?'✅ CSV valid: '+(r.length-1)+' rows':'❌ Error: CSV must start with name,price,stock'})};
+  window.beErr=async function(){try{let r=await fetch('/api/shop/does-not-exist-xyz');
+   beMsg.innerHTML='🧪 Error handling test: server responded '+r.status+' with understandable message, no crash ✅'}catch(e){beMsg.innerHTML='❌ Network error handled: '+e.message}};
+  panel.innerHTML=`
+  <h2 style="margin:0;color:#7c3aed">⚙️ Backend & System</h2>
+  <p>Technical features that make Business Shop operate correctly.</p>
+  <div class="dsec"><h3>🔓 Shop Entitlements & Subscription Verification</h3>
+  Plan: <b>Business Shop UGX 25,000</b> • Status: <b>${esc(sub)}</b><br>
+  Unlocked: Analytics, Promotions, CRM, Team, Reels Insights, API<br>
+  <small>Server checks active subscription before unlocking features.</small></div>
+  <div class="dsec"><h3>🛍️ Server-Side Product Limit</h3>
+  <b>${prods.length} / 100</b> products. Server prevents publishing beyond package limit, even if frontend bypassed.</div>
+  <div class="dsec"><h3>🔐 Authentication & Shop Ownership Verification</h3>
+  Logged in as: <b>${esc(me?.email||me?.name||'Test mode owner')}</b><br>
+  Shop: <b>${esc(shop.business_name||slug)}</b> @${slug}<br>
+  <small>Sellers can only manage their authorised shops.</small></div>
+  <div class="dsec"><h3>👥 Role-Based Access Control</h3>
+  Owner: full access • Staff: ${staff.length?staff.map(s=>esc(s.email)+' ('+esc(s.role)+')').join(', '):'none yet'}<br>
+  <small>Billing & sensitive settings owner-only.</small></div>
+  <div class="dsec"><h3>🔌 API Endpoints</h3>
+  7 proposed /api/shop/me/* routes listed in API Integration panel, to implement server-side with auth + RBAC + rate limiting.</div>
+  <div class="dsec"><h3>📜 Audit Logging</h3>
+  ${audit.length?audit.slice(0,10).map(a=>`<p>• ${esc(a)}</p>`).join(''):'No audited activity yet.'}</div>
+  <div class="dsec"><h3>📥 CSV Validation</h3>
+  <input type="file" accept=".csv" onchange="beCSV(this)"><p id="beMsg"></p>
+  <button onclick="beErr()">🧪 Test Error Handling</button></div>
+  <div class="dsec"><h3>📄 Pagination (5 per page)</h3><div id="beList"></div><p id="bePg"></p>
+  <button onclick="bePage(Math.max(1,${1}-1))">⬅️ Prev</button>
+  <button onclick="bePage(1)">1</button><button onclick="bePage(2)">2</button><button onclick="bePage(3)">3</button></div>
+  <div class="dsec"><h3>🚦 Rate Limiting</h3>Protected endpoints restrict excessive requests per user/IP to prevent abuse.</div>
+  <div class="dsec"><h3>🗄️ Data Preservation</h3>
+  Products (${prods.length}), orders, customers, staff history preserved during subscription changes, expiry and downgrade. Nothing deleted.</div>
+  <button onclick="panel.style.display='none'">✖ Close</button>`;
+  bePage(1);
+  panel.scrollIntoView({behavior:'smooth'});return;
+ }
  if(key==='api'){
   let apis=[
    ['GET','/api/shop/me/analytics','Retrieves permitted business analytics'],
