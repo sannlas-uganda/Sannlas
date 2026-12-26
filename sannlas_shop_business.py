@@ -97,6 +97,47 @@ function stockOf(p){let v=p.stock??p.quantity??p.inventory??p.qty;return v===und
 async function openPanel(key,title,btn){
  document.querySelectorAll('.sidebtn').forEach(b=>b.classList.remove('active'));btn.classList.add('active');
  panel.style.display='block';
+ if(key==='orders'){
+  let ords=[];try{let d=await fetch('/api/shop/'+slug+'/orders').then(r=>r.json());ords=d.orders||d||[]}catch(e){}
+  if(!Array.isArray(ords))ords=[];
+  let cat=o=>{let s=String(o.status||'').toLowerCase();
+   if(s.includes('cancel'))return'cancelled';if(s.includes('refund'))return'refunded';
+   if(s.includes('paid')||s.includes('deliver')||s.includes('complete'))return'paid';return'pending'};
+  let amt=o=>Number(o.amount||o.total||o.total_amount||o.price||0);
+  window.ordFilter=function(f){
+   let list=f==='all'?ords:ords.filter(o=>cat(o)===f);
+   ordList.innerHTML=list.length?list.map(o=>`<p>🧾 <b>${esc(o.product_name||o.name||o.title||'Order')}</b><br>
+   UGX ${amt(o).toLocaleString()} • Status: <b>${esc(o.status||'Pending')}</b><br>
+   <small>${esc(o.buyer_name||o.customer_name||o.buyer||'')} ${esc(o.created_at||o.date||'')}</small></p>`).join('')
+   :'No '+f+' orders.';
+  };
+  let sum=f=>ords.filter(o=>cat(o)===f).reduce((a,o)=>a+amt(o),0);
+  let cnt=f=>ords.filter(o=>cat(o)===f).length;
+  panel.innerHTML=`
+  <h2 style="margin:0;color:#7c3aed">🧾 Order Management</h2>
+  <p>Reuses existing checkout, payment and delivery systems. Statuses separated so unpaid orders are not counted as completed sales.</p>
+  <div class="dcards">
+   <div class="dcard">⏳ Pending Orders<b>${cnt('pending')}</b><small>UGX ${sum('pending').toLocaleString()}</small></div>
+   <div class="dcard">✅ Paid Orders<b>${cnt('paid')}</b><small>UGX ${sum('paid').toLocaleString()}</small></div>
+   <div class="dcard">❌ Cancelled Orders<b>${cnt('cancelled')}</b><small>UGX ${sum('cancelled').toLocaleString()}</small></div>
+   <div class="dcard">↩️ Refunded Orders<b>${cnt('refunded')}</b><small>UGX ${sum('refunded').toLocaleString()}</small></div>
+  </div>
+  <div class="dsec"><h3>📊 Order-Based Analytics</h3>
+  Total orders: <b>${ords.length}</b> • Completed sales value: <b>UGX ${sum('paid').toLocaleString()}</b><br>
+  <small>Only paid/delivered orders count as completed sales in reports.</small></div>
+  <div>
+   <button onclick="ordFilter('all')">All / History</button>
+   <button onclick="ordFilter('pending')">⏳ Pending</button>
+   <button onclick="ordFilter('paid')">✅ Paid</button>
+   <button onclick="ordFilter('cancelled')">❌ Cancelled</button>
+   <button onclick="ordFilter('refunded')">↩️ Refunded</button>
+  </div>
+  <div class="dsec"><h3>🕒 Recent Orders & Order History</h3><div id="ordList"></div>
+  <small>Order history is preserved, even after subscription expiry.</small></div>
+  <button onclick="panel.style.display='none'">✖ Close</button>`;
+  ordFilter('all');
+  panel.scrollIntoView({behavior:'smooth'});return;
+ }
  if(key==='inventory'){
   let hist=JSON.parse(localStorage.getItem('inv_hist_'+slug)||'[]');
   let thr=+localStorage.getItem('inv_thr_'+slug)||5;
