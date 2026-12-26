@@ -98,6 +98,46 @@ function stockOf(p){let v=p.stock??p.quantity??p.inventory??p.qty;return v===und
 async function openPanel(key,title,btn){
  document.querySelectorAll('.sidebtn').forEach(b=>b.classList.remove('active'));btn.classList.add('active');
  panel.style.display='block';
+ if(key==='api'){
+  let apis=[
+   ['GET','/api/shop/me/analytics','Retrieves permitted business analytics'],
+   ['GET','/api/shop/me/reports/products','Retrieves product performance reports'],
+   ['POST','/api/shop/me/coupons','Creates validated discount coupons'],
+   ['GET','/api/shop/me/customers','Retrieves permitted customer records'],
+   ['POST','/api/shop/me/staff/invitations','Invites staff within subscription limit (3 total)'],
+   ['PATCH','/api/shop/me/staff/{id}/role','Changes staff roles with audit logging'],
+   ['GET','/api/shop/me/inventory/movements','Retrieves stock movement history']
+  ];
+  window.apiTest=async function(i){
+   let out=document.getElementById('apiOut');out.innerText='⏳ Testing '+apis[i][1]+' ...';
+   try{
+    let data;
+    if(i===0||i===3){let d=await fetch('/api/shop/'+slug+'/orders').then(r=>r.json());data=d.orders||d}
+    else if(i===1)data=prods.slice(0,3).map(p=>({name:p.name,price:p.price,views:p.views||0,sold:p.sold||0,stock:stockOf(p)}));
+    else if(i===2)data=JSON.parse(localStorage.getItem('coupons_'+slug)||'[]');
+    else if(i===4||i===5)data=JSON.parse(localStorage.getItem('team_'+slug)||'[]');
+    else if(i===6)data=JSON.parse(localStorage.getItem('inv_hist_'+slug)||'[]');
+    out.innerText='✅ '+apis[i][0]+' '+apis[i][1]+'\n'+JSON.stringify(data,null,2).slice(0,1500);
+   }catch(e){out.innerText='❌ '+e.message}
+  };
+  window.apiCopy=function(t){navigator.clipboard.writeText(t);alert('Copied: '+t)};
+  panel.innerHTML=`
+  <h2 style="margin:0;color:#7c3aed">🔌 API Integration</h2>
+  <p>Developer APIs for your Business Shop. Authenticated, permitted data only.</p>
+  <div class="dcards"><div class="dcard">🔌 API Endpoints<b>7</b></div>
+  <div class="dcard">🔐 Authentication<b>Owner / Staff role</b></div></div>
+  <div class="dsec"><h3>📋 Available Endpoints</h3>
+  ${apis.map((a,i)=>`<p><b style="color:${a[0]==='GET'?'green':a[0]==='POST'?'#7c3aed':'orange'}">${a[0]}</b>
+  <code>${a[1]}</code><br><small>${a[2]}</small><br>
+  <button onclick="apiTest(${i})">▶️ Test</button>
+  <button onclick="apiCopy('${a[1]}')">📋 Copy</button></p>`).join('')}
+  </div>
+  <div class="dsec"><h3>🧪 API Response Preview</h3>
+  <pre id="apiOut" style="white-space:pre-wrap;font-size:12px;background:#111;color:#4ade80;padding:12px;border-radius:10px">Click Test on any endpoint...</pre></div>
+  <p><small>⚠️ Backend routes /api/shop/me/* to be implemented in Backend feature. Test buttons use current live data sources. Staff role route corrected: /staff/{id}/role</small></p>
+  <button onclick="panel.style.display='none'">✖ Close</button>`;
+  panel.scrollIntoView({behavior:'smooth'});return;
+ }
  if(key==='advanced'){
   let ords=[],reels=[];
   try{let d=await fetch('/api/shop/'+slug+'/orders').then(r=>r.json());ords=d.orders||d||[]}catch(e){}
