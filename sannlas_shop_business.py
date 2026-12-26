@@ -55,7 +55,7 @@ HTML = r"""
 .feat:first-child{background:#7c3aed;color:#fff}
 .owner{max-width:1200px;margin:12px auto;background:#ede9fe;border:2px solid #7c3aed;border-radius:12px;padding:12px;text-align:center;font-weight:900}
 /* LAYOUT: sidebar left, products right */
-.layout{display:flex;align-items:flex-start;max-width:1400px;margin:auto}
+.layout{display:flex;align-items:flex-start;width:100%;max-width:none;margin:0}
 .sidebar{display:none;width:250px;flex-shrink:0;background:#fff;border:2px solid #ddd6fe;border-radius:14px;margin:16px 0 16px 12px;padding:10px;position:sticky;top:60px;max-height:85vh;overflow:auto}
 .sidebar h3{margin:6px;color:#7c3aed}
 .sidebtn{display:block;width:100%;text-align:left;padding:11px;margin:5px 0;border:1px solid #ede9fe;background:#faf5ff;border-radius:10px;font-weight:800;cursor:pointer}
@@ -66,7 +66,7 @@ HTML = r"""
 .tabs button.active{color:#7c3aed;border-bottom:3px solid #7c3aed}
 .search{margin:0 12px;display:flex;gap:8px;padding:10px;background:#fff}
 .search input,.search select{padding:11px;border:1px solid #ddd6fe;border-radius:10px}.search input{flex:1}
-.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;padding:12px}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;padding:12px 8px 12px 12px;width:100%}
 @media(min-width:900px){.grid{grid-template-columns:repeat(4,1fr)}.banner h1{font-size:34px}}
 @media(max-width:800px){.layout{flex-direction:column}.sidebar{width:calc(100% - 24px);position:static;max-height:none}.sidebar .btns{display:flex;overflow-x:auto;gap:6px}.sidebtn{white-space:nowrap;width:auto}.main{width:100%}}
 .card{background:#fff;border:1px solid #ddd6fe;border-radius:14px;overflow:hidden}.card img{width:100%;height:170px;object-fit:cover}
