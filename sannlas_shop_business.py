@@ -97,6 +97,35 @@ function stockOf(p){let v=p.stock??p.quantity??p.inventory??p.qty;return v===und
 async function openPanel(key,title,btn){
  document.querySelectorAll('.sidebtn').forEach(b=>b.classList.remove('active'));btn.classList.add('active');
  panel.style.display='block';
+ if(key==='expiry'){
+  let expiry=shop.subscription_expiry||shop.expiry_date||shop.expires_at||shop.plan_expiry||'';
+  let days=expiry?Math.ceil((new Date(expiry)-new Date())/86400000):null;
+  let state=days===null?'🧪 TEST MODE - No expiry date in database yet':days<0?'🔴 EXPIRED':days<=7?'🟠 Expiring soon':'🟢 Active';
+  panel.innerHTML=`
+  <h2 style="margin:0;color:#7c3aed">⏳ Expiry & Downgrade Management</h2>
+  <p>What happens when a seller stops paying for Business Shop.</p>
+  <div class="dcards">
+   <div class="dcard">📌 Expiry Detection<b>${state}</b></div>
+   <div class="dcard">📅 Expiry Date<b>${esc(expiry||'Not set yet')}</b></div>
+   <div class="dcard">⏰ Days Remaining<b>${days===null?'—':days}</b></div>
+   <div class="dcard">🛍️ Products<b>${prods.length} preserved</b></div>
+  </div>
+  <div class="warn"><h3>🚫 Feature Restrictions on Expiry</h3>
+  Business features lock: Analytics, Promotions, CRM, Team, API and other Business tools.<br>
+  Shop stays visible on lower package rules until seller renews.</div>
+  <div class="dsec"><h3>🛍️ Product Preservation</h3>Existing products are <b>kept, not deleted</b>, when subscription expires or seller downgrades.</div>
+  <div class="dsec"><h3>⬇️ Downgrade Product Control</h3>
+  Seller cannot publish new products until product count is within the lower package limit.<br>
+  Current: <b>${prods.length} products</b>. Extra products above lower limit become hidden/inactive, preserved for re-upgrade.</div>
+  <div class="dsec"><h3>👨‍👩‍👧 Staff Downgrade Rules</h3>Additional staff accounts become <b>inactive / read-only</b> after downgrade. Owner account stays active.</div>
+  <div class="dsec"><h3>🎟️ Coupon Expiry Handling</h3>Active Business coupons stop working on expiry. Coupons are preserved in history, buyers cannot redeem them.</div>
+  <div class="dsec"><h3>📣 Campaign Expiry Handling</h3>Promotional campaigns pause on expiry. Campaigns resume only after renewal, if campaign date has not passed.</div>
+  <div class="dsec"><h3>🧾 Order Preservation</h3>Orders already placed continue to be honoured. Seller must complete/deliver existing orders even after expiry.</div>
+  <div class="dsec"><h3>🕒 Audit Preservation</h3>Staff activity history is kept after expiry/downgrade, not deleted.</div>
+  <button onclick="location.href='/shop-packages'">💳 Renew Business Shop - UGX 25,000</button>
+  <button onclick="panel.style.display='none'">✖ Close</button>`;
+  panel.scrollIntoView({behavior:'smooth'});return;
+ }
  if(key==='subscription'){
   let status=shop.subscription_status||shop.plan_status||shop.status||'TEST MODE - Not verified';
   let expiry=shop.subscription_expiry||shop.expiry_date||shop.expires_at||shop.plan_expiry||'Not set in database yet';
