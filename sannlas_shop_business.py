@@ -97,6 +97,66 @@ function stockOf(p){let v=p.stock??p.quantity??p.inventory??p.qty;return v===und
 async function openPanel(key,title,btn){
  document.querySelectorAll('.sidebtn').forEach(b=>b.classList.remove('active'));btn.classList.add('active');
  panel.style.display='block';
+ if(key==='inventory'){
+  let hist=JSON.parse(localStorage.getItem('inv_hist_'+slug)||'[]');
+  let thr=+localStorage.getItem('inv_thr_'+slug)||5;
+  let me='Owner';try{me=JSON.parse(localStorage.getItem('sannlas_user')||'{}').name||me}catch(e){}
+  window.invThr=function(v){localStorage.setItem('inv_thr_'+slug,v);openPanel('inventory','',document.querySelector('.sidebtn.active'))};
+  window.invAdj=function(i){
+   let p=prods[i],cur=stockOf(p)??0;
+   let ch=+prompt(p.name+'\nCurrent stock: '+cur+'\nEnter change: +10 received, -2 sold/damaged','10');if(!ch)return;
+   let reason=prompt('Reason for adjustment?','New stock received')||'Adjustment';
+   p.stock=Math.max(0,cur+ch);
+   hist.unshift({product:p.name,prev:cur,change:ch,new:p.stock,reason,person:me,time:new Date().toLocaleString()});
+   localStorage.setItem('inv_hist_'+slug,JSON.stringify(hist.slice(0,50)));
+   openPanel('inventory','',document.querySelector('.sidebtn.active'));
+  };
+  window.invBulk=function(){
+   let sel=[...document.querySelectorAll('.invchk:checked')];if(!sel.length){alert('Select products first');return}
+   let ch=+prompt('Stock change for '+sel.length+' products? +10 / -2','10');if(!ch)return;
+   sel.forEach(c=>{let p=prods[c.value],cur=stockOf(p)??0;p.stock=Math.max(0,cur+ch);
+    hist.unshift({product:p.name,prev:cur,change:ch,new:p.stock,reason:'Bulk editing',person:me,time:new Date().toLocaleString()})});
+   localStorage.setItem('inv_hist_'+slug,JSON.stringify(hist.slice(0,50)));
+   openPanel('inventory','',document.querySelector('.sidebtn.active'));
+  };
+  window.invCSV=function(inp){
+   let f=inp.files[0];if(!f)return;
+   if(f.size>1000000){invMsg.innerHTML='❌ CSV too big: max 1MB upload limit';return}
+   f.text().then(t=>{let rows=t.trim().split('\n');
+    if(rows.length>101){invMsg.innerHTML='❌ Too many rows: max 100 products per import';return}
+    if(!rows[0].toLowerCase().includes('name')||!rows[0].toLowerCase().includes('price')){invMsg.innerHTML='❌ Invalid CSV: needs name,price,stock';return}
+    invMsg.innerHTML=`✅ CSV validated: ${rows.length-1} products ready. Saving connects in Backend feature.`});
+  };
+  let low=prods.filter(p=>{let s=stockOf(p);return s!==null&&s<=thr});
+  let totalUnits=prods.reduce((a,p)=>a+(stockOf(p)||0),0);
+  panel.innerHTML=`
+  <h2 style="margin:0;color:#7c3aed">📦 Inventory Management</h2>
+  <p>Manage product availability and stock quantities.</p>
+  <div class="dcards">
+   <div class="dcard">📦 Total Units in Stock<b>${totalUnits}</b></div>
+   <div class="dcard">🛍️ Products Tracked<b>${prods.length}</b></div>
+   <div class="dcard">⚠️ Low-Stock Products<b>${low.length}</b></div>
+  </div>
+  <div class="dsec"><h3>🔔 Low-Stock Threshold</h3>
+  Alert me when stock reaches:
+  <input type="number" value="${thr}" min="0" style="width:70px;padding:8px" onchange="invThr(this.value)"> units</div>
+  <div class="warn"><h3>⚠️ Low-Stock Alerts</h3>${low.length?low.map(p=>`<p>• ${esc(p.name)} - only ${stockOf(p)} left</p>`).join(''):'✅ No low-stock products'}</div>
+  <button onclick="invBulk()">✏️ Bulk Stock Editing (Selected)</button>
+  <div class="dsec"><h3>📥 CSV Product Import</h3><small>Template: name,price,stock • Max 100 rows, 1MB</small><br>
+  <input type="file" accept=".csv" onchange="invCSV(this)"><p id="invMsg"></p></div>
+  <div class="dsec"><h3>🎨 Product Variants</h3>Variants like clothing sizes are managed in product & stock module. Each variant stock shows here once backend variant stock is connected.</div>
+  <div class="dsec"><h3>📋 Stock Quantities</h3>
+  ${prods.map((p,i)=>`<p><label><input type="checkbox" class="invchk" value="${i}"> <b>${esc(p.name)}</b></label><br>
+  📦 Stock: <b>${stockOf(p)??'Not set'}</b> ${(stockOf(p)??99)<=thr?'⚠️ LOW':''}
+  <button onclick="invAdj(${i})">➕➖ Adjust Stock</button></p>`).join('')}
+  </div>
+  <div class="dsec"><h3>🕒 Stock Movement History</h3>
+  ${hist.length?hist.map(h=>`<p>• <b>${esc(h.product)}</b>: ${h.prev} → ${h.new} (${h.change>0?'+':''}${h.change})<br>
+  <small>Reason: ${esc(h.reason)} • By: ${esc(h.person)} • ${esc(h.time)}</small></p>`).join(''):'No adjustments recorded yet. Adjust a product stock to start history.'}
+  </div>
+  <button onclick="panel.style.display='none'">✖ Close</button>`;
+  panel.scrollIntoView({behavior:'smooth'});return;
+ }
  if(key==='products'){
   window.pmPublish=function(){
    if(prods.length>=100){alert('❌ Limit reached: 100 active products. Upgrade or remove a product first.');return}
