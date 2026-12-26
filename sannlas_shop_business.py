@@ -97,6 +97,49 @@ function stockOf(p){let v=p.stock??p.quantity??p.inventory??p.qty;return v===und
 async function openPanel(key,title,btn){
  document.querySelectorAll('.sidebtn').forEach(b=>b.classList.remove('active'));btn.classList.add('active');
  panel.style.display='block';
+ if(key==='analytics'||key==='advanced'||key==='advancedanalytics'){
+  let ords=[],reels=[];
+  try{let d=await fetch('/api/shop/'+slug+'/orders').then(r=>r.json());ords=d.orders||d||[]}catch(e){}
+  try{let d=await fetch('/api/sannlas/reels/user/'+slug).then(r=>r.json());reels=d||[]}catch(e){}
+  if(!Array.isArray(ords))ords=[];if(!Array.isArray(reels))reels=[];
+  let paid=ords.filter(o=>['paid','delivered','completed'].includes((o.status||'').toLowerCase()));
+  let rev=paid.reduce((a,o)=>a+Number(o.amount||o.total||o.price||0),0);
+  let views=reels.reduce((a,r)=>a+Number(r.views||0),0);
+  let buyers={};ords.forEach(o=>{let b=o.buyer_name||o.customer_name||'Guest';buyers[b]=(buyers[b]||0)+1});
+  let repeat=Object.values(buyers).filter(n=>n>1).length;
+  let months={};paid.forEach(o=>{let m=(o.created_at||o.date||'').slice(0,7)||'Unknown';
+   months[m]=(months[m]||0)+Number(o.amount||o.total||o.price||0)});
+  let prodRev={};paid.forEach(o=>{let p=o.product_name||o.title||'Product';
+   prodRev[p]=(prodRev[p]||0)+Number(o.amount||o.total||o.price||0)});
+  let topProd=Object.entries(prodRev).sort((a,b)=>b[1]-a[1]).slice(0,5);
+  let maxM=Math.max(...Object.values(months),1);
+  panel.innerHTML=`
+  <h2 style="margin:0;color:#7c3aed">📊 Advanced Analytics</h2>
+  <p>Deeper insights to grow your shop.</p>
+  <div class="dcards">
+   <div class="dcard">💰 Revenue (Paid)<b>UGX ${rev.toLocaleString()}</b></div>
+   <div class="dcard">🧾 Avg Order Value<b>UGX ${paid.length?Math.round(rev/paid.length).toLocaleString():0}</b></div>
+   <div class="dcard">🎬 Reel Views → Orders<b>${views.toLocaleString()} → ${ords.length}</b><small>${views?(ords.length/views*100).toFixed(2):0}% conversion</small></div>
+   <div class="dcard">🔁 Repeat Buyer Rate<b>${Object.keys(buyers).length?Math.round(repeat/Object.keys(buyers).length*100):0}%</b><small>${repeat} repeat buyers</small></div>
+   <div class="dcard">✅ Order Success Rate<b>${ords.length?Math.round(paid.length/ords.length*100):0}%</b><small>${paid.length}/${ords.length} paid</small></div>
+   <div class="dcard">🎥 Total Reels<b>${reels.length}</b><small>avg ${reels.length?Math.round(views/reels.length):0} views/reel</small></div>
+  </div>
+  <div class="dsec"><h3>📈 Revenue Trend by Month</h3>
+  ${Object.keys(months).length?Object.entries(months).sort().map(([m,v])=>`
+   <p>${esc(m)} - <b>UGX ${v.toLocaleString()}</b></p>
+   <div style="background:#ede9fe;border-radius:8px"><div style="background:#7c3aed;height:14px;border-radius:8px;width:${Math.round(v/maxM*100)}%"></div></div>`).join(''):'No paid orders yet.'}
+  </div>
+  <div class="dsec"><h3>🏆 Top Products by Revenue</h3>
+  ${topProd.length?topProd.map(([p,v],i)=>`<p>${i+1}. <b>${esc(p)}</b> - UGX ${v.toLocaleString()}</p>`).join(''):'No sales yet.'}
+  </div>
+  <div class="dsec"><h3>💡 Smart Insights</h3>
+  <p>• ${views>1000?'Your reels get strong views. Add clear Buy Now call-to-action to convert viewers.':'Post more product reels to increase views.'}</p>
+  <p>• ${repeat?'Repeat buyers exist. Reward them with a loyalty coupon in Promotions.':'No repeat buyers yet. Follow up first-time customers in CRM.'}</p>
+  <p>• ${paid.length<ords.length?'Some orders unpaid. Check Orders for pending payments to follow up.':'All orders paid. Excellent!'}</p>
+  </div>
+  <button onclick="panel.style.display='none'">✖ Close</button>`;
+  panel.scrollIntoView({behavior:'smooth'});return;
+ }
  if(key==='reelsins'||key==='reels'||key==='reelsinsights'){
   let reels=[];
   try{let d=await fetch('/api/sannlas/reels/user/'+slug).then(r=>r.json());reels=d.reels||d||[]}catch(e){}
