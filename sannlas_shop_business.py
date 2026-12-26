@@ -97,6 +97,52 @@ function stockOf(p){let v=p.stock??p.quantity??p.inventory??p.qty;return v===und
 async function openPanel(key,title,btn){
  document.querySelectorAll('.sidebtn').forEach(b=>b.classList.remove('active'));btn.classList.add('active');
  panel.style.display='block';
+ if(key==='products'){
+  window.pmPublish=function(){
+   if(prods.length>=100){alert('❌ Limit reached: 100 active products. Upgrade or remove a product first.');return}
+   location.href='/sell?mode=form';
+  };
+  window.pmImport=function(inp){
+   let f=inp.files[0];if(!f)return;
+   f.text().then(t=>{
+    let rows=t.trim().split('\n');let head=rows[0].toLowerCase();
+    if(!head.includes('name')||!head.includes('price')){pmMsg.innerHTML='❌ Invalid CSV: first row must have name,price';return}
+    pmMsg.innerHTML=`✅ Valid CSV: <b>${rows.length-1} products</b> ready to import.<br><small>Preview: ${esc(rows.slice(1,4).join(' | '))}</small><br><small>Import saving connects to backend in Backend feature.</small>`;
+   });
+  };
+  window.pmBulk=function(){
+   let sel=[...document.querySelectorAll('.pmchk:checked')];
+   if(!sel.length){alert('Select products first');return}
+   let pct=+prompt('Discount % for '+sel.length+' selected products?','10');if(!pct)return;
+   sel.forEach(c=>{let el=document.getElementById('pmprice'+c.value);let old=+el.dataset.price;el.innerHTML='<s>UGX '+old.toLocaleString()+'</s> <b>UGX '+Math.round(old*(100-pct)/100).toLocaleString()+'</b>'});
+   pmMsg.innerHTML=`✅ Bulk edit preview: ${pct}% discount applied to ${sel.length} products. Saving connects to backend in Backend feature.`;
+  };
+  panel.innerHTML=`
+  <h2 style="margin:0;color:#7c3aed">🛍️ Product Management</h2>
+  <p>Business Shop catalogue, built on Basic Shop product system.</p>
+  <div class="dcards">
+   <div class="dcard">🛍️ Product Catalogue<b>${prods.length} products</b></div>
+   <div class="dcard">📌 Active Product Limit<b>${prods.length} / 100</b><div class="bar"><i style="width:${prods.length}%"></i></div></div>
+   <div class="dcard">👁️ Total Product Views<b>${prods.reduce((a,p)=>a+(+p.views||0),0)}</b></div>
+   <div class="dcard">🛒 Total Sold<b>${prods.reduce((a,p)=>a+(+p.sold||0),0)}</b></div>
+  </div>
+  <button onclick="pmPublish()">➕ Publish Product</button>
+  <button onclick="pmBulk()">✏️ Bulk Editing (Discount Selected)</button>
+  <div class="dsec"><h3>📥 Product Importing (CSV)</h3>
+  <small>CSV first row must be: name,price,stock</small><br>
+  <input type="file" accept=".csv" onchange="pmImport(this)">
+  <p id="pmMsg"></p></div>
+  <div class="dsec"><h3>🎨 Product Variants</h3>Variants (size, colour, stock per variant) are managed inside each product in the product & stock module.
+  <br><button onclick="pmPublish()">➕ Add Product With Variants</button></div>
+  <div class="dsec"><h3>📋 Catalogue & Product Performance</h3>
+  ${prods.map((p,i)=>`<p><label><input type="checkbox" class="pmchk" value="${i}"> <b>${esc(p.name||p.title)}</b></label><br>
+  <span id="pmprice${i}" data-price="${p.discount_price||p.price||0}">UGX ${Number(p.discount_price||p.price||0).toLocaleString()}</span>
+  • 👁️ ${p.views||0} views • 🛒 ${p.sold||0} sold • 📦 Stock: ${stockOf(p)??'—'}
+  <a href="/product/${p.id||p._id}">View</a></p>`).join('')||'No products'}
+  </div>
+  <button onclick="panel.style.display='none'">✖ Close</button>`;
+  panel.scrollIntoView({behavior:'smooth'});return;
+ }
  if(key==='bi'){
   let ords=[];try{let d=await fetch('/api/shop/'+slug+'/orders').then(r=>r.json());ords=d.orders||d||[]}catch(e){}
   if(!Array.isArray(ords))ords=[];
