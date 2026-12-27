@@ -11,20 +11,20 @@ HTML = r"""
 *{box-sizing:border-box}body{font-family:system-ui;margin:0;background:#111827;color:#fff}
 .top{background:#000;color:#fff;padding:12px 16px;display:flex;justify-content:space-between;position:sticky;top:0;z-index:9;border-bottom:1px solid #FFCC02}
 .top a{color:#fff;text-decoration:none;font-weight:900}.top b{color:#FFCC02}
-.banner{background:linear-gradient(100deg,#000 55%,#b45309);color:#fff;padding:26px 22px;border-radius:0 0 28px 0;border-bottom:2px solid #FFCC02}
+.banner{background:linear-gradient(100deg,#000 55%,#b45309);color:#fff;padding:26px 22px;border-radius:0 0 28px 0;border-bottom:2px solid #FFCC02;margin-right:250px}
 .banner h1{margin:0;font-size:38px;color:#FFCC02}.banner .sub{letter-spacing:6px;font-weight:900}
 .profile{max-width:1200px;margin:auto;display:flex;gap:16px;align-items:center;padding:18px 0 0;flex-wrap:wrap}
 .avatar{width:110px;height:110px;border-radius:50%;border:4px solid #FFCC02;overflow:hidden;background:#000;color:#FFCC02;display:flex;align-items:center;justify-content:center;font-size:44px;font-weight:900}
 .avatar img{width:100%;height:100%;object-fit:cover}
 .name{font-size:28px;font-weight:900;color:#FFCC02}.badge{background:linear-gradient(135deg,#FFCC02,#b45309);color:#000;padding:5px 12px;border-radius:8px;font-weight:900;font-size:12px}
 .stats{display:flex;gap:26px;margin-top:10px;text-align:center}.stats b{display:block;font-size:19px;color:#FFCC02}.stats span{font-size:12px;opacity:.9}
-.actions,.features{max-width:1200px;margin:auto;display:flex;gap:8px;padding:16px 16px 0;flex-wrap:wrap}
+.actions,.features{margin-right:250px;display:flex;gap:8px;padding:16px 16px 0;flex-wrap:wrap}
 .actions button,.actions a{flex:1;min-width:130px;padding:12px;border:none;border-radius:10px;font-weight:900;text-align:center;text-decoration:none;cursor:pointer}
 .follow{background:#FFCC02;color:#000}.msg{background:#000;color:#FFCC02;border:2px solid #FFCC02!important}
 .wa{background:#25D366;color:#fff}.call{background:#fff;color:#000}
 .feat{flex:1;min-width:150px;background:#000;border:2px solid #FFCC02;color:#FFCC02;padding:14px;border-radius:14px;text-align:center}
 .feat:first-child{background:#FFCC02;color:#000}
-.owner{max-width:1200px;margin:12px auto;background:#FFCC02;color:#000;border:2px solid #b45309;border-radius:12px;padding:12px;text-align:center;font-weight:900}
+.owner{margin:12px 262px 12px 16px;background:#FFCC02;color:#000;border:2px solid #b45309;border-radius:12px;padding:12px;text-align:center;font-weight:900}
 .tabs{max-width:1200px;margin:16px auto 0;display:flex;background:#000}.tabs button{flex:1;padding:13px;border:none;background:none;font-weight:900;color:#9ca3af}
 .tabs button.active{color:#FFCC02;border-bottom:3px solid #FFCC02}
 .search{max-width:1200px;margin:auto;display:flex;gap:8px;padding:10px;background:#000}
@@ -34,9 +34,9 @@ HTML = r"""
 .card{background:#1f2937;border:1px solid #FFCC02;border-radius:14px;overflow:hidden;color:#fff}.card img{width:100%;height:170px;object-fit:cover}
 .body{padding:10px}.body h4{margin:0 0 6px;height:34px;overflow:hidden}.price{color:#FFCC02;font-weight:900}
 .view{display:block;background:#000;color:#FFCC02;border:1px solid #FFCC02;text-align:center;padding:9px;border-radius:9px;text-decoration:none;font-weight:900;margin-top:8px}
-.layout{display:flex;align-items:flex-start;width:100%}
+.layout{display:flex;align-items:flex-start;margin-right:250px}
 .main{flex:1;min-width:0}
-.sidebar{width:250px;flex-shrink:0;background:#000;border:2px solid #FFCC02;border-radius:14px;margin:16px 12px 16px 0;padding:10px;position:sticky;top:52px;height:calc(100vh - 62px);overflow-y:auto}
+.sidebar{position:fixed;right:0;top:46px;bottom:0;width:250px;background:#000;border-left:2px solid #FFCC02;padding:10px;overflow-y:auto;z-index:8}
 .sidebar h3{margin:6px;color:#FFCC02}
 .sidebtn{display:block;width:100%;text-align:left;padding:11px;margin:5px 0;border:1px solid #FFCC02;background:#1f2937;color:#fff;border-radius:10px;font-weight:800;cursor:pointer}
 .sidebtn.active,.sidebtn:hover{background:#FFCC02;color:#000}
