@@ -52,15 +52,15 @@ HTML = r"""
 <div class="banner" style="padding:0;overflow:hidden;height:340px"><img src="/premium-banner.jpg" style="width:100%;height:100%;display:block;object-fit:cover;object-position:center 35%"></div>
 <div class="features"><div class="feat"><b>⭐ Priority</b><br><small>Top Listing</small></div><div class="feat"><b>📈 Analytics</b><br><small>Advanced</small></div><div class="feat"><b>👑 VIP</b><br><small>Support</small></div></div>
 <div class="actions" id="actions"></div><div id="owner"></div>
-<div class="layout"><div class="main"><div class="panel" id="panel"></div><div class="tabs"><button class="active" id="tp" onclick="tab('p')">🛍️ Products</button><button id="tr" onclick="tab('r')">🎬 Reels</button></div>
+<div class="layout"><div class="main"><div class="panel" id="panel"></div><div id="productsSection" style="display:none"><div class="tabs"><button class="active" id="tp" onclick="tab('p')">🛍️ Products</button><button id="tr" onclick="tab('r')">🎬 Reels</button></div>
 <div class="search"><input id="q" placeholder="🔍 Search in this shop..." oninput="render()"><select id="sort" onchange="render()"><option value="">Sort: Popular</option><option value="low">Price: Low to High</option><option value="high">Price: High to Low</option></select></div>
 <div id="loading" style="text-align:center;padding:40px">⏳ Loading...</div>
-<div class="grid" id="grid"></div><div class="grid" id="reels" style="display:none"></div></div>
+<div class="grid" id="grid"></div><div class="grid" id="reels" style="display:none"></div></div></div>
 <aside class="sidebar" id="sidebar"><div class="profile"><div class="avatar" id="avatar">S</div><div>
 <div class="name" id="shopName">Loading...</div><span class="badge">👑 PREMIUM SHOP</span>
 <div id="meta" style="margin-top:8px"></div>
 <div class="stats"><div><b id="following">0</b><span>Following</span></div><div><b id="followers">0</b><span>Followers</span></div><div><b id="likes">0</b><span>Likes</span></div><div><b id="views">0</b><span>Views</span></div></div>
-</div></div><div style="background:#FFCC02;color:#000;font-weight:900;font-size:18px;padding:12px 14px;border-radius:8px;margin:10px 0">▦&nbsp; Dashboard</div><div id="sideBtns"></div></aside></div>
+</div></div><div style="background:#FFCC02;color:#000;font-weight:900;font-size:18px;padding:12px 14px;border-radius:8px;margin:10px 0">▦&nbsp; Dashboard</div><div id="sideBtns"><button class="sidebtn" id="productsBtn" onclick="showProducts()"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FFCC02" stroke-width="2" style="vertical-align:-4px;margin-right:8px"><path d="M21 8l-9-5-9 5v8l9 5 9-5V8z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg>Products</button></div></aside></div>
 <script>
 let slug='__SLUG__',shop={},prods=[];
 function clean(s){return (s||'shop').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')}
@@ -103,6 +103,7 @@ async function tab(t){
  if(t==='r'&&!reels.innerHTML){let r=await fetch('/api/sannlas/reels/feed?shop='+slug).then(r=>r.json()).catch(()=>[]);
  reels.innerHTML=r.length?r.map(x=>`<div class="card"><video src="${x.video_url}" muted style="width:100%;height:260px;object-fit:cover"></video></div>`).join(''):'<p>No reels yet</p>';}
 }
+function showProducts(){let s=document.getElementById('productsSection');let open=s.style.display!=='none';s.style.display=open?'none':'block';document.getElementById('productsBtn').classList.toggle('active',!open);if(!open)s.scrollIntoView({behavior:'smooth'})}
 load();
 </script></body></html>
 """
