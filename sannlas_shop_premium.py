@@ -2,7 +2,7 @@ from flask import Blueprint, send_from_directory
 import os
 premium_bp = Blueprint('premium_bp', __name__)
 
-@premium_bp.route('/static/premium-banner.jpg')
+@premium_bp.route('/premium-banner.jpg')
 def premium_banner():
     return send_from_directory(os.path.join(os.path.dirname(__file__),'static'),'premium-banner.jpg')
 @premium_bp.route('/shop-premium/<path:slug>')
@@ -46,10 +46,10 @@ HTML = r"""
 .sidebtn.active,.sidebtn:hover{background:#FFCC02;color:#000}
 .panel{display:none;background:#000;border:2px solid #FFCC02;border-radius:14px;margin:16px 12px 0;padding:18px;color:#fff}
 .tabs,.search,.grid{max-width:none;margin-left:12px;margin-right:12px}
-@media(max-width:800px){.layout{flex-direction:column}.sidebar{width:calc(100% - 24px);position:static;height:auto;margin:16px 12px}.main{width:100%}}
+@media(max-width:800px){.layout{flex-direction:column}.sidebar{width:calc(100% - 24px);position:static;height:auto;margin:16px 12px}.main{width:100%}.banner{margin-right:0!important}.actions,.features{margin-right:0}.owner{margin-right:16px}}
 </style></head><body>
 <div class="top"><a href="/all-shops">← Shops</a><b>SANNLAS</b><span>🛒</span></div>
-<div class="banner" style="padding:0;overflow:hidden"><img src="/static/premium-banner.jpg" style="width:100%;display:block;object-fit:cover"></div>
+<div class="banner" style="padding:0;overflow:hidden"><img src="/premium-banner.jpg" style="width:100%;display:block;object-fit:cover"></div>
 <div class="features"><div class="feat"><b>⭐ Priority</b><br><small>Top Listing</small></div><div class="feat"><b>📈 Analytics</b><br><small>Advanced</small></div><div class="feat"><b>👑 VIP</b><br><small>Support</small></div></div>
 <div class="actions" id="actions"></div><div id="owner"></div>
 <div class="layout"><div class="main"><div class="panel" id="panel"></div><div class="tabs"><button class="active" id="tp" onclick="tab('p')">🛍️ Products</button><button id="tr" onclick="tab('r')">🎬 Reels</button></div>
