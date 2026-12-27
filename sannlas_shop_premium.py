@@ -45,8 +45,7 @@ HTML = r"""
 @media(max-width:800px){.layout{flex-direction:column}.sidebar{width:calc(100% - 24px);position:static;height:auto;margin:16px 12px}.main{width:100%}}
 </style></head><body>
 <div class="top"><a href="/all-shops">← Shops</a><b>SANNLAS</b><span>🛒</span></div>
-<div class="banner"><h1>SANNLAS</h1><div class="sub">PREMIUM SHOP</div><p>Luxury Quality. Priority Service.</p>
-</div>
+<div class="banner" style="display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap"><div><div style="font-size:42px;font-weight:900">👑 SANNLAS<span style="color:#FFCC02">.STORE</span></div><div style="color:#FFCC02;font-size:30px;font-weight:900;letter-spacing:3px">PREMIUM SHOP</div><div style="margin:8px 0">⭐ Luxury Quality • Priority Service • Premium Experience</div><span style="background:#FFCC02;color:#000;padding:8px 16px;border-radius:20px;font-weight:900">UGX 50,000 / month</span></div><div style="font-weight:800;line-height:2">👑 Premium Shop Dashboard<br>📦 300 Products<br>📈 Advanced Analytics<br>⭐ Priority Visibility<br>🎧 Priority Support<br>🏆 Premium Presentation</div></div>
 <div class="features"><div class="feat"><b>⭐ Priority</b><br><small>Top Listing</small></div><div class="feat"><b>📈 Analytics</b><br><small>Advanced</small></div><div class="feat"><b>👑 VIP</b><br><small>Support</small></div></div>
 <div class="actions" id="actions"></div><div id="owner"></div>
 <div class="layout"><div class="main"><div class="panel" id="panel"></div><div class="tabs"><button class="active" id="tp" onclick="tab('p')">🛍️ Products</button><button id="tr" onclick="tab('r')">🎬 Reels</button></div>
