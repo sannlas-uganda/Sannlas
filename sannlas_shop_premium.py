@@ -103,7 +103,7 @@ async function tab(t){
  if(t==='r'&&!reels.innerHTML){let r=await fetch('/api/sannlas/reels/feed?shop='+slug).then(r=>r.json()).catch(()=>[]);
  reels.innerHTML=r.length?r.map(x=>`<div class="card"><video src="${x.video_url}" muted style="width:100%;height:260px;object-fit:cover"></video></div>`).join(''):'<p>No reels yet</p>';}
 }
-function showProducts(){let s=document.getElementById('productsSection');let open=s.style.display!=='none';s.style.display=open?'none':'block';document.getElementById('productsBtn').classList.toggle('active',!open);if(!open)s.scrollIntoView({behavior:'smooth'})}
+function showProducts(){let s=document.getElementById('productsSection');let open=s.style.display==='block';s.style.display=open?'none':'block';document.getElementById('productsBtn').classList.toggle('active',!open)}
 load();
 </script></body></html>
 """
