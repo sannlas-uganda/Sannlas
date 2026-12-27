@@ -34,6 +34,15 @@ HTML = r"""
 .card{background:#1f2937;border:1px solid #FFCC02;border-radius:14px;overflow:hidden;color:#fff}.card img{width:100%;height:170px;object-fit:cover}
 .body{padding:10px}.body h4{margin:0 0 6px;height:34px;overflow:hidden}.price{color:#FFCC02;font-weight:900}
 .view{display:block;background:#000;color:#FFCC02;border:1px solid #FFCC02;text-align:center;padding:9px;border-radius:9px;text-decoration:none;font-weight:900;margin-top:8px}
+.layout{display:flex;align-items:flex-start;width:100%}
+.main{flex:1;min-width:0}
+.sidebar{width:250px;flex-shrink:0;background:#000;border:2px solid #FFCC02;border-radius:14px;margin:16px 12px 16px 0;padding:10px;position:sticky;top:52px;height:calc(100vh - 62px);overflow-y:auto}
+.sidebar h3{margin:6px;color:#FFCC02}
+.sidebtn{display:block;width:100%;text-align:left;padding:11px;margin:5px 0;border:1px solid #FFCC02;background:#1f2937;color:#fff;border-radius:10px;font-weight:800;cursor:pointer}
+.sidebtn.active,.sidebtn:hover{background:#FFCC02;color:#000}
+.panel{display:none;background:#000;border:2px solid #FFCC02;border-radius:14px;margin:16px 12px 0;padding:18px;color:#fff}
+.tabs,.search,.grid{max-width:none;margin-left:12px;margin-right:12px}
+@media(max-width:800px){.layout{flex-direction:column}.sidebar{width:calc(100% - 24px);position:static;height:auto;margin:16px 12px}.main{width:100%}}
 </style></head><body>
 <div class="top"><a href="/all-shops">← Shops</a><b>SANNLAS</b><span>🛒</span></div>
 <div class="banner"><h1>SANNLAS</h1><div class="sub">PREMIUM SHOP</div><p>Luxury Quality. Priority Service.</p>
@@ -44,10 +53,11 @@ HTML = r"""
 </div></div></div>
 <div class="features"><div class="feat"><b>⭐ Priority</b><br><small>Top Listing</small></div><div class="feat"><b>📈 Analytics</b><br><small>Advanced</small></div><div class="feat"><b>👑 VIP</b><br><small>Support</small></div></div>
 <div class="actions" id="actions"></div><div id="owner"></div>
-<div class="tabs"><button class="active" id="tp" onclick="tab('p')">🛍️ Products</button><button id="tr" onclick="tab('r')">🎬 Reels</button></div>
+<div class="layout"><div class="main"><div class="panel" id="panel"></div><div class="tabs"><button class="active" id="tp" onclick="tab('p')">🛍️ Products</button><button id="tr" onclick="tab('r')">🎬 Reels</button></div>
 <div class="search"><input id="q" placeholder="🔍 Search in this shop..." oninput="render()"><select id="sort" onchange="render()"><option value="">Sort: Popular</option><option value="low">Price: Low to High</option><option value="high">Price: High to Low</option></select></div>
 <div id="loading" style="text-align:center;padding:40px">⏳ Loading...</div>
-<div class="grid" id="grid"></div><div class="grid" id="reels" style="display:none"></div>
+<div class="grid" id="grid"></div><div class="grid" id="reels" style="display:none"></div></div>
+<aside class="sidebar" id="sidebar"><h3>👑 Owner Menu</h3><div id="sideBtns"></div></aside></div>
 <script>
 let slug='__SLUG__',shop={},prods=[];
 function clean(s){return (s||'shop').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')}
