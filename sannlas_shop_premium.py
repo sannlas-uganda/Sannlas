@@ -1,6 +1,10 @@
-from flask import Blueprint
+from flask import Blueprint, send_from_directory
+import os
 premium_bp = Blueprint('premium_bp', __name__)
 
+@premium_bp.route('/static/premium-banner.jpg')
+def premium_banner():
+    return send_from_directory(os.path.join(os.path.dirname(__file__),'static'),'premium-banner.jpg')
 @premium_bp.route('/shop-premium/<path:slug>')
 def shop_premium_page(slug):
     return HTML.replace('__SLUG__', slug)
