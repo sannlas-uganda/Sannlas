@@ -169,9 +169,9 @@ def admin_decide():
     shop['subscription_expiry']=base+int(pay.get('days',30))*24*60*60
     shop['product_limit_custom']=int(pay.get('product_limit',0))
     for _p in ('basic','business','premium'):
-    shop[_p+'_status']='approved' if pay['package']==_p else 'locked'
-    shop[_p+'_approved']=pay['package']==_p
-    shop[_p+'_expiry']=shop['subscription_expiry']*1000 if pay['package']==_p else 0
+        shop[_p+'_status']='approved' if pay['package']==_p else 'locked'
+        shop[_p+'_approved']=pay['package']==_p
+        shop[_p+'_expiry']=shop['subscription_expiry']*1000 if pay['package']==_p else 0
     save_db('shops.json',shops)
     pay['status']='approved'; pay['approved_at']=now; save_db('shop_payments.json',pays)
     return jsonify({'success':True,'message':'Approved: '+str(shop.get('business_name') or shop.get('name','shop'))+' now '+pay['package']})
