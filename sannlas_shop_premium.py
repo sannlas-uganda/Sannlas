@@ -13,11 +13,11 @@ HTML = r"""
 .top a{color:#fff;text-decoration:none;font-weight:900}.top b{color:#FFCC02}
 .banner{background:linear-gradient(100deg,#000 55%,#b45309);color:#fff;padding:26px 22px;border-radius:0 0 28px 0;border-bottom:2px solid #FFCC02;margin-right:250px}
 .banner h1{margin:0;font-size:38px;color:#FFCC02}.banner .sub{letter-spacing:6px;font-weight:900}
-.profile{max-width:1200px;margin:auto;display:flex;gap:16px;align-items:center;padding:18px 0 0;flex-wrap:wrap}
-.avatar{width:110px;height:110px;border-radius:50%;border:4px solid #FFCC02;overflow:hidden;background:#000;color:#FFCC02;display:flex;align-items:center;justify-content:center;font-size:44px;font-weight:900}
+.profile{display:flex;flex-direction:column;gap:8px;align-items:center;text-align:center;padding:10px 0;border-bottom:1px solid #FFCC02;margin-bottom:10px}
+.avatar{width:85px;height:85px;border-radius:50%;border:4px solid #FFCC02;overflow:hidden;background:#000;color:#FFCC02;display:flex;align-items:center;justify-content:center;font-size:44px;font-weight:900}
 .avatar img{width:100%;height:100%;object-fit:cover}
 .name{font-size:28px;font-weight:900;color:#FFCC02}.badge{background:linear-gradient(135deg,#FFCC02,#b45309);color:#000;padding:5px 12px;border-radius:8px;font-weight:900;font-size:12px}
-.stats{display:flex;gap:26px;margin-top:10px;text-align:center}.stats b{display:block;font-size:19px;color:#FFCC02}.stats span{font-size:12px;opacity:.9}
+.stats{display:flex;gap:14px;justify-content:center;margin-top:10px;text-align:center}.stats b{display:block;font-size:19px;color:#FFCC02}.stats span{font-size:12px;opacity:.9}
 .actions,.features{margin-right:250px;display:flex;gap:8px;padding:16px 16px 0;flex-wrap:wrap}
 .actions button,.actions a{flex:1;min-width:130px;padding:12px;border:none;border-radius:10px;font-weight:900;text-align:center;text-decoration:none;cursor:pointer}
 .follow{background:#FFCC02;color:#000}.msg{background:#000;color:#FFCC02;border:2px solid #FFCC02!important}
@@ -46,18 +46,18 @@ HTML = r"""
 </style></head><body>
 <div class="top"><a href="/all-shops">← Shops</a><b>SANNLAS</b><span>🛒</span></div>
 <div class="banner"><h1>SANNLAS</h1><div class="sub">PREMIUM SHOP</div><p>Luxury Quality. Priority Service.</p>
-<div class="profile"><div class="avatar" id="avatar">S</div><div>
-<div class="name" id="shopName">Loading...</div><span class="badge">👑 PREMIUM SHOP</span>
-<div id="meta" style="margin-top:8px"></div>
-<div class="stats"><div><b id="following">0</b><span>Following</span></div><div><b id="followers">0</b><span>Followers</span></div><div><b id="likes">0</b><span>Likes</span></div><div><b id="views">0</b><span>Views</span></div></div>
-</div></div></div>
+</div>
 <div class="features"><div class="feat"><b>⭐ Priority</b><br><small>Top Listing</small></div><div class="feat"><b>📈 Analytics</b><br><small>Advanced</small></div><div class="feat"><b>👑 VIP</b><br><small>Support</small></div></div>
 <div class="actions" id="actions"></div><div id="owner"></div>
 <div class="layout"><div class="main"><div class="panel" id="panel"></div><div class="tabs"><button class="active" id="tp" onclick="tab('p')">🛍️ Products</button><button id="tr" onclick="tab('r')">🎬 Reels</button></div>
 <div class="search"><input id="q" placeholder="🔍 Search in this shop..." oninput="render()"><select id="sort" onchange="render()"><option value="">Sort: Popular</option><option value="low">Price: Low to High</option><option value="high">Price: High to Low</option></select></div>
 <div id="loading" style="text-align:center;padding:40px">⏳ Loading...</div>
 <div class="grid" id="grid"></div><div class="grid" id="reels" style="display:none"></div></div>
-<aside class="sidebar" id="sidebar"><h3>Dashboard</h3><div id="sideBtns"></div></aside></div>
+<aside class="sidebar" id="sidebar"><div class="profile"><div class="avatar" id="avatar">S</div><div>
+<div class="name" id="shopName">Loading...</div><span class="badge">👑 PREMIUM SHOP</span>
+<div id="meta" style="margin-top:8px"></div>
+<div class="stats"><div><b id="following">0</b><span>Following</span></div><div><b id="followers">0</b><span>Followers</span></div><div><b id="likes">0</b><span>Likes</span></div><div><b id="views">0</b><span>Views</span></div></div>
+</div></div><h3>Dashboard</h3><div id="sideBtns"></div></aside></div>
 <script>
 let slug='__SLUG__',shop={},prods=[];
 function clean(s){return (s||'shop').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')}
