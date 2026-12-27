@@ -46,10 +46,10 @@ HTML = r"""
 .sidebtn.active,.sidebtn:hover{background:#FFCC02;color:#000}
 .panel{display:none;background:#000;border:2px solid #FFCC02;border-radius:14px;margin:16px 12px 0;padding:18px;color:#fff}
 .tabs,.search,.grid{max-width:none;margin-left:12px;margin-right:12px}
-@media(max-width:800px){.layout{flex-direction:column}.sidebar{width:calc(100% - 24px);position:static;height:auto;margin:16px 12px}.main{width:100%}.banner{margin-right:0!important}.actions,.features{margin-right:0}.owner{margin-right:16px}}
+@media(max-width:800px){.layout{flex-direction:column}.sidebar{width:calc(100% - 24px);position:static;height:auto;margin:16px 12px}.main{width:100%}.banner{margin-right:0!important;height:180px!important}.actions,.features{margin-right:0}.owner{margin-right:16px}}
 </style></head><body>
 <div class="top"><a href="/all-shops">← Shops</a><b>SANNLAS</b><span>🛒</span></div>
-<div class="banner" style="padding:0;overflow:hidden"><img src="/premium-banner.jpg" style="width:100%;display:block;object-fit:cover"></div>
+<div class="banner" style="padding:0;overflow:hidden;height:340px"><img src="/premium-banner.jpg" style="width:100%;height:100%;display:block;object-fit:cover;object-position:center 35%"></div>
 <div class="features"><div class="feat"><b>⭐ Priority</b><br><small>Top Listing</small></div><div class="feat"><b>📈 Analytics</b><br><small>Advanced</small></div><div class="feat"><b>👑 VIP</b><br><small>Support</small></div></div>
 <div class="actions" id="actions"></div><div id="owner"></div>
 <div class="layout"><div class="main"><div class="panel" id="panel"></div><div class="tabs"><button class="active" id="tp" onclick="tab('p')">🛍️ Products</button><button id="tr" onclick="tab('r')">🎬 Reels</button></div>
