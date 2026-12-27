@@ -1065,7 +1065,10 @@ async function load(){
  let logo=shop.logo||shop.logo_url||'';
  avatar.innerHTML=logo?`<img src="${logo}">`:(shopName.innerText[0]||'S').toUpperCase();
  let me=null;try{me=JSON.parse(localStorage.getItem('sannlas_user')||'null')}catch(e){}
- let isOwner=true; // TEST MODE - lock at the end
+ let isOwner=me&&(((shop.owner_email||shop.email||'').toLowerCase()&&(shop.owner_email||shop.email||'').toLowerCase()===(me.email||'').toLowerCase())||clean(me.shop_slug||me.business_name||me.shop_name||'')===slug);
+ let _exp=Number(shop.subscription_expiry||0); if(_exp&&_exp<1e12)_exp*=1000;
+ let _approved=shop.package=='business'&&shop.subscription_status=='active'&&(!_exp||_exp>Date.now())&&shop.business_status!='pending_approval'&&shop.business_status!='rejected';
+ if(!_approved){document.body.insertAdjacentHTML('beforeend',`<div style="position:fixed;inset:0;background:rgba(0,0,0,.88);z-index:9998;display:flex;align-items:center;justify-content:center;padding:16px"><div style="background:#fff;border-radius:20px;padding:30px;text-align:center;max-width:430px;width:100%"><div style="font-size:70px">🔒</div><h2>Business Shop Locked</h2><p>${shop.business_status=='pending_approval'?'⏳ Payment submitted. Waiting admin approval.':shop.business_status=='rejected'?'❌ Payment rejected. Please pay again.':'This shop is not on paid Business. Pay UGX 25,000 and wait admin approval to unlock.'}</p><p><b>💼 BUSINESS SHOP • UGX 25,000 / month</b></p>${isOwner?`<button onclick="location.href='/shop-packages'" style="width:100%;background:#7c3aed;color:#fff;border:none;padding:15px;border-radius:11px;font-weight:900">💳 Pay / Renew Business</button>`:`<button onclick="location.href='/'" style="width:100%;background:#7c3aed;color:#fff;border:none;padding:15px;border-radius:11px;font-weight:900">🏠 Back to SANNLAS</button>`}</div></div>`)}
  let phone=(shop.phone||'').replace(/[^0-9]/g,'');
  if(isOwner)sidebar.style.display='block';
  actions.innerHTML=isOwner?`<button class="follow">👑 This is YOUR Shop</button><button class="msg" onclick="share()">↗️ Share</button>`
