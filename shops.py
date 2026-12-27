@@ -343,6 +343,11 @@ def shop_stats(slug):
 
 @shops_bp.route('/shop/<path:slug>')
 def shop_page_slug(slug):
+    shop = get_shop_fast(clean_slug_fix(slug))
+    if shop:
+        pkg = str(shop.get('package') or '').lower()
+        if pkg in ('basic','business','premium'):
+            return redirect('/shop-'+pkg+'/'+clean_slug_fix(slug))
     return """
 <!DOCTYPE html>
 <html><head><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -988,7 +993,10 @@ def my_shop_redirect():
     shops = load_db('shops.json', []) or []
     shop = next((s for s in shops if str(s.get('owner_email','')).lower().strip() == email), None)
     if shop and (shop.get('shop_slug') or shop.get('slug')):
-        return redirect('/shop/' + (shop.get('shop_slug') or shop.get('slug')))
+        slug = shop.get('shop_slug') or shop.get('slug')
+        pkg = str(shop.get('package') or '').lower()
+        prefix = {'basic':'/shop-basic/','business':'/shop-business/','premium':'/shop-premium/'}.get(pkg,'/shop/')
+        return redirect(prefix + slug)
     users = load_db('users.json', []) or []
     user = next((u for u in users if str(u.get('email','')).lower().strip() == email), None)
     if user and user.get('business'):
