@@ -110,6 +110,15 @@ async function tab(t){
  reels.innerHTML=r.length?r.map(x=>`<div class="card"><video src="${x.video_url}" muted style="width:100%;height:260px;object-fit:cover"></video></div>`).join(''):'<p>No reels yet</p>';}
 }
 function showProducts(){let s=document.getElementById('productsSection');let open=s.style.display==='block';s.style.display=open?'none':'block';document.getElementById('productsBtn').classList.toggle('active',!open)}
+function showFeature(btn,title,desc){
+ let p=document.getElementById('panel');
+ let same=p.dataset.title===title&&p.style.display==='block';
+ document.querySelectorAll('#sideBtns .sidebtn').forEach(b=>b.classList.remove('active'));
+ if(same){p.style.display='none';p.dataset.title='';return}
+ p.dataset.title=title;p.style.display='block';
+ p.innerHTML='<h2 style="color:#FFCC02;margin:0 0 8px">'+title+'</h2><p style="margin:0;line-height:1.5">'+desc+'</p>';
+ btn.classList.add('active');
+}
 load();
 </script></body></html>
 """
