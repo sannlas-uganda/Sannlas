@@ -57,7 +57,7 @@ HTML = r"""
 <div class="search"><input id="q" placeholder="🔍 Search in this shop..." oninput="render()"><select id="sort" onchange="render()"><option value="">Sort: Popular</option><option value="low">Price: Low to High</option><option value="high">Price: High to Low</option></select></div>
 <div id="loading" style="text-align:center;padding:40px">⏳ Loading...</div>
 <div class="grid" id="grid"></div><div class="grid" id="reels" style="display:none"></div></div>
-<aside class="sidebar" id="sidebar"><h3>👑 Owner Menu</h3><div id="sideBtns"></div></aside></div>
+<aside class="sidebar" id="sidebar"><h3>Dashboard</h3><div id="sideBtns"></div></aside></div>
 <script>
 let slug='__SLUG__',shop={},prods=[];
 function clean(s){return (s||'shop').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')}
