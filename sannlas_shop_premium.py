@@ -60,7 +60,7 @@ HTML = r"""
 <div class="name" id="shopName">Loading...</div><span class="badge">👑 PREMIUM SHOP</span>
 <div id="meta" style="margin-top:8px"></div>
 <div class="stats"><div><b id="following">0</b><span>Following</span></div><div><b id="followers">0</b><span>Followers</span></div><div><b id="likes">0</b><span>Likes</span></div><div><b id="views">0</b><span>Views</span></div></div>
-</div></div><h3>Dashboard</h3><div id="sideBtns"></div></aside></div>
+</div></div><div style="background:#FFCC02;color:#000;font-weight:900;font-size:18px;padding:12px 14px;border-radius:8px;margin:10px 0">▦&nbsp; Dashboard</div><div id="sideBtns"></div></aside></div>
 <script>
 let slug='__SLUG__',shop={},prods=[];
 function clean(s){return (s||'shop').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')}
