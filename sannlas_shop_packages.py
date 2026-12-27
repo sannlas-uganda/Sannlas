@@ -116,11 +116,11 @@ def submit_payment():
         return jsonify({'success':False,'message':'You already have a pending payment. Wait for admin approval.'}),400
     pay={'id':int(time.time()*1000),'email':email,'phone':phone,'shop_slug':shop.get('shop_slug',''),'package':package_id,'amount':pkg['price'],'days':pkg['days'],'product_limit':pkg['product_limit'],'momo_code':code,'status':'pending','created':time.time()}
     payments.append(pay); save_db('shop_payments.json',payments)
-    if package_id=='basic' and shop:
+    if package_id in ('basic','business','premium') and shop:
         shops2=load_db('shops.json',[]) or []
         for s in shops2:
             if str(s.get('owner_email','')).lower()==email:
-                s['basic_status']='pending_approval'
+                s[package_id+'_status']='pending_approval'
         save_db('shops.json',shops2)
     return jsonify({'success':True,'message':'Payment submitted. Admin will verify and activate your shop.','payment':pay})
 
@@ -157,6 +157,11 @@ def admin_decide():
     if pay.get('status')!='pending': return jsonify({'success':False,'message':'Already '+str(pay.get('status'))}),400
     if action=='reject':
         pay['status']='rejected'; save_db('shop_payments.json',pays)
+        shops=load_db('shops.json',[]) or []
+        for s in shops:
+            if str(s.get('owner_email','')).lower()==str(pay.get('email','')).lower():
+                s[pay['package']+'_status']='rejected'
+        save_db('shops.json',shops)
         return jsonify({'success':True,'message':'Rejected'})
     if action!='approve': return jsonify({'success':False,'message':'Bad action'}),400
     shops=load_db('shops.json',[]) or []
