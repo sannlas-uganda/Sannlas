@@ -208,9 +208,10 @@ PAGE_HTML="""<!DOCTYPE html><html><head><meta name="viewport" content="width=dev
 <script>
 let pkgs=[],selected=null,me={};try{me=JSON.parse(localStorage.getItem('sannlas_user')||'{}')}catch(e){}
 async function load(){let r=await fetch('/api/shop-packages');let d=await r.json();pkgs=d.packages;window._momo=d.momo_number;
-document.getElementById('grid').innerHTML=pkgs.map(p=>`<div class="card ${p.recommended?'rec':''}">${p.recommended?'<span class="badge">⭐ RECOMMENDED</span>':''}<h2>${p.name}</h2><div class="price">${p.custom?'Custom':'UGX '+Number(p.price).toLocaleString()+'<small>/month</small>'}</div><b>${p.custom?'Custom products':p.product_limit+' products'}</b><ul>${p.features.map(f=>'<li>✅ '+f+'</li>').join('')}</ul><button class="btn" onclick="selectPkg('${p.id}')">${p.custom?'📞 Contact Admin':'Select Package'}</button></div>`).join('');
+document.getElementById('grid').innerHTML=pkgs.map(p=>`<div id="pkg-${p.id}" class="card ${p.recommended?'rec':''}">${p.recommended?'<span class="badge">⭐ RECOMMENDED</span>':''}<h2>${p.name}</h2><div class="price">${p.custom?'Custom':'UGX '+Number(p.price).toLocaleString()+'<small>/month</small>'}</div><b>${p.custom?'Custom products':p.product_limit+' products'}</b><ul>${p.features.map(f=>'<li>✅ '+f+'</li>').join('')}</ul><button id="pkgbtn-${p.id}" class="btn" onclick="selectPkg('${p.id}')">${p.custom?'📞 Contact Admin':'Select Package'}</button></div>`).join('');
 if(me.email){let m=await fetch('/api/shop-packages/my?email='+encodeURIComponent(me.email)).then(r=>r.json()).catch(()=>null);
-if(m&&m.success){window._my=m;
+if(m&&m.success){window._my=m;let _c=document.getElementById('pkg-'+m.package),_b=document.getElementById('pkgbtn-'+m.package);
+if(_c&&m.status=='active'){_c.style.border='3px solid #00aa00';_c.insertAdjacentHTML('afterbegin','<span class="badge" style="background:#00aa00;color:#fff">✅ YOUR CURRENT PACKAGE</span>');_b.innerText='✅ Current Package - Open Shop';_b.onclick=()=>location.href=(m.package=='basic'?'/shop-basic/':m.package=='business'?'/shop-business/':'/shop-premium/')+m.shop_slug;}
 document.getElementById('myShopTop').href=(m.package=='basic'?'/shop-basic/':m.package=='business'?'/shop-business/':m.package=='premium'?'/shop-premium/':'/shop/')+m.shop_slug;
 let exp=m.expiry?new Date(m.expiry*1000).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}):'—';
 document.getElementById('myPkg').innerHTML='🏪 Your Shop: '+m.business_name+' • '+m.used+'/'+m.limit+' products • Current: '+m.package_name+' • '+m.status+' • Expires: '+exp;
