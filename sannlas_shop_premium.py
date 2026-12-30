@@ -112,17 +112,10 @@ async function load(){
  avatar.innerHTML=logo?`<img src="${logo}">`:(shopName.innerText[0]||'S').toUpperCase();
  let me=null;try{me=JSON.parse(localStorage.getItem('sannlas_user')||'null')}catch(e){}
  let isOwner=me&&(((shop.owner_email||shop.email||'').toLowerCase()&&(shop.owner_email||shop.email||'').toLowerCase()===((me.email||me.user?.email||'').toLowerCase()))||clean(me.shop_slug||me.business_name||me.shop_name||me.user?.business||'')===slug);
- if(isOwner){
-  fetch('/api/shop-packages/my').then(r=>r.json()).then(m=>{
-   let ok=m.success&&m.package==='premium'&&m.status==='active'&&(!m.expiry||m.expiry*1000>Date.now());
-   if(!ok){
-    document.getElementById('sidebar').style.display='none';document.querySelector('.layout').style.marginRight='0';document.querySelector('.banner').style.marginRight='0';document.querySelector('.actions').style.marginRight='0';document.querySelector('.features').style.marginRight='0';
-    owner.innerHTML=`<div class="owner">🔒 PREMIUM DASHBOARD LOCKED<br><small>Current: ${m.package_name||m.package||'No package'} • ${m.status||''}. Pay UGX 50,000 and wait admin approval.</small><br><button onclick="location.href='/shop-packages'">💳 Pay / Renew Premium</button></div>`;
-   }
-  }).catch(()=>{});
- }else{
-  document.getElementById('sidebar').style.display='none';document.querySelector('.layout').style.marginRight='0';document.querySelector('.banner').style.marginRight='0';document.querySelector('.actions').style.marginRight='0';document.querySelector('.features').style.marginRight='0';
- }
+ let _exp=Number(shop.subscription_expiry||0); if(_exp&&_exp<1e12)_exp*=1000;
+ let _approved=shop.package=='premium'&&shop.subscription_status=='active'&&(!_exp||_exp>Date.now())&&shop.premium_status!='pending_approval'&&shop.premium_status!='rejected';
+ if(!_approved){document.body.insertAdjacentHTML('beforeend',`<div style="position:fixed;inset:0;background:rgba(0,0,0,.88);z-index:9998;display:flex;align-items:center;justify-content:center;padding:16px"><div style="background:#fff;color:#000;border-radius:20px;padding:30px;text-align:center;max-width:430px;width:100%"><div style="font-size:70px">🔒</div><h2>Premium Shop Locked</h2><p>${shop.premium_status=='pending_approval'?'⏳ Payment submitted. Waiting admin approval.':shop.premium_status=='rejected'?'❌ Payment rejected. Please pay again.':'This shop is not on paid Premium. Pay UGX 50,000 and wait admin approval to unlock.'}</p><p><b>👑 PREMIUM SHOP • UGX 50,000 / month</b></p>${isOwner?`<button onclick="location.href='/shop-packages'" style="width:100%;background:#FFCC02;color:#000;border:none;padding:15px;border-radius:11px;font-weight:900">💳 Pay / Renew Premium</button>`:`<button onclick="location.href='/'" style="width:100%;background:#FFCC02;color:#000;border:none;padding:15px;border-radius:11px;font-weight:900">🏠 Back to SANNLAS</button>`}</div></div>`)}
+ if(!isOwner){document.getElementById('sidebar').style.display='none';document.querySelector('.layout').style.marginRight='0';document.querySelector('.banner').style.marginRight='0';document.querySelector('.actions').style.marginRight='0';document.querySelector('.features').style.marginRight='0'}
  let phone=(shop.phone||'').replace(/[^0-9]/g,'');
  actions.innerHTML=isOwner?`<button class="follow">👑 This is YOUR Shop</button><button class="msg" onclick="share()">↗️ Share</button>`
  :`<button class="follow" id="followBtn" onclick="follow()">➕ Follow</button><button class="msg" onclick="location.href='/chat?shop=${slug}'">💬 Message</button><a class="wa" href="https://wa.me/${phone}">💬 WhatsApp</a><a class="call" href="tel:${shop.phone||''}">📞 Call Shop</a>`;
