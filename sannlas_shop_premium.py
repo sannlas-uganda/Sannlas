@@ -122,7 +122,7 @@ function showFeature(title,btn){
  document.getElementById('productsSection').style.display='none';
  if(same){p.style.display='none';p.dataset.title='';return}
  p.dataset.title=title;p.style.display='block';
- p.innerHTML=title==='Premium Storefront'?storefrontHTML():title==='Marketing Centre'?marketingHTML():title==='Priority Visibility'?visibilityHTML():'<h2 style="color:#FFCC02;margin:0">'+title+'</h2>';
+ p.innerHTML=title==='Premium Storefront'?storefrontHTML():title==='Marketing Centre'?marketingHTML():title==='Priority Visibility'?visibilityHTML():title==='Loyalty & Rewards'?loyaltyHTML():'<h2 style="color:#FFCC02;margin:0">'+title+'</h2>';
  btn.classList.add('active');
 }
 let sf=JSON.parse(localStorage.getItem('sf_'+slug)||'{"tpl":"Gold","color":"#FFCC02","secs":["Banner","Collections","Products","Brand Story"]}');
@@ -228,6 +228,51 @@ function applyPV(eligible){
  let p=prods.find(x=>String(x.id||x._id)===pvProd.value);
  pv.apps.unshift({place:pvPlace.value,product:p?p.name||p.title:'',days,total,msg:pvMsg.value,status:'Pending',date:new Date().toISOString().slice(0,10),until:d.toISOString().slice(0,10)});
  savePV();alert('✅ Application submitted! Status: Pending review');
+}
+let ly=JSON.parse(localStorage.getItem('ly_'+slug)||'{"on":true,"per":1000,"earn":1,"signup":50,"follow":10,"review":20,"expiry":90,"redeemPts":100,"redeemVal":1000,"minRedeem":100,"tx":[]}');
+function saveLY(){localStorage.setItem('ly_'+slug,JSON.stringify(ly));document.getElementById('panel').innerHTML=loyaltyHTML()}
+function lyBalances(){let b={};ly.tx.forEach(t=>b[t.customer]=(b[t.customer]||0)+Number(t.points));return b}
+function loyaltyHTML(){
+ let bal=lyBalances(),cust=Object.keys(bal);
+ let repeat=cust.filter(c=>ly.tx.filter(t=>t.customer===c&&t.type==='Earned').length>1);
+ return `<h2 style="color:#FFCC02;margin:0">🎁 Loyalty & Rewards</h2>
+ <p style="background:#1f2937;padding:11px;border-radius:10px">ℹ️ Optional programme. Rules must be clearly communicated to customers.</p>
+ ${sfBox('1. Loyalty Points Configuration',`
+ <label><input type="checkbox" id="lyOn" ${ly.on?'checked':''}> Programme ON</label><br><br>
+ Earn <input id="lyEarn" type="number" value="${ly.earn}" style="width:70px;padding:9px;border-radius:8px"> point(s) per UGX <input id="lyPer" type="number" value="${ly.per}" style="width:100px;padding:9px;border-radius:8px"><br><br>
+ Signup points <input id="lySignup" type="number" value="${ly.signup}" style="width:80px;padding:9px;border-radius:8px">
+ Follow <input id="lyFollow" type="number" value="${ly.follow}" style="width:70px;padding:9px;border-radius:8px">
+ Review <input id="lyReview" type="number" value="${ly.review}" style="width:70px;padding:9px;border-radius:8px"><br><br>
+ Points expire after <input id="lyExpiry" type="number" value="${ly.expiry}" style="width:80px;padding:9px;border-radius:8px"> days
+ <button onclick="saveLyConfig()" style="width:100%;padding:12px;border:none;border-radius:10px;background:#FFCC02;font-weight:900;margin-top:12px">💾 Save Configuration</button>`)}
+ ${sfBox('2. Reward Rules & Discounts',`
+ <input id="lyRedeemPts" type="number" value="${ly.redeemPts}" style="width:90px;padding:10px;border-radius:8px"> points = UGX <input id="lyRedeemVal" type="number" value="${ly.redeemVal}" style="width:110px;padding:10px;border-radius:8px"> discount<br><br>
+ Minimum redeem <input id="lyMin" type="number" value="${ly.minRedeem}" style="width:90px;padding:10px;border-radius:8px"> points
+ <p><b>Customer rule:</b> Earn ${ly.earn} pt per UGX ${Number(ly.per).toLocaleString()}. ${ly.redeemPts} pts = UGX ${Number(ly.redeemVal).toLocaleString()} OFF. Expires in ${ly.expiry} days. Seller-funded.</p>
+ <button onclick="saveLyConfig()" style="width:100%;padding:12px;border:none;border-radius:10px;background:#FFCC02;font-weight:900">💾 Save Reward Rules</button>`)}
+ ${sfBox('3. Add / Redeem / Reverse Points',`
+ ${mkInput('lyCust','Customer name / email')}
+ <select id="lyType" style="width:100%;padding:11px;border-radius:9px;margin:5px 0"><option>Earned</option><option>Redeemed</option><option>Reversed (Refund)</option><option>Expired</option><option>Adjustment</option></select>
+ ${mkInput('lyPts','Points e.g. 100','number')}
+ ${mkInput('lyNote','Note e.g. Order #123')}
+ <button onclick="addLyTx()" style="width:100%;padding:12px;border:none;border-radius:10px;background:#FFCC02;font-weight:900">➕ Record Transaction</button>`)}
+ ${sfBox('4. Customer Reward Balances',cust.length?cust.map(c=>`<p><b>${c}</b>: <span style="color:#FFCC02;font-weight:900">${bal[c]} pts</span> = UGX ${Math.floor(bal[c]/ly.redeemPts)*ly.redeemVal} value</p>`).join(''):'No customers yet')}
+ ${sfBox('5. Repeat & Retention Tracking',`<p>Total customers: <b>${cust.length}</b><br>Repeat customers: <b>${repeat.length}</b> ${repeat.join(', ')}<br>Retention: <b>${cust.length?Math.round(repeat.length/cust.length*100):0}%</b></p>`)}
+ ${sfBox('6. Points Ledger & Fraud Check',ly.tx.length?ly.tx.map((t,i)=>`<p>${t.date} • <b>${t.customer}</b> • ${t.type}: <b style="color:${t.points>=0?'#4ade80':'#f87171'}">${t.points>0?'+':''}${t.points}</b> ${Math.abs(t.points)>=1000?'⚠️ <b style="color:#f87171">SUSPICIOUS</b>':''}<br><small>${t.note||''}</small> <button onclick="ly.tx.splice(${i},1);saveLY()">🗑️</button></p>`).join(''):'No transactions yet')}`
+}
+function saveLyConfig(){
+ ly.on=lyOn.checked;ly.earn=lyEarn.value;ly.per=lyPer.value;ly.signup=lySignup.value;ly.follow=lyFollow.value;ly.review=lyReview.value;ly.expiry=lyExpiry.value;
+ ly.redeemPts=lyRedeemPts.value;ly.redeemVal=lyRedeemVal.value;ly.minRedeem=lyMin.value;
+ saveLY();alert('✅ Loyalty rules saved!');
+}
+function addLyTx(){
+ if(!lyCust.value||!lyPts.value)return alert('Enter customer and points');
+ let pts=Math.abs(Number(lyPts.value)),type=lyType.value;
+ if(['Redeemed','Reversed (Refund)','Expired'].includes(type))pts=-pts;
+ if(type==='Redeemed'&&(lyBalances()[lyCust.value]||0)<Math.abs(pts))return alert('❌ Not enough points');
+ if(type==='Redeemed'&&Math.abs(pts)<ly.minRedeem)return alert('❌ Minimum redeem is '+ly.minRedeem+' pts');
+ ly.tx.unshift({customer:lyCust.value,type,points:pts,note:lyNote.value,date:new Date().toISOString().slice(0,10)});
+ saveLY();alert('✅ Recorded!');
 }
 load();
 </script></body></html>
