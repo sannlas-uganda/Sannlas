@@ -122,7 +122,7 @@ function showFeature(title,btn){
  document.getElementById('productsSection').style.display='none';
  if(same){p.style.display='none';p.dataset.title='';return}
  p.dataset.title=title;p.style.display='block';
- p.innerHTML=title==='Premium Storefront'?storefrontHTML():title==='Marketing Centre'?marketingHTML():title==='Priority Visibility'?visibilityHTML():title==='Loyalty & Rewards'?loyaltyHTML():title==='Analytics & Forecasting'?analyticsHTML():title==='Customers'?customersHTML():title==='Bulk Catalogue'?bulkHTML():'<h2 style="color:#FFCC02;margin:0">'+title+'</h2>';
+ p.innerHTML=title==='Premium Storefront'?storefrontHTML():title==='Marketing Centre'?marketingHTML():title==='Priority Visibility'?visibilityHTML():title==='Loyalty & Rewards'?loyaltyHTML():title==='Analytics & Forecasting'?analyticsHTML():title==='Customers'?customersHTML():title==='Bulk Catalogue'?bulkHTML():title==='Staff & Team'?staffHTML():'<h2 style="color:#FFCC02;margin:0">'+title+'</h2>';
  btn.classList.add('active');
 }
 let sf=JSON.parse(localStorage.getItem('sf_'+slug)||'{"tpl":"Gold","color":"#FFCC02","secs":["Banner","Collections","Products","Brand Story"]}');
@@ -401,6 +401,58 @@ function bulkEdit(){
   if(bkStock.value!=='')p.stock=Number(bkStock.value);
  });
  saveBK();alert('✅ Bulk edit applied!');
+}
+let st=JSON.parse(localStorage.getItem('st_'+slug)||'{"staff":[],"approvals":[],"logs":[],"req":{"Product":true,"Price":true,"Publishing":true,"Campaign":true}}');
+function saveST(){localStorage.setItem('st_'+slug,JSON.stringify(st));document.getElementById('panel').innerHTML=staffHTML()}
+function stLog(type,msg){st.logs.unshift({date:new Date().toISOString().slice(0,16).replace('T',' '),type,msg})}
+let stRoles={
+ 'Owner':'Full shop, billing, staff, campaigns, customers',
+ 'Marketing Manager':'Promotions, approved segments, campaign analytics',
+ 'Inventory Manager':'Products, bulk catalogue, stock',
+ 'Sales & Support':'Authorized orders, customer service',
+ 'Viewer':'View reports only, cannot modify records'
+};
+function staffHTML(){
+ let total=st.staff.length+1;
+ return `<h2 style="color:#FFCC02;margin:0">👨‍👩‍👧 Staff & Team</h2>
+ <p>Accounts: <b style="color:#FFCC02">${total} / 10</b> including owner</p>
+ <p style="background:#7f1d1d;padding:11px;border-radius:10px">🔒 Security: permissions must also be verified on the server. Frontend alone is not protection.</p>
+ ${sfBox('1. Team Members',`<p><b>👑 You (Owner)</b><br><small>${stRoles['Owner']}</small></p>`+
+ (st.staff.length?st.staff.map((s,i)=>`<p><b>${s.name}</b> <span style="background:#FFCC02;color:#000;padding:2px 8px;border-radius:20px;font-size:11px;font-weight:900">${s.role}</span><br><small>${s.email}<br>${stRoles[s.role]}</small><br><button onclick="stLog('Staff','Removed ${s.name}');st.staff.splice(${i},1);saveST()" style="margin-top:6px;padding:7px 11px;border-radius:8px;font-weight:900;background:#ef4444;color:#fff;border:none">🗑️ Remove</button></p>`).join(''):'<p>No staff yet</p>'))}
+ ${sfBox('2. Add Staff Account',`
+ ${mkInput('stName','Staff full name')}
+ ${mkInput('stEmail','Staff email')}
+ <select id="stRole" style="width:100%;padding:11px;border-radius:9px;margin:5px 0">${Object.keys(stRoles).slice(1).map(r=>`<option>${r}</option>`).join('')}</select>
+ <button onclick="addStaff()" style="width:100%;padding:12px;border:none;border-radius:10px;background:#FFCC02;font-weight:900">➕ Add Staff</button>`)}
+ ${sfBox('3. Role Permissions',Object.entries(stRoles).map(r=>`<p><b style="color:#FFCC02">${r[0]}</b><br><small>${r[1]}</small></p>`).join(''))}
+ ${sfBox('4. Approval Workflows',Object.keys(st.req).map(k=>`<label style="display:block;padding:8px 0"><input type="checkbox" ${st.req[k]?'checked':''} onchange="st.req['${k}']=this.checked;stLog('Staff','${k} approval '+(this.checked?'ON':'OFF'));saveST()"> ${k} changes require owner approval</label>`).join(''))}
+ ${sfBox('5. Request Approval',`
+ <select id="stAppType" style="width:100%;padding:11px;border-radius:9px;margin:5px 0"><option>Product</option><option>Price</option><option>Publishing</option><option>Campaign</option></select>
+ ${mkInput('stAppBy','Requested by (staff name)')}
+ ${mkInput('stAppMsg','Change e.g. Phone price 500k to 450k')}
+ <button onclick="requestApproval()" style="width:100%;padding:12px;border:none;border-radius:10px;background:#FFCC02;font-weight:900">📨 Submit for Approval</button>`)}
+ ${sfBox('6. Pending Approvals',st.approvals.length?st.approvals.map((a,i)=>`<div style="background:#000;border:1px solid #FFCC02;border-radius:10px;padding:12px;margin:8px 0"><b style="color:#FFCC02">${a.type}</b> <span style="background:${a.status==='Approved'?'#4ade80':a.status==='Rejected'?'#f87171':'#FFCC02'};color:#000;padding:2px 8px;border-radius:20px;font-size:11px;font-weight:900">${a.status}</span><br><small>By ${a.by} • ${a.date}<br>${a.msg}</small>${a.status==='Pending'?`<br><button onclick="decideApproval(${i},'Approved')" style="margin-top:8px;padding:8px 12px;border-radius:8px;font-weight:900;background:#4ade80;border:none">✅ Approve</button> <button onclick="decideApproval(${i},'Rejected')" style="padding:8px 12px;border-radius:8px;font-weight:900;background:#ef4444;color:#fff;border:none">❌ Reject</button>`:''}</div>`).join(''):'No approval requests')}
+ ${sfBox('7. Activity & Audit Logs',st.logs.length?st.logs.slice(0,30).map(l=>`<p><small>${l.date}</small> <b style="color:#FFCC02">[${l.type}]</b> ${l.msg}</p>`).join(''):'No activity yet')}`
+}
+function addStaff(){
+ if(!stName.value||!stEmail.value.includes('@'))return alert('Enter name and valid email');
+ if(st.staff.length+1>=10)return alert('❌ Maximum 10 accounts including owner');
+ if(st.staff.some(s=>s.email===stEmail.value))return alert('❌ Email already added');
+ st.staff.unshift({name:stName.value,email:stEmail.value,role:stRole.value});
+ stLog('Staff','Added '+stName.value+' as '+stRole.value);
+ saveST();alert('✅ Staff added!');
+}
+function requestApproval(){
+ if(!stAppBy.value||!stAppMsg.value)return alert('Enter staff name and change');
+ let auto=!st.req[stAppType.value];
+ st.approvals.unshift({type:stAppType.value,by:stAppBy.value,msg:stAppMsg.value,status:auto?'Approved':'Pending',date:new Date().toISOString().slice(0,10)});
+ stLog(stAppType.value,stAppBy.value+': '+stAppMsg.value+' ('+(auto?'auto-approved':'pending')+')');
+ saveST();alert(auto?'✅ Auto-approved (approval OFF for this type)':'📨 Sent to owner for approval');
+}
+function decideApproval(i,status){
+ st.approvals[i].status=status;
+ stLog(st.approvals[i].type,status+': '+st.approvals[i].msg);
+ saveST();
 }
 load();
 </script></body></html>
