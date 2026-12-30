@@ -77,7 +77,7 @@ HTML = r"""
 <div class="banner" style="padding:0;overflow:hidden;height:340px"><img src="/premium-banner.jpg" style="width:100%;height:100%;display:block;object-fit:cover;object-position:center 35%"></div>
 <div class="features"><div class="feat"><b>⭐ Priority</b><br><small>Top Listing</small></div><div class="feat"><b>📈 Analytics</b><br><small>Advanced</small></div><div class="feat"><b>👑 VIP</b><br><small>Support</small></div></div>
 <div class="actions" id="actions"></div><div id="owner"></div>
-<div class="layout"><div class="main"><div class="panel" id="panel"></div><div id="productsSection" style="display:none"><div class="tabs"><button class="active" id="tp" onclick="tab('p')">🛍️ Products</button><button id="tr" onclick="tab('r')">🎬 Reels</button></div>
+<div class="layout"><div class="main"><div class="panel" id="panel"></div><div id="productsSection" style="display:block"><div class="tabs"><button class="active" id="tp" onclick="tab('p')">🛍️ Products</button><button id="tr" onclick="tab('r')">🎬 Reels</button></div>
 <div class="search"><input id="q" placeholder="🔍 Search in this shop..." oninput="render()"><select id="sort" onchange="render()"><option value="">Sort: Popular</option><option value="low">Price: Low to High</option><option value="high">Price: High to Low</option></select></div>
 <div id="loading" style="text-align:center;padding:40px">⏳ Loading...</div>
 <div class="grid" id="grid"></div><div class="grid" id="reels" style="display:none"></div></div></div>
@@ -116,12 +116,12 @@ async function load(){
   fetch('/api/shop-packages/my').then(r=>r.json()).then(m=>{
    let ok=m.success&&m.package==='premium'&&m.status==='active'&&(!m.expiry||m.expiry*1000>Date.now());
    if(!ok){
-    document.getElementById('sidebar').style.display='none';
+    document.getElementById('sidebar').style.display='none';document.querySelector('.layout').style.marginRight='0';document.querySelector('.banner').style.marginRight='0';document.querySelector('.actions').style.marginRight='0';document.querySelector('.features').style.marginRight='0';
     owner.innerHTML=`<div class="owner">🔒 PREMIUM DASHBOARD LOCKED<br><small>Current: ${m.package_name||m.package||'No package'} • ${m.status||''}. Pay UGX 50,000 and wait admin approval.</small><br><button onclick="location.href='/shop-packages'">💳 Pay / Renew Premium</button></div>`;
    }
   }).catch(()=>{});
  }else{
-  document.getElementById('sidebar').style.display='none';
+  document.getElementById('sidebar').style.display='none';document.querySelector('.layout').style.marginRight='0';document.querySelector('.banner').style.marginRight='0';document.querySelector('.actions').style.marginRight='0';document.querySelector('.features').style.marginRight='0';
  }
  let phone=(shop.phone||'').replace(/[^0-9]/g,'');
  actions.innerHTML=isOwner?`<button class="follow">👑 This is YOUR Shop</button><button class="msg" onclick="share()">↗️ Share</button>`
@@ -630,7 +630,7 @@ function securityHTML(){
  ${sfBox('6. Notification Settings',toggle('notifyOrders','🛒 New order alerts')+toggle('notifySupport','🎧 Support ticket updates')+toggle('notifyLowStock','📦 Low stock alerts'))}
  ${sfBox('7. Privacy & Consent',toggle('marketingConsent','📣 Only message customers who consented')+'<p><small>Customer data: only buyers/loyalty members you are authorised to use. Respect opt-outs and quiet hours.</small></p>')}
  ${sfBox('8. Your Data',`<button onclick="syncPremium(true)" style="width:100%;padding:12px;border:none;border-radius:10px;background:#4ade80;font-weight:900;margin-bottom:8px">☁️ Save Premium Data to Server Now</button><button onclick="exportProducts()" style="width:100%;padding:12px;border:none;border-radius:10px;background:#FFCC02;font-weight:900">⬇️ Export My Products (Backup)</button>
- <button onclick="if(confirm('Clear local Premium settings on this device? Shop data on server is NOT deleted.')){['sf_','mk_','pv_','ly_','cs_','bk_','st_','rp_','ps_','sb_','sec_'].forEach(k=>localStorage.removeItem(k+slug));alert('Cleared. Reload page.')}" style="width:100%;padding:12px;border:none;border-radius:10px;background:#ef4444;color:#fff;font-weight:900;margin-top:8px">🗑️ Clear Local Settings</button>`)}`;
+ <button onclick="if(confirm('Clear local Premium settings on this device? Shop data on server is NOT deleted.')){['sf_','mk_','pv_','ly_','cs_','bk_','st_','rp_','ps_','sb_','sec_','au_'].forEach(k=>localStorage.removeItem(k+slug));alert('Cleared. Reload page.')}" style="width:100%;padding:12px;border:none;border-radius:10px;background:#ef4444;color:#fff;font-weight:900;margin-top:8px">🗑️ Clear Local Settings</button>`)}`;
 }
 let au=JSON.parse(localStorage.getItem('au_'+slug)||'{"rules":[],"optouts":[],"sent":[],"quietFrom":"22:00","quietTo":"07:00","maxPerWeek":2}');
 function saveAU(){localStorage.setItem('au_'+slug,JSON.stringify(au));document.getElementById('panel').innerHTML=automationsHTML()}
