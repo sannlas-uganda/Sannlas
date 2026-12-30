@@ -111,7 +111,18 @@ async function load(){
  let logo=shop.logo||shop.logo_url||'';
  avatar.innerHTML=logo?`<img src="${logo}">`:(shopName.innerText[0]||'S').toUpperCase();
  let me=null;try{me=JSON.parse(localStorage.getItem('sannlas_user')||'null')}catch(e){}
- let isOwner=true; // TEST MODE - lock at the end
+ let isOwner=me&&(((shop.owner_email||shop.email||'').toLowerCase()&&(shop.owner_email||shop.email||'').toLowerCase()===((me.email||me.user?.email||'').toLowerCase()))||clean(me.shop_slug||me.business_name||me.shop_name||me.user?.business||'')===slug);
+ if(isOwner){
+  fetch('/api/shop-packages/my').then(r=>r.json()).then(m=>{
+   let ok=m.success&&m.package==='premium'&&m.status==='active'&&(!m.expiry||m.expiry*1000>Date.now());
+   if(!ok){
+    document.getElementById('sidebar').style.display='none';
+    owner.innerHTML=`<div class="owner">🔒 PREMIUM DASHBOARD LOCKED<br><small>Current: ${m.package_name||m.package||'No package'} • ${m.status||''}. Pay UGX 50,000 and wait admin approval.</small><br><button onclick="location.href='/shop-packages'">💳 Pay / Renew Premium</button></div>`;
+   }
+  }).catch(()=>{});
+ }else{
+  document.getElementById('sidebar').style.display='none';
+ }
  let phone=(shop.phone||'').replace(/[^0-9]/g,'');
  actions.innerHTML=isOwner?`<button class="follow">👑 This is YOUR Shop</button><button class="msg" onclick="share()">↗️ Share</button>`
  :`<button class="follow" id="followBtn" onclick="follow()">➕ Follow</button><button class="msg" onclick="location.href='/chat?shop=${slug}'">💬 Message</button><a class="wa" href="https://wa.me/${phone}">💬 WhatsApp</a><a class="call" href="tel:${shop.phone||''}">📞 Call Shop</a>`;
