@@ -131,6 +131,18 @@ app.register_blueprint(products_bp)
 from shops import shops_bp
 app.register_blueprint(shops_bp)
 
+from sannlas_shop_basic import basic_bp
+app.register_blueprint(basic_bp)
+
+from sannlas_shop_business import business_bp
+app.register_blueprint(business_bp)
+
+from sannlas_shop_premium import premium_bp
+app.register_blueprint(premium_bp)
+
+from sannlas_shop_enterprise import enterprise_bp
+app.register_blueprint(enterprise_bp)
+
 from sannlas_shop_packages import shop_packages_bp
 app.register_blueprint(shop_packages_bp)
 

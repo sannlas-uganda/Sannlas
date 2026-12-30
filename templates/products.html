@@ -207,6 +207,13 @@ function getProductTheme(p){
 function openProduct(id){
   let p = allProducts.find(x=>String(x.id)===String(id));
   if(!p) return;
+  let viewed = JSON.parse(sessionStorage.getItem('sannlas_viewed') || '[]');
+  if(!viewed.includes(String(id))){
+    viewed.push(String(id));
+    sessionStorage.setItem('sannlas_viewed', JSON.stringify(viewed));
+    p.views = Number(p.views || 0) + 1;
+    fetch('/api/product/' + id + '/view', {method:'POST'}).catch(()=>{});
+  }
   currentImgs = getAllImages(p);
   currentIdx = 0;
   selectedSize = '';

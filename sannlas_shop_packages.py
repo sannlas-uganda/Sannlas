@@ -112,12 +112,16 @@ def submit_payment():
         return jsonify({'success':False,'message':f"You have {used} products. {pkg['name']} allows {pkg['product_limit']}. Choose a bigger package."}),400
     if shop.get('subscription_status')=='active' and float(shop.get('subscription_expiry') or 0) > time.time():
         _cur = int(shop.get('product_limit_custom') or 0)
-    if shop.get('subscription_status')=='active' and float(shop.get('subscription_expiry') or 0)>time.time() and pkg['product_limit'] < int(shop.get('product_limit_custom') or 0):
-        return jsonify({'success':False,'message':'You already have a bigger active package. Downgrade not allowed.'}),400
     if any(p.get('email')==email and p.get('status')=='pending' for p in payments):
         return jsonify({'success':False,'message':'You already have a pending payment. Wait for admin approval.'}),400
     pay={'id':int(time.time()*1000),'email':email,'phone':phone,'shop_slug':shop.get('shop_slug',''),'package':package_id,'amount':pkg['price'],'days':pkg['days'],'product_limit':pkg['product_limit'],'momo_code':code,'status':'pending','created':time.time()}
     payments.append(pay); save_db('shop_payments.json',payments)
+    if package_id in ('basic','business','premium') and shop:
+        shops2=load_db('shops.json',[]) or []
+        for s in shops2:
+            if str(s.get('owner_email','')).lower()==email:
+                s[package_id+'_status']='pending_approval'
+        save_db('shops.json',shops2)
     return jsonify({'success':True,'message':'Payment submitted. Admin will verify and activate your shop.','payment':pay})
 
 @shop_packages_bp.route('/api/shop-packages/start-trial',methods=['POST'])
@@ -153,16 +157,26 @@ def admin_decide():
     if pay.get('status')!='pending': return jsonify({'success':False,'message':'Already '+str(pay.get('status'))}),400
     if action=='reject':
         pay['status']='rejected'; save_db('shop_payments.json',pays)
+        shops=load_db('shops.json',[]) or []
+        for s in shops:
+            if str(s.get('owner_email','')).lower()==str(pay.get('email','')).lower():
+                s[pay['package']+'_status']='rejected'
+        save_db('shops.json',shops)
         return jsonify({'success':True,'message':'Rejected'})
     if action!='approve': return jsonify({'success':False,'message':'Bad action'}),400
     shops=load_db('shops.json',[]) or []
     shop=next((s for s in shops if str(s.get('owner_email','')).lower()==str(pay.get('email','')).lower()),None)
     if not shop: return jsonify({'success':False,'message':'Shop not found for '+str(pay.get('email'))}),404
-    now=int(time.time()); old=int(shop.get('subscription_expiry') or 0)
-    base=old if old>now else now
+    now=int(time.time()); old=int(float(shop.get('subscription_expiry') or 0))
+    same_package=str(shop.get('package') or '').lower()==str(pay['package']).lower()
+    base=old if (old>now and same_package) else now
     shop['package']=pay['package']; shop['subscription_status']='active'
     shop['subscription_expiry']=base+int(pay.get('days',30))*24*60*60
     shop['product_limit_custom']=int(pay.get('product_limit',0))
+    for _p in ('basic','business','premium'):
+        shop[_p+'_status']='approved' if pay['package']==_p else 'locked'
+        shop[_p+'_approved']=pay['package']==_p
+        shop[_p+'_expiry']=shop['subscription_expiry']*1000 if pay['package']==_p else 0
     save_db('shops.json',shops)
     pay['status']='approved'; pay['approved_at']=now; save_db('shop_payments.json',pays)
     return jsonify({'success':True,'message':'Approved: '+str(shop.get('business_name') or shop.get('name','shop'))+' now '+pay['package']})
@@ -190,7 +204,7 @@ def packages_page():
 
 PAGE_HTML="""<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>Shop Packages - Sannlas</title>
 <style>body{font-family:Arial;background:#f8fafc;margin:0;padding-bottom:30px}.top{background:#000;color:#FFCC02;padding:14px;display:flex;justify-content:space-between}.top a{color:#FFCC02;text-decoration:none;font-weight:900}h1{text-align:center;margin:20px 10px 4px}.sub{text-align:center;color:#666;margin:0 16px 16px}.grid{display:grid;grid-template-columns:1fr;gap:14px;padding:14px;max-width:1100px;margin:auto}@media(min-width:700px){.grid{grid-template-columns:1fr 1fr}}@media(min-width:1000px){.grid{grid-template-columns:repeat(4,1fr)}}.card{background:#fff;border-radius:18px;padding:18px;border:2px solid #eee;position:relative}.card.rec{border-color:#FFCC02;box-shadow:0 8px 24px rgba(0,0,0,.12)}.badge{position:absolute;top:-11px;right:14px;background:#FFCC02;padding:4px 10px;border-radius:20px;font-size:11px;font-weight:900}.price{font-size:26px;font-weight:900;margin:10px 0}.card li{margin:7px 0;color:#444}.btn{width:100%;padding:13px;border:none;border-radius:12px;background:#000;color:#FFCC02;font-weight:900;cursor:pointer}.box{background:#fff;margin:14px auto;max-width:520px;padding:18px;border-radius:18px;border:2px solid #FFCC02;display:none}.box input{width:100%;padding:12px;margin:7px 0;border:1px solid #ddd;border-radius:10px;box-sizing:border-box}</style></head>
-<body><div class="top"><a href="/my-shop">← My Shop</a><b>SANNLAS</b><a href="/">Home</a></div>
+<body><div class="top"><a id="myShopTop" href="/my-shop">← My Shop</a><b>SANNLAS</b><a href="/">Home</a></div>
 <h1>CHOOSE YOUR SHOP PACKAGE</h1><p class="sub">Choose the right package and grow your business with Sannlas.</p>
 <div id="myPkg" style="text-align:center;font-weight:900"></div><div style="text-align:center;margin:12px"><button id="trialBtn" onclick="startTrial()" style="background:#00aa00;color:#fff;border:none;padding:14px 22px;border-radius:14px;font-weight:900;cursor:pointer">🎁 Start 14-Day Free Trial - 20 Products</button></div><div class="grid" id="grid">Loading...</div>
 <div class="box" id="payBox"><h3 id="payTitle"></h3><p>Send MoMo to: <b id="momoNum"></b></p><p>Amount: <b id="payAmount"></b></p>
@@ -199,17 +213,19 @@ PAGE_HTML="""<!DOCTYPE html><html><head><meta name="viewport" content="width=dev
 <script>
 let pkgs=[],selected=null,me={};try{me=JSON.parse(localStorage.getItem('sannlas_user')||'{}')}catch(e){}
 async function load(){let r=await fetch('/api/shop-packages');let d=await r.json();pkgs=d.packages;window._momo=d.momo_number;
-document.getElementById('grid').innerHTML=pkgs.map(p=>`<div class="card ${p.recommended?'rec':''}">${p.recommended?'<span class="badge">⭐ RECOMMENDED</span>':''}<h2>${p.name}</h2><div class="price">${p.custom?'Custom':'UGX '+Number(p.price).toLocaleString()+'<small>/month</small>'}</div><b>${p.custom?'Custom products':p.product_limit+' products'}</b><ul>${p.features.map(f=>'<li>✅ '+f+'</li>').join('')}</ul><button class="btn" onclick="selectPkg('${p.id}')">${p.custom?'📞 Contact Admin':'Select Package'}</button></div>`).join('');
+document.getElementById('grid').innerHTML=pkgs.map(p=>`<div id="pkg-${p.id}" class="card ${p.recommended?'rec':''}" style="${p.id=='basic'?'border:3px solid #0066ff;background:linear-gradient(180deg,#dbeafe,#fff 55%)':p.id=='business'?'border:3px solid #7c3aed;background:linear-gradient(180deg,#ede9fe,#fff 55%)':p.id=='premium'?'border:3px solid #b45309;background:linear-gradient(180deg,#fef3c7,#fff 55%);box-shadow:0 8px 24px rgba(180,83,9,.25)':p.id=='enterprise'?'border:3px solid #111827;background:linear-gradient(180deg,#e5e7eb,#fff 55%)':''}">${p.recommended?'<span class="badge">⭐ RECOMMENDED</span>':''}<h2 style="${p.id=='basic'?'color:#003db3':p.id=='business'?'color:#4c1d95':p.id=='premium'?'color:#92400e':p.id=='enterprise'?'color:#111827':''}">${p.id=='basic'?'⭐ ':p.id=='business'?'💼 ':p.id=='premium'?'👑 ':p.id=='enterprise'?'🏢 ':''}${p.name}</h2><div class="price">${p.custom?'Custom':'UGX '+Number(p.price).toLocaleString()+'<small>/month</small>'}</div><b>${p.custom?'Custom products':p.product_limit+' products'}</b><ul>${p.features.map(f=>'<li>✅ '+f+'</li>').join('')}</ul><button id="pkgbtn-${p.id}" class="btn" style="${p.id=='basic'?'background:linear-gradient(100deg,#003db3,#38bdf8);color:#fff':p.id=='business'?'background:linear-gradient(100deg,#4c1d95,#db2777);color:#fff':p.id=='premium'?'background:linear-gradient(100deg,#000,#b45309);color:#FFCC02':p.id=='enterprise'?'background:#111827;color:#fff':''}" onclick="selectPkg('${p.id}')">${p.custom?'🔜 Coming Soon':'Select Package'}</button></div>`).join('');
 if(me.email){let m=await fetch('/api/shop-packages/my?email='+encodeURIComponent(me.email)).then(r=>r.json()).catch(()=>null);
-if(m&&m.success){window._my=m;
+if(m&&m.success){window._my=m;let _c=document.getElementById('pkg-'+m.package),_b=document.getElementById('pkgbtn-'+m.package);
+if(_c&&m.status=='active'){_c.style.border='3px solid #00aa00';_c.insertAdjacentHTML('afterbegin','<span class="badge" style="background:#00aa00;color:#fff">✅ YOUR CURRENT PACKAGE</span>');_b.innerText='✅ Current Package - Open Shop';_b.onclick=()=>location.href=(m.package=='basic'?'/shop-basic/':m.package=='business'?'/shop-business/':'/shop-premium/')+m.shop_slug;}
+document.getElementById('myShopTop').href=(m.package=='basic'?'/shop-basic/':m.package=='business'?'/shop-business/':m.package=='premium'?'/shop-premium/':'/shop/')+m.shop_slug;
 let exp=m.expiry?new Date(m.expiry*1000).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}):'—';
 document.getElementById('myPkg').innerHTML='🏪 Your Shop: '+m.business_name+' • '+m.used+'/'+m.limit+' products • Current: '+m.package_name+' • '+m.status+' • Expires: '+exp;
 if(m.trial_used||m.status=='active')document.getElementById('trialBtn').style.display='none';
 let cur=document.createElement('div');cur.className='card';cur.style.borderColor='#00aa00';
-cur.innerHTML=`<span class="badge" style="background:#00aa00;color:#fff">✅ YOUR CURRENT SHOP</span><h2>${m.business_name}</h2><div class="price">${m.package=='free'?'FREE':m.package=='trial'?'🎁 TRIAL':'ACTIVE'}</div><b>${m.used}/${m.limit} products used</b><ul><li>✅ Package: ${m.package_name}</li><li>📅 Expires: ${exp} (${Math.max(0,Math.ceil((m.expiry-Date.now()/1000)/86400))} days left)</li><li>✅ Products preserved</li><li>⬆️ Upgrade for more products</li></ul><button class="btn" onclick="location.href='/my-shop'">Open My Shop</button>`;
+cur.innerHTML=`<span class="badge" style="background:#00aa00;color:#fff">✅ YOUR CURRENT SHOP</span><h2>${m.business_name}</h2><div class="price">${m.package=='free'?'FREE':m.package=='trial'?'🎁 TRIAL':'ACTIVE'}</div><b>${m.used}/${m.limit} products used</b><ul><li>✅ Package: ${m.package_name}</li><li>📅 Expires: ${exp} (${Math.max(0,Math.ceil((m.expiry-Date.now()/1000)/86400))} days left)</li><li>✅ Products preserved</li><li>⬆️ Upgrade for more products</li></ul><button class="btn" onclick="location.href=(m.package=='basic'?'/shop-basic/':m.package=='business'?'/shop-business/':m.package=='premium'?'/shop-premium/':'/shop/')+m.shop_slug">Open My Shop</button>`;
 document.getElementById('grid').prepend(cur);
 }}}
-function selectPkg(id){selected=pkgs.find(p=>p.id===id);if(window._my && !selected.custom && selected.product_limit < window._my.used){alert('You have '+window._my.used+' products. '+selected.name+' allows '+selected.product_limit+'. Choose a bigger package Boss.');return;}if(selected.custom){location.href='/contact';return;}
+function selectPkg(id){selected=pkgs.find(p=>p.id===id);if(window._my && !selected.custom && selected.product_limit < window._my.used){alert('You have '+window._my.used+' products. '+selected.name+' allows '+selected.product_limit+'. Choose a bigger package Boss.');return;}if(selected.custom){alert('🏢 Enterprise Shop - 🔜 Coming Soon! Custom product limit, dedicated support and account manager are on the way.');return;}
 if(!me.email){alert('Login first Boss');location.href='/?login=1&next=/shop-packages';return;}
 document.getElementById('payBox').style.display='block';document.getElementById('payTitle').innerText=selected.name;
 document.getElementById('momoNum').innerText=window._momo||'Ask admin';document.getElementById('payAmount').innerText='UGX '+Number(selected.price).toLocaleString();

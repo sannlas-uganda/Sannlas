@@ -343,6 +343,11 @@ def shop_stats(slug):
 
 @shops_bp.route('/shop/<path:slug>')
 def shop_page_slug(slug):
+    shop = get_shop_fast(clean_slug_fix(slug))
+    if shop:
+        pkg = str(shop.get('package') or '').lower()
+        if pkg in ('basic','business','premium'):
+            return redirect('/shop-'+pkg+'/'+clean_slug_fix(slug))
     return """
 <!DOCTYPE html>
 <html><head><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -494,7 +499,7 @@ body{font-family:system-ui;background:#f8fafc;margin:0}
 <script>
 function cleanSlug(s){return (s||'shop').toString().toLowerCase().replace(/%20|%2520/gi,'-').replace(/\\s+/g,'-').replace(/[^a-z0-9-]+/g,'-').replace(/-+/g,'-').replace(/^-|-$/g,'')||'shop';}
 async function loadShop(){
- let raw=decodeURIComponent(location.pathname.split('/shop/')[1].split('?')[0].split('/')[0]);
+ let raw=decodeURIComponent(location.pathname.replace(/^\/(shop-basic|shop-business|shop-premium|shop-enterprise|shop)\//,'').split('?')[0].split('/')[0]);
  let slug=cleanSlug(raw);
  try{
    // ✅ FIX: Don't show cached AGENT shop - only if owner matches
@@ -864,7 +869,7 @@ async function loadOwnerOrders(){
   let me=JSON.parse(localStorage.getItem('sannlas_user')||'null');
   let email = me?.email || '';
   // FIX: Get slug from URL if _currentShop not set yet
-  let urlSlug = decodeURIComponent(location.pathname.split('/shop/')[1]||'').split('?')[0].split('/')[0];
+  let urlSlug = decodeURIComponent(location.pathname.replace(/^\/(shop-basic|shop-business|shop-premium|shop-enterprise|shop)\//,'').split('?')[0].split('/')[0]);
   let s=window._currentShop||{};
   let slug=cleanSlug(s.shop_slug||s.business_name||urlSlug||'');
   let r=await fetch('/api/shop-owner/dashboard?email='+encodeURIComponent(email)+'&slug='+encodeURIComponent(slug)).then(r=>r.json()).catch(()=>null);
@@ -979,6 +984,7 @@ function closeNotifPanel(){ document.getElementById('notifPanel').style.display=
 loadNotifs(); setInterval(loadNotifs, 30000);
 </script></body></html>
 """
+
 @shops_bp.route('/my-shop')
 def my_shop_redirect():
     email = (session.get('user_email') or session.get('email') or '').lower().strip()
@@ -987,7 +993,10 @@ def my_shop_redirect():
     shops = load_db('shops.json', []) or []
     shop = next((s for s in shops if str(s.get('owner_email','')).lower().strip() == email), None)
     if shop and (shop.get('shop_slug') or shop.get('slug')):
-        return redirect('/shop/' + (shop.get('shop_slug') or shop.get('slug')))
+        slug = shop.get('shop_slug') or shop.get('slug')
+        pkg = str(shop.get('package') or '').lower()
+        prefix = {'basic':'/shop-basic/','business':'/shop-business/','premium':'/shop-premium/'}.get(pkg,'/shop/')
+        return redirect(prefix + slug)
     users = load_db('users.json', []) or []
     user = next((u for u in users if str(u.get('email','')).lower().strip() == email), None)
     if user and user.get('business'):
@@ -1285,6 +1294,17 @@ def _shop_owner_update_product_field(field, _d=None):
     return jsonify({'success':False,'message':'Not your product'}), 403
 
 @shops_bp.route('/api/shop-owner/update-order', methods=['POST'])
+def _increment_sold(pid, qty=1):
+    try:
+        qty = max(1, int(qty or 1))
+        conn = get_conn(); cur = conn.cursor()
+        cur.execute("UPDATE products SET data = jsonb_set(jsonb_set(data, '{sold}', to_jsonb(COALESCE(NULLIF(data->>'sold','')::int,0)+%s)), '{stock}', to_jsonb(GREATEST(COALESCE(NULLIF(data->>'stock','')::int,0)-%s,0))) WHERE (data->>'id')=%s", (qty, qty, str(pid)))
+        conn.commit(); cur.close(); conn.close()
+        _SHOP_CACHE.clear()
+    except Exception as e:
+        print("increment sold fail", e)
+
+@shops_bp.route('/api/shop-owner/update-order', methods=['POST'])
 def shop_owner_update_order():
     d = request.get_json() or {}
     email = (d.get('email') or '').lower().strip()
@@ -1292,32 +1312,30 @@ def shop_owner_update_order():
     status = str(d.get('status','')).lower().strip()
     if status not in ['confirmed','shipped','delivered','cancelled','new']:
         return jsonify({'success':False,'message':'Invalid status'}), 400
-    # Try orders_v2.json in kv_store + orders table
     try:
         conn = get_conn(); cur = conn.cursor()
-        cur.execute("SELECT data FROM kv_store WHERE key=%s", ('orders_v2.json',))
-        row = cur.fetchone()
-        orders = row[0] if row else []
-        if isinstance(orders, str): orders = json.loads(orders)
-        changed = False
-        for o in (orders or []):
-            if str(o.get('id'))==oid and str(o.get('seller_email','')).lower()==email:
-                o['status'] = status; changed = True; break
-        if changed:
-            cur.execute("INSERT INTO kv_store (key,data) VALUES (%s,%s) ON CONFLICT (key) DO UPDATE SET data=EXCLUDED.data", ('orders_v2.json', json.dumps(orders)))
-            conn.commit()
+        for fname in ['orders_v2.json','orders.json']:
+            cur.execute("SELECT data FROM kv_store WHERE key=%s", (fname,))
+            row = cur.fetchone()
+            orders = row[0] if row else []
+            if isinstance(orders, str): orders = json.loads(orders)
+            if not isinstance(orders, list): continue
+            for o in orders:
+                if str(o.get('id'))==oid and str(o.get('seller_email','')).lower()==email:
+                    old = str(o.get('status','')).lower()
+                    o['status'] = status
+                    cur.execute("INSERT INTO kv_store (key,data) VALUES (%s,%s) ON CONFLICT (key) DO UPDATE SET data=EXCLUDED.data", (fname, json.dumps(orders)))
+                    conn.commit(); cur.close(); conn.close()
+                    if status=='delivered' and old not in ['delivered','completed']:
+                        items = o.get('items') if isinstance(o.get('items'), list) else [o]
+                        for it in items:
+                            pid = it.get('product_id') or it.get('pid') or it.get('productId') or o.get('product_id')
+                            if pid: _increment_sold(pid, it.get('qty') or it.get('quantity') or o.get('qty') or 1)
+                    return jsonify({'success':True})
         cur.close(); conn.close()
-        if changed: return jsonify({'success':True})
     except Exception as e:
         print("update-order kv fail", e)
-    # Fallback: try orders table if exists
-    try:
-        conn = get_conn(); cur = conn.cursor()
-        cur.execute("UPDATE orders SET data = jsonb_set(data, '{status}', %s::jsonb) WHERE data->>'id'=%s", (json.dumps(status), oid))
-        conn.commit(); cur.close(); conn.close()
-        return jsonify({'success':True})
-    except Exception as e:
-        return jsonify({'success':False,'message':str(e)}), 500
+    return jsonify({'success':False,'message':'Order not found for this seller'}), 404
 
 @shops_bp.route('/api/shop-owner/delete-product', methods=['POST'])
 def shop_owner_delete_product():
