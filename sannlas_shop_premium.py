@@ -122,7 +122,7 @@ function showFeature(title,btn){
  document.getElementById('productsSection').style.display='none';
  if(same){p.style.display='none';p.dataset.title='';return}
  p.dataset.title=title;p.style.display='block';
- p.innerHTML=title==='Premium Storefront'?storefrontHTML():title==='Marketing Centre'?marketingHTML():title==='Priority Visibility'?visibilityHTML():title==='Loyalty & Rewards'?loyaltyHTML():title==='Analytics & Forecasting'?analyticsHTML():title==='Customers'?customersHTML():'<h2 style="color:#FFCC02;margin:0">'+title+'</h2>';
+ p.innerHTML=title==='Premium Storefront'?storefrontHTML():title==='Marketing Centre'?marketingHTML():title==='Priority Visibility'?visibilityHTML():title==='Loyalty & Rewards'?loyaltyHTML():title==='Analytics & Forecasting'?analyticsHTML():title==='Customers'?customersHTML():title==='Bulk Catalogue'?bulkHTML():'<h2 style="color:#FFCC02;margin:0">'+title+'</h2>';
  btn.classList.add('active');
 }
 let sf=JSON.parse(localStorage.getItem('sf_'+slug)||'{"tpl":"Gold","color":"#FFCC02","secs":["Banner","Collections","Products","Brand Story"]}');
@@ -343,6 +343,64 @@ function segmentToMarketing(i){
  mk.campaigns.unshift({name:'For '+s.name,type:'Discount',off:10,coupon:'',start:'',end:'',target:'Segment: '+s.name+' ('+m.length+')',consent:true,ids:[],views:0,clicks:0,couponUses:0,orders:0,paused:true});
  localStorage.setItem('mk_'+slug,JSON.stringify(mk));
  alert('✅ Draft campaign created in Marketing Centre for '+m.length+' customer(s). Edit it there before sending.');
+}
+let bk=JSON.parse(localStorage.getItem('bk_'+slug)||'{"drafts":[],"history":[],"errors":[],"status":"-"}');
+function saveBK(){localStorage.setItem('bk_'+slug,JSON.stringify(bk));document.getElementById('panel').innerHTML=bulkHTML()}
+function downloadCSV(name,text){
+ let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'text/csv'}));a.download=name;a.click();
+}
+function bulkHTML(){
+ return `<h2 style="color:#FFCC02;margin:0">📦 Bulk Catalogue</h2>
+ <p>Active products: <b style="color:#FFCC02">${prods.length} / 300</b> • Imported drafts: <b>${bk.drafts.length}</b></p>
+ ${sfBox('1. CSV Template & Export',`
+ <button onclick="downloadCSV('sannlas-template.csv','name,price,stock,category,description\\nExample Phone,500000,10,Phones,Good phone')" style="padding:12px;border:none;border-radius:10px;background:#FFCC02;font-weight:900">⬇️ Download Template</button>
+ <button onclick="exportProducts()" style="padding:12px;border:none;border-radius:10px;background:#fff;font-weight:900">⬇️ Export My Products</button>
+ <p><small>Columns: name, price, stock, category, description</small></p>`)}
+ ${sfBox('2. CSV Product Import',`
+ <input type="file" id="bkFile" accept=".csv" style="width:100%;padding:11px;background:#000;border:1px solid #FFCC02;border-radius:9px">
+ <button onclick="importCSV()" style="width:100%;padding:13px;border:none;border-radius:10px;background:#FFCC02;font-weight:900;margin-top:10px">⬆️ Validate & Import</button>
+ <p>Import status: <b style="color:#FFCC02">${bk.status}</b></p>`)}
+ ${sfBox('3. Import Error Report',bk.errors.length?bk.errors.map(e=>`<p style="color:#f87171">❌ Row ${e.row}: ${e.msg}</p>`).join(''):'✅ No errors')}
+ ${sfBox('4. Imported Drafts',bk.drafts.length?bk.drafts.map((p,i)=>`<p><b>${p.name}</b><br><small>UGX ${Number(p.price).toLocaleString()} • Stock ${p.stock} • ${p.category||'-'}</small> <button onclick="bk.drafts.splice(${i},1);saveBK()">🗑️</button></p>`).join(''):'No drafts yet')}
+ ${sfBox('5. Bulk Editing (Drafts)',`
+ ${mkInput('bkPct','Price change % e.g. 10 or -10','number')}
+ ${mkInput('bkStock','Set stock for all drafts e.g. 20','number')}
+ <button onclick="bulkEdit()" style="width:100%;padding:12px;border:none;border-radius:10px;background:#FFCC02;font-weight:900">✏️ Apply to All Drafts</button>
+ <p><small>Live products must be edited via backend to protect prices/stock.</small></p>`)}
+ ${sfBox('6. Import History',bk.history.length?bk.history.map(h=>`<p>${h.date} • <b>${h.file}</b><br><small>✅ ${h.ok} imported • ❌ ${h.bad} rejected • ${h.status}</small></p>`).join(''):'No imports yet')}`
+}
+function exportProducts(){
+ let rows=[...prods.map(p=>[p.name||p.title||'',p.discount_price||p.price||0,p.stock??p.quantity??0,p.category||'',p.description||'']),
+ ...bk.drafts.map(p=>[p.name,p.price,p.stock,p.category,p.description])];
+ downloadCSV('my-products.csv','name,price,stock,category,description\n'+rows.map(r=>r.map(x=>'"'+String(x).replace(/"/g,'""')+'"').join(',')).join('\n'));
+}
+async function importCSV(){
+ let f=bkFile.files[0];if(!f)return alert('Choose CSV file first');
+ bk.status='Processing...';saveBK();
+ let lines=(await f.text()).trim().split(/\r?\n/);lines.shift();
+ let ok=[],errs=[];
+ lines.forEach((line,i)=>{
+  let c=line.split(',').map(x=>x.replace(/^"|"$/g,'').trim());
+  if(!c[0])errs.push({row:i+2,msg:'Missing product name'});
+  else if(!c[1]||isNaN(c[1])||Number(c[1])<=0)errs.push({row:i+2,msg:c[0]+' - invalid price'});
+  else if(c[2]===''||isNaN(c[2])||Number(c[2])<0)errs.push({row:i+2,msg:c[0]+' - invalid stock'});
+  else ok.push({name:c[0],price:Number(c[1]),stock:Number(c[2]),category:c[3]||'',description:c[4]||''});
+ });
+ if(prods.length+bk.drafts.length+ok.length>300){
+  bk.status='Failed - 300 product limit';bk.errors=[{row:'-',msg:'Import would exceed 300 active products'}];
+ }else{
+  bk.drafts.push(...ok);bk.errors=errs;bk.status=ok.length?'Completed':'Failed';
+ }
+ bk.history.unshift({date:new Date().toISOString().slice(0,10),file:f.name,ok:bk.status==='Completed'?ok.length:0,bad:errs.length,status:bk.status});
+ saveBK();alert(bk.status+': '+ok.length+' valid, '+errs.length+' errors');
+}
+function bulkEdit(){
+ if(!bk.drafts.length)return alert('No drafts to edit');
+ bk.drafts.forEach(p=>{
+  if(bkPct.value)p.price=Math.round(p.price*(1+Number(bkPct.value)/100));
+  if(bkStock.value!=='')p.stock=Number(bkStock.value);
+ });
+ saveBK();alert('✅ Bulk edit applied!');
 }
 load();
 </script></body></html>
