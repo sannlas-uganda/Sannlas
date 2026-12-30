@@ -69,6 +69,7 @@ HTML = r"""
 <button class="sidebtn" onclick="showFeature('Customers',this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-3 3-5 6-5s6 2 6 5M16 5a3 3 0 0 1 0 6M21 20c0-3-2-4-4-5"/></svg>Customers</button><button class="sidebtn" onclick="showFeature('Bulk Catalogue',this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l9 5-9 5-9-5 9-5zM3 13l9 5 9-5"/></svg>Bulk Catalogue</button>
 <button class="sidebtn" onclick="showFeature('Staff & Team',this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-3 3-5 6-5s6 2 6 5M16 5a3 3 0 010 6M21 20c0-3-2-4-4-5"/></svg>Staff & Team</button>
 <button class="sidebtn" onclick="showFeature('Reels Promotion',this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M10 9l5 3-5 3z"/></svg>Reels Promotion</button>
+<button class="sidebtn" onclick="showFeature('Automated Follow-ups',this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z"/></svg>Automated Follow-ups</button>
 <button class="sidebtn" onclick="showFeature('Priority Support',this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 13a8 8 0 0116 0"/><rect x="3" y="13" width="4" height="6" rx="2"/><rect x="17" y="13" width="4" height="6" rx="2"/><path d="M19 19a4 4 0 01-4 3h-2"/></svg>Priority Support</button>
 <button class="sidebtn" onclick="showFeature('Subscription',this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 8l4 4 5-6 5 6 4-4-2 11H5L3 8z"/></svg>Subscription</button>
 <button class="sidebtn" onclick="showFeature('Security & Settings',this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l8 3v6c0 5-3 8-8 9-5-1-8-4-8-9V6l8-3z"/><path d="M9 12l2 2 4-4"/></svg>Security & Settings</button></div></aside></div>
@@ -122,7 +123,7 @@ function showFeature(title,btn){
  document.getElementById('productsSection').style.display='none';
  if(same){p.style.display='none';p.dataset.title='';return}
  p.dataset.title=title;p.style.display='block';
- p.innerHTML=title==='Premium Storefront'?storefrontHTML():title==='Marketing Centre'?marketingHTML():title==='Priority Visibility'?visibilityHTML():title==='Loyalty & Rewards'?loyaltyHTML():title==='Analytics & Forecasting'?analyticsHTML():title==='Customers'?customersHTML():title==='Bulk Catalogue'?bulkHTML():title==='Staff & Team'?staffHTML():title==='Reels Promotion'?reelsHTML():title==='Priority Support'?psHTML():title==='Subscription'?subscriptionHTML():title==='Security & Settings'?securityHTML():'<h2 style="color:#FFCC02;margin:0">'+title+'</h2>';
+ p.innerHTML=title==='Premium Storefront'?storefrontHTML():title==='Marketing Centre'?marketingHTML():title==='Priority Visibility'?visibilityHTML():title==='Loyalty & Rewards'?loyaltyHTML():title==='Analytics & Forecasting'?analyticsHTML():title==='Customers'?customersHTML():title==='Bulk Catalogue'?bulkHTML():title==='Staff & Team'?staffHTML():title==='Reels Promotion'?reelsHTML():title==='Priority Support'?psHTML():title==='Subscription'?subscriptionHTML():title==='Security & Settings'?securityHTML():title==='Automated Follow-ups'?automationsHTML():'<h2 style="color:#FFCC02;margin:0">'+title+'</h2>';
  btn.classList.add('active');
 }
 let sf=JSON.parse(localStorage.getItem('sf_'+slug)||'{"tpl":"Gold","color":"#FFCC02","secs":["Banner","Collections","Products","Brand Story"]}');
@@ -594,6 +595,57 @@ function securityHTML(){
  ${sfBox('7. Privacy & Consent',toggle('marketingConsent','📣 Only message customers who consented')+'<p><small>Customer data: only buyers/loyalty members you are authorised to use. Respect opt-outs and quiet hours.</small></p>')}
  ${sfBox('8. Your Data',`<button onclick="exportProducts()" style="width:100%;padding:12px;border:none;border-radius:10px;background:#FFCC02;font-weight:900">⬇️ Export My Products (Backup)</button>
  <button onclick="if(confirm('Clear local Premium settings on this device? Shop data on server is NOT deleted.')){['sf_','mk_','pv_','ly_','cs_','bk_','st_','rp_','ps_','sb_','sec_'].forEach(k=>localStorage.removeItem(k+slug));alert('Cleared. Reload page.')}" style="width:100%;padding:12px;border:none;border-radius:10px;background:#ef4444;color:#fff;font-weight:900;margin-top:8px">🗑️ Clear Local Settings</button>`)}`;
+}
+let au=JSON.parse(localStorage.getItem('au_'+slug)||'{"rules":[],"optouts":[],"sent":[],"quietFrom":"22:00","quietTo":"07:00","maxPerWeek":2}');
+function saveAU(){localStorage.setItem('au_'+slug,JSON.stringify(au));document.getElementById('panel').innerHTML=automationsHTML()}
+function inQuietHours(){
+ let now=new Date(),mins=now.getHours()*60+now.getMinutes();
+ let f=au.quietFrom.split(':'),t=au.quietTo.split(':');
+ let from=+f[0]*60+ +f[1],to=+t[0]*60+ +t[1];
+ return from>to?(mins>=from||mins<to):(mins>=from&&mins<to);
+}
+function automationsHTML(){
+ return `<h2 style="color:#FFCC02;margin:0">📩 Automated Follow-ups</h2>
+ <p style="background:#1f2937;padding:11px;border-radius:10px">ℹ️ Messages send only with customer consent. ${inQuietHours()?'🌙 <b>Quiet hours active now, sending paused.</b>':'☀️ Outside quiet hours.'}</p>
+ ${sfBox('1. Create Automation',`
+ <select id="auTrigger" style="width:100%;padding:11px;border-radius:9px;margin:5px 0"><option>After completed purchase</option><option>After eligible interaction</option><option>After marketing campaign</option><option>Abandoned cart reminder</option><option>Low stock alert to followers</option></select>
+ ${mkInput('auName','Automation name e.g. Thank You Message')}
+ <textarea id="auMsg" rows="3" placeholder="Template e.g. Hi {name}, thank you for buying from {shop}! ⭐ You earned loyalty points." style="width:100%;padding:11px;border-radius:9px"></textarea>
+ <label style="display:block;padding:8px 0"><input type="checkbox" id="auConsent" checked> Only customers who consented</label>
+ <button onclick="createAutomation()" style="width:100%;padding:13px;border:none;border-radius:10px;background:#FFCC02;font-weight:900">➕ Create Automation</button>`)}
+ ${sfBox('2. My Automations',au.rules.length?au.rules.map((r,i)=>`<div style="background:#000;border:1px solid #FFCC02;border-radius:10px;padding:12px;margin:8px 0"><b style="color:#FFCC02">${r.name}</b> <span style="background:${r.on?'#4ade80':'#555'};color:#000;padding:2px 8px;border-radius:20px;font-size:11px;font-weight:900">${r.on?'ON':'OFF'}</span><br><small>Trigger: ${r.trigger}<br>${r.msg}<br>Consent only: ${r.consent?'Yes':'No'} • Sent: ${r.sent||0}</small><br>
+ <button onclick="au.rules[${i}].on=!au.rules[${i}].on;saveAU()" style="margin-top:8px;padding:8px 12px;border-radius:8px;font-weight:900">${r.on?'⏸️ Pause':'▶️ Activate'}</button>
+ <button onclick="testAutomation(${i})" style="padding:8px 12px;border-radius:8px;font-weight:900;background:#FFCC02;border:none">🧪 Test Send</button>
+ <button onclick="if(confirm('Delete automation?')){au.rules.splice(${i},1);saveAU()}" style="padding:8px 12px;border-radius:8px;font-weight:900;background:#ef4444;color:#fff;border:none">🗑️</button></div>`).join(''):'No automations yet')}
+ ${sfBox('3. Quiet Hours & Frequency Limits',`
+ 🌙 Quiet from <input id="auFrom" type="time" value="${au.quietFrom}" style="padding:10px;border-radius:8px"> to <input id="auTo" type="time" value="${au.quietTo}" style="padding:10px;border-radius:8px"><br><br>
+ Max <input id="auMax" type="number" value="${au.maxPerWeek}" style="width:70px;padding:10px;border-radius:8px"> messages per customer per week
+ <button onclick="au.quietFrom=auFrom.value;au.quietTo=auTo.value;au.maxPerWeek=auMax.value;saveAU();alert('✅ Saved')" style="width:100%;padding:12px;border:none;border-radius:10px;background:#FFCC02;font-weight:900;margin-top:12px">💾 Save Limits</button>`)}
+ ${sfBox('4. Opt-Out Management',`
+ ${mkInput('auOpt','Customer name / email to opt out')}
+ <button onclick="if(auOpt.value){au.optouts.unshift(auOpt.value);saveAU();alert('🚫 Opted out: '+auOpt.value)}" style="width:100%;padding:12px;border:none;border-radius:10px;background:#ef4444;color:#fff;font-weight:900">🚫 Add Opt-Out</button>
+ ${au.optouts.length?au.optouts.map((o,i)=>`<p>🚫 ${o} <button onclick="au.optouts.splice(${i},1);saveAU()">Remove</button></p>`).join(''):'<p>No opt-outs</p>'}`)}
+ ${sfBox('5. Sent Log',au.sent.length?au.sent.slice(0,15).map(s=>`<p><small>${s.date}</small> <b>${s.name}</b> → ${s.to}<br><small>${s.msg}</small></p>`).join(''):'Nothing sent yet')}`;
+}
+function createAutomation(){
+ if(!auName.value||!auMsg.value)return alert('Enter name and message template');
+ au.rules.unshift({name:auName.value,trigger:auTrigger.value,msg:auMsg.value,consent:auConsent.checked,on:true,sent:0});
+ saveAU();alert('✅ Automation created!');
+}
+function testAutomation(i){
+ let r=au.rules[i];
+ if(!r.on)return alert('Automation is OFF');
+ if(inQuietHours())return alert('🌙 Quiet hours! Message queued until '+au.quietTo);
+ let cust=custList().filter(c=>!au.optouts.includes(c.name));
+ if(!cust.length)return alert('No eligible customers (add loyalty customers, check opt-outs)');
+ let weekAgo=Date.now()-7*864e5;
+ cust=cust.filter(c=>au.sent.filter(s=>s.to===c.name&&new Date(s.date)>weekAgo).length<au.maxPerWeek);
+ if(!cust.length)return alert('Frequency limit reached for all customers this week');
+ cust.forEach(c=>{
+  au.sent.unshift({name:r.name,to:c.name,msg:r.msg.replace('{name}',c.name).replace('{shop}',shopName.innerText),date:new Date().toISOString().slice(0,16).replace('T',' ')});
+  r.sent=(r.sent||0)+1;
+ });
+ saveAU();alert('✅ Sent to '+cust.length+' consented customer(s), opt-outs skipped');
 }
 load();
 </script></body></html>
