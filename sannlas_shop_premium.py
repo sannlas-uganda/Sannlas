@@ -122,7 +122,7 @@ function showFeature(title,btn){
  document.getElementById('productsSection').style.display='none';
  if(same){p.style.display='none';p.dataset.title='';return}
  p.dataset.title=title;p.style.display='block';
- p.innerHTML=title==='Premium Storefront'?storefrontHTML():title==='Marketing Centre'?marketingHTML():'<h2 style="color:#FFCC02;margin:0">'+title+'</h2>';
+ p.innerHTML=title==='Premium Storefront'?storefrontHTML():title==='Marketing Centre'?marketingHTML():title==='Priority Visibility'?visibilityHTML():'<h2 style="color:#FFCC02;margin:0">'+title+'</h2>';
  btn.classList.add('active');
 }
 let sf=JSON.parse(localStorage.getItem('sf_'+slug)||'{"tpl":"Gold","color":"#FFCC02","secs":["Banner","Collections","Products","Brand Story"]}');
@@ -200,6 +200,34 @@ function createSponsored(){
  if(!spProd.value)return alert('No product selected');
  let d=new Date();d.setDate(d.getDate()+Number(spDays.value));
  mk.sponsored.unshift({id:spProd.value,days:spDays.value,until:d.toISOString().slice(0,10)});saveMK();alert('✅ Sponsored placement saved!');
+}
+let pv=JSON.parse(localStorage.getItem('pv_'+slug)||'{"apps":[]}');
+function savePV(){localStorage.setItem('pv_'+slug,JSON.stringify(pv));document.getElementById('panel').innerHTML=visibilityHTML()}
+let pvPrices={'Homepage Featured':30000,'Search Top':20000,'Category Top':15000,'Reels Promotion':10000,'Homepage Banner':50000};
+function visibilityHTML(){
+ let checks=[['Premium membership',true],['At least 1 product',prods.length>0],['Shop logo added',!!(shop.logo||shop.logo_url)],['Shop description added',!!shop.description],['Phone number added',!!shop.phone]];
+ let eligible=checks.every(c=>c[1]);
+ return `<h2 style="color:#FFCC02;margin:0">🚀 Priority Visibility</h2>
+ <p style="background:#7f1d1d;padding:11px;border-radius:10px">⚠️ Premium does <b>not guarantee</b> higher rankings, impressions, customers, or sales.</p>
+ ${sfBox('1. Promotional Eligibility',checks.map(c=>`<p>${c[1]?'✅':'❌'} ${c[0]}</p>`).join('')+`<b style="color:${eligible?'#4ade80':'#f87171'}">${eligible?'✅ Eligible to apply':'❌ Complete missing items first'}</b>`)}
+ ${sfBox('2. Apply for Promotion',`
+ <select id="pvPlace" onchange="pvPrice.innerText='UGX '+pvPrices[this.value].toLocaleString()+' / day'" style="width:100%;padding:11px;border-radius:9px;margin:5px 0">${Object.keys(pvPrices).map(k=>`<option>${k}</option>`).join('')}</select>
+ <b id="pvPrice" style="color:#FFCC02">UGX 30,000 / day</b>
+ <select id="pvProd" style="width:100%;padding:11px;border-radius:9px;margin:5px 0"><option value="">Whole Shop</option>${prods.map(p=>`<option value="${p.id||p._id}">${p.name||p.title||''}</option>`).join('')}</select>
+ <select id="pvDays" style="width:100%;padding:11px;border-radius:9px;margin:5px 0"><option>1</option><option>3</option><option>7</option><option>14</option><option>30</option></select>
+ <textarea id="pvMsg" rows="3" placeholder="Why should we approve? (optional)" style="width:100%;padding:11px;border-radius:9px"></textarea>
+ <button onclick="applyPV(${eligible})" style="width:100%;padding:13px;border:none;border-radius:10px;background:#FFCC02;font-weight:900;margin-top:8px">📨 Submit Application</button>`)}
+ ${sfBox('3. Promotion Status Tracking',pv.apps.length?pv.apps.map((a,i)=>`<div style="background:#000;border:1px solid #FFCC02;border-radius:10px;padding:12px;margin:8px 0"><b style="color:#FFCC02">${a.place}</b> <span style="background:${a.status==='Approved'?'#4ade80':a.status==='Rejected'?'#f87171':'#FFCC02'};color:#000;padding:2px 8px;border-radius:20px;font-size:12px;font-weight:900">${a.status}</span><br><small>${a.product||'Whole Shop'} • ${a.days} day(s)<br>Applied: ${a.date} • Ends: ${a.until}</small><br><button onclick="pv.apps.splice(${i},1);savePV()" style="margin-top:8px;padding:8px 12px;border-radius:8px;font-weight:900">🗑️ Remove</button></div>`).join(''):'No applications yet')}
+ ${sfBox('4. Promotion Billing',pv.apps.length?pv.apps.map(a=>`<p>${a.place} x ${a.days} day(s)<br><b style="color:#FFCC02">UGX ${Number(a.total).toLocaleString()}</b> <small>(${a.status==='Approved'?'Payable':'Charged only if approved'})</small></p>`).join('')+`<hr><b>Total Approved: UGX ${pv.apps.filter(a=>a.status==='Approved').reduce((s,a)=>s+Number(a.total),0).toLocaleString()}</b>`:'No charges yet')}`
+}
+function applyPV(eligible){
+ if(!eligible)return alert('Complete eligibility checklist first');
+ let days=Number(pvDays.value),total=pvPrices[pvPlace.value]*days;
+ if(!confirm(pvPlace.value+' for '+days+' day(s)\nTotal if approved: UGX '+total.toLocaleString()+'\nSubmit?'))return;
+ let d=new Date();d.setDate(d.getDate()+days);
+ let p=prods.find(x=>String(x.id||x._id)===pvProd.value);
+ pv.apps.unshift({place:pvPlace.value,product:p?p.name||p.title:'',days,total,msg:pvMsg.value,status:'Pending',date:new Date().toISOString().slice(0,10),until:d.toISOString().slice(0,10)});
+ savePV();alert('✅ Application submitted! Status: Pending review');
 }
 load();
 </script></body></html>
