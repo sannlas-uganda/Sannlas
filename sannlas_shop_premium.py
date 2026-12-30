@@ -122,7 +122,7 @@ function showFeature(title,btn){
  document.getElementById('productsSection').style.display='none';
  if(same){p.style.display='none';p.dataset.title='';return}
  p.dataset.title=title;p.style.display='block';
- p.innerHTML=title==='Premium Storefront'?storefrontHTML():title==='Marketing Centre'?marketingHTML():title==='Priority Visibility'?visibilityHTML():title==='Loyalty & Rewards'?loyaltyHTML():title==='Analytics & Forecasting'?analyticsHTML():'<h2 style="color:#FFCC02;margin:0">'+title+'</h2>';
+ p.innerHTML=title==='Premium Storefront'?storefrontHTML():title==='Marketing Centre'?marketingHTML():title==='Priority Visibility'?visibilityHTML():title==='Loyalty & Rewards'?loyaltyHTML():title==='Analytics & Forecasting'?analyticsHTML():title==='Customers'?customersHTML():'<h2 style="color:#FFCC02;margin:0">'+title+'</h2>';
  btn.classList.add('active');
 }
 let sf=JSON.parse(localStorage.getItem('sf_'+slug)||'{"tpl":"Gold","color":"#FFCC02","secs":["Banner","Collections","Products","Brand Story"]}');
@@ -295,6 +295,54 @@ function analyticsHTML(){
  ${sfBox('5. Demand Suggestions',ranked.slice(0,3).map(p=>`<p>🔥 <b>${p.name||p.title||''}</b>: high demand (${p.views||0} views, ${p.sold||0} sold), keep in stock</p>`).join('')||'No data yet')}
  ${sfBox('6. Repeat Customers & Cohort',(()=>{let c=Object.keys(lyBalances());let r=c.filter(x=>ly.tx.filter(t=>t.customer===x&&t.type==='Earned').length>1);return `<p>Customers: <b>${c.length}</b> • Repeat: <b>${r.length}</b> • Retention: <b>${c.length?Math.round(r.length/c.length*100):0}%</b><br><small>Cohort: grouped by first loyalty transaction month in ledger.</small></p>`})())}
  ${sfBox('7. Estimate Assumptions','<p><small>• Based on views, sold count and price in SANNLAS<br>• Assumes last 30 days pattern continues<br>• Does not include seasonality, ads, price changes or stock-outs<br>• Estimates improve with more reliable historical data</small></p>')}`
+}
+let cs=JSON.parse(localStorage.getItem('cs_'+slug)||'{"segments":[]}');
+function saveCS(){localStorage.setItem('cs_'+slug,JSON.stringify(cs));document.getElementById('panel').innerHTML=customersHTML()}
+function custList(){
+ let bal=lyBalances();
+ return Object.keys(bal).map(name=>{
+  let tx=ly.tx.filter(t=>t.customer===name);
+  let buys=tx.filter(t=>t.type==='Earned').length;
+  return {name,points:bal[name],buys,last:tx[0]?.date||'-',type:buys>1?'Repeat':'First-time'};
+ }).sort((a,b)=>b.points-a.points);
+}
+function segMembers(s){
+ return custList().filter(c=>
+  (s.type==='All'||c.type===s.type)&&c.buys>=s.minBuys&&c.points>=s.minPts);
+}
+function customersHTML(){
+ let list=custList();
+ let auto=[['🔁 Repeat',list.filter(c=>c.type==='Repeat')],['🆕 First-time',list.filter(c=>c.type==='First-time')],['👑 VIP (500+ pts)',list.filter(c=>c.points>=500)],['💤 Inactive (0 pts)',list.filter(c=>c.points<=0)]];
+ return `<h2 style="color:#FFCC02;margin:0">👥 Customers</h2>
+ <p style="background:#7f1d1d;padding:11px;border-radius:10px">🔒 Privacy: only customers who bought from you / joined your loyalty. No private data shown.</p>
+ ${sfBox('1. Customer List ('+list.length+')',list.length?list.map(c=>`<p><b>${c.name}</b> <span style="background:#FFCC02;color:#000;padding:2px 8px;border-radius:20px;font-size:11px;font-weight:900">${c.type}</span><br><small>⭐ ${c.points} pts • 🛒 ${c.buys} purchase(s) • Last: ${c.last}</small></p>`).join(''):'No customers yet. Add customers in Loyalty & Rewards first.')}
+ ${sfBox('2. Auto Segments',auto.map(a=>`<p><b>${a[0]}</b>: ${a[1].length} customer(s)<br><small>${a[1].map(c=>c.name).join(', ')||'-'}</small></p>`).join(''))}
+ ${sfBox('3. Create Rule-Based Segment',`
+ ${mkInput('csName','Segment name e.g. VIP Repeat Buyers')}
+ <select id="csType" style="width:100%;padding:11px;border-radius:9px;margin:5px 0"><option>All</option><option>Repeat</option><option>First-time</option></select>
+ ${mkInput('csMinBuys','Minimum purchases e.g. 2','number')}
+ ${mkInput('csMinPts','Minimum points e.g. 100','number')}
+ ${mkInput('csCat','Product category (optional) e.g. Phones')}
+ <button onclick="createSegment()" style="width:100%;padding:12px;border:none;border-radius:10px;background:#FFCC02;font-weight:900">➕ Create Segment</button>`)}
+ ${sfBox('4. My Segments & Marketing',cs.segments.length?cs.segments.map((s,i)=>{
+   let m=segMembers(s);
+   return `<div style="background:#000;border:1px solid #FFCC02;border-radius:10px;padding:12px;margin:8px 0">
+   <b style="color:#FFCC02">${s.name}</b> (${m.length} customers)<br>
+   <small>Criteria: ${s.type} • Min buys ${s.minBuys} • Min pts ${s.minPts}${s.cat?' • Category: '+s.cat:''}<br>${m.map(c=>c.name).join(', ')||'No matches yet'}</small><br>
+   <button onclick="segmentToMarketing(${i})" style="margin-top:8px;padding:8px 12px;border-radius:8px;font-weight:900;background:#FFCC02;border:none">📣 Use in Marketing</button>
+   <button onclick="if(confirm('Delete segment?')){cs.segments.splice(${i},1);saveCS()}" style="padding:8px 12px;border-radius:8px;font-weight:900;background:#ef4444;color:#fff;border:none">🗑️ Delete</button></div>`}).join(''):'No segments yet')}
+ ${sfBox('5. Loyalty Connection','<p><small>Points, balances, repeat & retention, refund reversals, expiry and fraud checks are managed in <b>🎁 Loyalty & Rewards</b>. This page groups those same customers.</small></p>')}`
+}
+function createSegment(){
+ if(!csName.value)return alert('Enter segment name');
+ cs.segments.unshift({name:csName.value,type:csType.value,minBuys:Number(csMinBuys.value||0),minPts:Number(csMinPts.value||0),cat:csCat.value});
+ saveCS();alert('✅ Segment created!');
+}
+function segmentToMarketing(i){
+ let s=cs.segments[i],m=segMembers(s);
+ mk.campaigns.unshift({name:'For '+s.name,type:'Discount',off:10,coupon:'',start:'',end:'',target:'Segment: '+s.name+' ('+m.length+')',consent:true,ids:[],views:0,clicks:0,couponUses:0,orders:0,paused:true});
+ localStorage.setItem('mk_'+slug,JSON.stringify(mk));
+ alert('✅ Draft campaign created in Marketing Centre for '+m.length+' customer(s). Edit it there before sending.');
 }
 load();
 </script></body></html>
