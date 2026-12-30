@@ -1,5 +1,5 @@
-from flask import Blueprint, send_from_directory
-import os
+from flask import Blueprint, send_from_directory, request, jsonify
+import os, json, psycopg2
 premium_bp = Blueprint('premium_bp', __name__)
 
 @premium_bp.route('/premium-banner.jpg')
@@ -8,6 +8,31 @@ def premium_banner():
 @premium_bp.route('/shop-premium/<path:slug>')
 def shop_premium_page(slug):
     return HTML.replace('__SLUG__', slug)
+
+def _conn():
+    return psycopg2.connect(os.getenv('DATABASE_URL'), sslmode='require')
+
+@premium_bp.route('/api/premium/<slug>/data', methods=['GET','POST'])
+def premium_data(slug):
+    key = 'premium_' + slug.lower().strip() + '.json'
+    try:
+        conn = _conn(); cur = conn.cursor()
+        cur.execute("CREATE TABLE IF NOT EXISTS kv_store (key TEXT PRIMARY KEY, data JSONB)")
+        if request.method == 'GET':
+            cur.execute("SELECT data FROM kv_store WHERE key=%s", (key,))
+            row = cur.fetchone(); cur.close(); conn.close()
+            data = row[0] if row else {}
+            if isinstance(data, str): data = json.loads(data)
+            return jsonify(data or {})
+        data = request.get_json(silent=True) or {}
+        cur.execute("""INSERT INTO kv_store (key, data) VALUES (%s,%s)
+                       ON CONFLICT (key) DO UPDATE SET data=EXCLUDED.data""",
+                    (key, json.dumps(data)))
+        conn.commit(); cur.close(); conn.close()
+        return jsonify({'success': True})
+    except Exception as e:
+        print('PREMIUM DATA ERROR:', e)
+        return jsonify({'success': False, 'error': str(e)}), 500
 
 HTML = r"""
 <!DOCTYPE html><html><head><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -593,7 +618,7 @@ function securityHTML(){
  ${sfBox('5. Shop Settings',toggle('vacation','🏖️ Vacation mode (pause new orders)')+toggle('showPhone','📱 Show phone number to customers')+toggle('showLocation','📍 Show shop location'))}
  ${sfBox('6. Notification Settings',toggle('notifyOrders','🛒 New order alerts')+toggle('notifySupport','🎧 Support ticket updates')+toggle('notifyLowStock','📦 Low stock alerts'))}
  ${sfBox('7. Privacy & Consent',toggle('marketingConsent','📣 Only message customers who consented')+'<p><small>Customer data: only buyers/loyalty members you are authorised to use. Respect opt-outs and quiet hours.</small></p>')}
- ${sfBox('8. Your Data',`<button onclick="exportProducts()" style="width:100%;padding:12px;border:none;border-radius:10px;background:#FFCC02;font-weight:900">⬇️ Export My Products (Backup)</button>
+ ${sfBox('8. Your Data',`<button onclick="syncPremium(true)" style="width:100%;padding:12px;border:none;border-radius:10px;background:#4ade80;font-weight:900;margin-bottom:8px">☁️ Save Premium Data to Server Now</button><button onclick="exportProducts()" style="width:100%;padding:12px;border:none;border-radius:10px;background:#FFCC02;font-weight:900">⬇️ Export My Products (Backup)</button>
  <button onclick="if(confirm('Clear local Premium settings on this device? Shop data on server is NOT deleted.')){['sf_','mk_','pv_','ly_','cs_','bk_','st_','rp_','ps_','sb_','sec_'].forEach(k=>localStorage.removeItem(k+slug));alert('Cleared. Reload page.')}" style="width:100%;padding:12px;border:none;border-radius:10px;background:#ef4444;color:#fff;font-weight:900;margin-top:8px">🗑️ Clear Local Settings</button>`)}`;
 }
 let au=JSON.parse(localStorage.getItem('au_'+slug)||'{"rules":[],"optouts":[],"sent":[],"quietFrom":"22:00","quietTo":"07:00","maxPerWeek":2}');
@@ -647,6 +672,26 @@ function testAutomation(i){
  });
  saveAU();alert('✅ Sent to '+cust.length+' consented customer(s), opt-outs skipped');
 }
-load();
+function premiumBundle(){return {sf,mk,pv,ly,cs,bk,st,rp:{apps:rp.apps,reels:[]},ps,sb,sec,au}}
+let _lastSync='';
+async function syncPremium(show){
+ let body=JSON.stringify(premiumBundle());
+ if(body===_lastSync&&!show)return;
+ let d=await fetch('/api/premium/'+slug+'/data',{method:'POST',headers:{'Content-Type':'application/json'},body}).then(r=>r.json()).catch(e=>({success:false,error:e.message}));
+ if(d.success){_lastSync=body;if(show)alert('☁️ Premium data saved to server!')}
+ else if(show)alert('❌ Save failed: '+(d.error||''));
+}
+async function loadPremium(){
+ let d=await fetch('/api/premium/'+slug+'/data').then(r=>r.json()).catch(()=>({}));
+ if(!d||!Object.keys(d).length){syncPremium();return}
+ if(d.sf)sf=d.sf;if(d.mk)mk=d.mk;if(d.pv)pv=d.pv;if(d.ly)ly=d.ly;if(d.cs)cs=d.cs;
+ if(d.bk)bk=d.bk;if(d.st)st=d.st;if(d.ps)ps=d.ps;if(d.sb)sb=d.sb;if(d.sec)sec=d.sec;if(d.au)au=d.au;
+ if(d.rp)rp.apps=d.rp.apps||[];
+ [['sf',sf],['mk',mk],['pv',pv],['ly',ly],['cs',cs],['bk',bk],['st',st],['ps',ps],['sb',sb],['sec',sec],['au',au]].forEach(x=>localStorage.setItem(x[0]+'_'+slug,JSON.stringify(x[1])));
+ _lastSync=JSON.stringify(premiumBundle());
+ console.log('☁️ Premium data loaded from server');
+}
+setInterval(()=>syncPremium(),15000);
+load().then(()=>loadPremium());
 </script></body></html>
 """
