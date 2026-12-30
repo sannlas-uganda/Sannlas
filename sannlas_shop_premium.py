@@ -122,8 +122,37 @@ function showFeature(title,btn){
  document.getElementById('productsSection').style.display='none';
  if(same){p.style.display='none';p.dataset.title='';return}
  p.dataset.title=title;p.style.display='block';
- p.innerHTML='<h2 style="color:#FFCC02;margin:0">'+title+'</h2>';
+ p.innerHTML=title==='Premium Storefront'?storefrontHTML():'<h2 style="color:#FFCC02;margin:0">'+title+'</h2>';
  btn.classList.add('active');
+}
+let sf=JSON.parse(localStorage.getItem('sf_'+slug)||'{"tpl":"Gold","color":"#FFCC02","secs":["Banner","Collections","Products","Brand Story"]}');
+function sfBox(t,inner){return `<div style="background:#1f2937;border:1px solid #FFCC02;border-radius:12px;padding:14px;margin:12px 0"><h3 style="color:#FFCC02;margin:0 0 10px">${t}</h3>${inner}</div>`}
+function storefrontHTML(){
+ let tpls=['Gold','Black','White','Royal'].map(t=>`<button onclick="sf.tpl='${t}';saveSF()" style="flex:1;padding:12px;border-radius:10px;font-weight:900;border:2px solid #FFCC02;background:${sf.tpl===t?'#FFCC02':'#000'};color:${sf.tpl===t?'#000':'#FFCC02'}">${t}</button>`).join('');
+ let secs=['Banner','Collections','Seasonal','Products','Brand Story','Promotions'].map(s=>`<label style="display:block;padding:8px 0"><input type="checkbox" ${sf.secs.includes(s)?'checked':''} onchange="toggleSec('${s}',this.checked)"> ${s}</label>`).join('');
+ return `<h2 style="color:#FFCC02;margin:0">🏪 Premium Storefront</h2>
+ ${sfBox('1. Store Templates',`<div style="display:flex;gap:8px;flex-wrap:wrap">${tpls}</div>`)}
+ ${sfBox('2. Custom Branding',`Brand colour <input type="color" value="${sf.color}" onchange="sf.color=this.value;saveSF()"><br><br>Logo URL<br><input id="sfLogo" value="${sf.logo||''}" style="width:100%;padding:11px;border-radius:9px"><br><br>Banner URL<br><input id="sfBanner" value="${sf.banner||''}" style="width:100%;padding:11px;border-radius:9px">`)}
+ ${sfBox('3. Configurable Homepage',secs)}
+ ${sfBox('4. Featured Collections / Curated Groups',`Collection name<br><input id="sfCol" value="${sf.col||'Best Sellers'}" style="width:100%;padding:11px;border-radius:9px"><div style="max-height:180px;overflow:auto;margin-top:10px">${prods.map(p=>`<label style="display:block;padding:7px 0"><input type="checkbox" class="sfProd" value="${p.id||p._id}" ${(sf.colIds||[]).includes(String(p.id||p._id))?'checked':''}> ${p.name||p.title||''}</label>`).join('')||'No products yet'}</div>`)}
+ ${sfBox('5. Seasonal Sections',`<select id="sfSeason" style="width:100%;padding:11px;border-radius:9px">${['Christmas','Easter','Valentine\\'s Day','Back to School','Ramadan','Black Friday'].map(s=>`<option ${sf.season===s?'selected':''}>${s}</option>`).join('')}</select><br><br><input id="sfSeasonTitle" value="${sf.seasonTitle||''}" placeholder="Section title e.g. Christmas Deals 🎄" style="width:100%;padding:11px;border-radius:9px">`)}
+ ${sfBox('6. Promotional Banners',`<input id="sfPromo" value="${sf.promo||''}" placeholder="e.g. 30% OFF Today!" style="width:100%;padding:11px;border-radius:9px"><br><br><input id="sfPromoImg" value="${sf.promoImg||''}" placeholder="Promo banner image URL" style="width:100%;padding:11px;border-radius:9px">`)}
+ ${sfBox('7. Brand Story',`<textarea id="sfStory" rows="4" placeholder="Our history, identity and mission..." style="width:100%;padding:11px;border-radius:9px">${sf.story||''}</textarea>`)}
+ ${sfBox('8. Rich Shop Profile',`<input id="sfSlogan" value="${sf.slogan||''}" placeholder="Slogan" style="width:100%;padding:11px;border-radius:9px"><br><br><input id="sfHours" value="${sf.hours||''}" placeholder="Opening hours e.g. Mon-Sat 8am-8pm" style="width:100%;padding:11px;border-radius:9px"><br><br><input id="sfSocial" value="${sf.social||''}" placeholder="Instagram / TikTok / Facebook link" style="width:100%;padding:11px;border-radius:9px">`)}
+ ${sfBox('9. Preview',`<button onclick="previewSF('mobile')" style="padding:11px 16px;border-radius:9px;font-weight:900;background:#FFCC02;border:none">📱 Mobile</button> <button onclick="previewSF('desktop')" style="padding:11px 16px;border-radius:9px;font-weight:900;background:#fff;border:none">💻 Desktop</button><div id="sfPreview" style="margin-top:12px"></div>`)}
+ <button onclick="saveSF(true)" style="width:100%;padding:15px;border:none;border-radius:11px;background:#FFCC02;color:#000;font-weight:900;font-size:16px">💾 Save & Publish Storefront</button>`
+}
+function toggleSec(s,on){sf.secs=on?[...new Set([...sf.secs,s])]:sf.secs.filter(x=>x!==s);saveSF()}
+function saveSF(alertMe){
+ ['Logo','Banner','Col','Season','SeasonTitle','Promo','PromoImg','Story','Slogan','Hours','Social'].forEach(k=>{let e=document.getElementById('sf'+k);if(e)sf[k[0].toLowerCase()+k.slice(1)]=e.value});
+ sf.colIds=[...document.querySelectorAll('.sfProd:checked')].map(x=>x.value);
+ localStorage.setItem('sf_'+slug,JSON.stringify(sf));
+ if(alertMe)alert('✅ Storefront saved!');
+ let p=document.getElementById('panel');if(p.dataset.title==='Premium Storefront'&&!alertMe)p.innerHTML=storefrontHTML();
+}
+function previewSF(mode){
+ saveSF();let w=mode==='mobile'?'320px':'100%';
+ sfPreview.innerHTML=`<div style="width:${w};max-width:100%;margin:auto;background:#000;border:3px solid ${sf.color};border-radius:16px;overflow:hidden"><img src="${sf.banner||'/premium-banner.jpg'}" style="width:100%;height:130px;object-fit:cover"><div style="padding:14px;text-align:center"><h3 style="color:${sf.color};margin:0">${shopName.innerText}</h3><p>${sf.slogan||''}</p>${sf.promo?`<div style="background:${sf.color};color:#000;font-weight:900;padding:10px;border-radius:9px">${sf.promo}</div>`:''}<p><b>${sf.col||'Collection'}</b> • ${sf.seasonTitle||sf.season||''}</p><p>${sf.story||''}</p><small>${sf.hours||''}</small></div></div>`;
 }
 load();
 </script></body></html>
