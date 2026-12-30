@@ -122,7 +122,7 @@ function showFeature(title,btn){
  document.getElementById('productsSection').style.display='none';
  if(same){p.style.display='none';p.dataset.title='';return}
  p.dataset.title=title;p.style.display='block';
- p.innerHTML=title==='Premium Storefront'?storefrontHTML():title==='Marketing Centre'?marketingHTML():title==='Priority Visibility'?visibilityHTML():title==='Loyalty & Rewards'?loyaltyHTML():title==='Analytics & Forecasting'?analyticsHTML():title==='Customers'?customersHTML():title==='Bulk Catalogue'?bulkHTML():title==='Staff & Team'?staffHTML():'<h2 style="color:#FFCC02;margin:0">'+title+'</h2>';
+ p.innerHTML=title==='Premium Storefront'?storefrontHTML():title==='Marketing Centre'?marketingHTML():title==='Priority Visibility'?visibilityHTML():title==='Loyalty & Rewards'?loyaltyHTML():title==='Analytics & Forecasting'?analyticsHTML():title==='Customers'?customersHTML():title==='Bulk Catalogue'?bulkHTML():title==='Staff & Team'?staffHTML():title==='Reels Promotion'?reelsHTML():'<h2 style="color:#FFCC02;margin:0">'+title+'</h2>';
  btn.classList.add('active');
 }
 let sf=JSON.parse(localStorage.getItem('sf_'+slug)||'{"tpl":"Gold","color":"#FFCC02","secs":["Banner","Collections","Products","Brand Story"]}');
@@ -453,6 +453,37 @@ function decideApproval(i,status){
  st.approvals[i].status=status;
  stLog(st.approvals[i].type,status+': '+st.approvals[i].msg);
  saveST();
+}
+let rp=JSON.parse(localStorage.getItem('rp_'+slug)||'{"apps":[],"reels":[]}');
+function saveRP(){localStorage.setItem('rp_'+slug,JSON.stringify(rp));document.getElementById('panel').innerHTML=reelsHTML()}
+let rpPrices={1:10000,3:25000,7:50000,30:150000};
+async function loadMyReels(){
+ rp.reels=await fetch('/api/sannlas/reels/feed?shop='+slug).then(r=>r.json()).catch(()=>[]);
+ if(!Array.isArray(rp.reels))rp.reels=rp.reels.reels||[];
+ localStorage.setItem('rp_'+slug,JSON.stringify(rp));saveRP();
+}
+function reelEligible(r){
+ let checks=[['Video uploaded',!!r.video_url],['Caption / title added',!!(r.caption||r.title||r.description)],['Linked to product',!!(r.product_id||r.productId||r.product)]];
+ return {checks,ok:checks[0][1]};
+}
+function reelsHTML(){
+ return `<h2 style="color:#FFCC02;margin:0">🎬 Reels Promotion</h2>
+ <p style="background:#7f1d1d;padding:11px;border-radius:10px">⚠️ Reel advertising may require <b>separate payment</b> beyond Premium. Charged only if approved.</p>
+ ${sfBox('1. My Reels',`<button onclick="loadMyReels()" style="width:100%;padding:12px;border:none;border-radius:10px;background:#FFCC02;font-weight:900">🔄 Load My Reels</button>
+ ${rp.reels.length?rp.reels.map((r,i)=>{let e=reelEligible(r);return `<div style="background:#000;border:1px solid #FFCC02;border-radius:10px;padding:12px;margin:10px 0">
+ <video src="${r.video_url||''}" controls muted style="width:100%;height:220px;object-fit:cover;border-radius:9px"></video>
+ <p><b>${r.caption||r.title||'Reel '+(i+1)}</b><br><small>${e.checks.map(c=>(c[1]?'✅':'❌')+' '+c[0]).join('<br>')}</small></p>
+ <select id="rpDays${i}" style="width:100%;padding:11px;border-radius:9px;margin:5px 0">${Object.entries(rpPrices).map(x=>`<option value="${x[0]}">${x[0]} Day(s) - UGX ${x[1].toLocaleString()}</option>`).join('')}</select>
+ <button onclick="submitReel(${i})" ${e.ok?'':'disabled'} style="width:100%;padding:12px;border:none;border-radius:10px;background:${e.ok?'#FFCC02':'#555'};font-weight:900">${e.ok?'📨 Submit for Promotion Review':'❌ Not Eligible'}</button></div>`}).join(''):'<p>No reels loaded yet. Tap Load My Reels.</p>'}`)}
+ ${sfBox('2. Promotion Status & Charges',rp.apps.length?rp.apps.map((a,i)=>`<div style="background:#000;border:1px solid #FFCC02;border-radius:10px;padding:12px;margin:8px 0"><b style="color:#FFCC02">${a.title}</b> <span style="background:${a.status==='Approved'?'#4ade80':a.status==='Rejected'?'#f87171':'#FFCC02'};color:#000;padding:2px 8px;border-radius:20px;font-size:11px;font-weight:900">${a.status}</span><br><small>${a.days} day(s) • UGX ${Number(a.total).toLocaleString()} (${a.status==='Approved'?'Payable':'Charged only if approved'})<br>Submitted: ${a.date} • Ends: ${a.until}</small><br><button onclick="rp.apps.splice(${i},1);saveRP()" style="margin-top:8px;padding:8px 12px;border-radius:8px;font-weight:900">🗑️ Remove</button></div>`).join('')+`<hr><b>Total Approved: UGX ${rp.apps.filter(a=>a.status==='Approved').reduce((s,a)=>s+Number(a.total),0).toLocaleString()}</b>`:'No submissions yet')}`
+}
+function submitReel(i){
+ let r=rp.reels[i],days=Number(document.getElementById('rpDays'+i).value),total=rpPrices[days];
+ if(rp.apps.some(a=>a.id===String(r.id||r._id||i)&&a.status==='Pending'))return alert('Already pending review');
+ if(!confirm('Submit for '+days+' day(s)?\nUGX '+total.toLocaleString()+' if approved (separate from Premium)'))return;
+ let d=new Date();d.setDate(d.getDate()+days);
+ rp.apps.unshift({id:String(r.id||r._id||i),title:r.caption||r.title||'Reel '+(i+1),days,total,status:'Pending Review',date:new Date().toISOString().slice(0,10),until:d.toISOString().slice(0,10)});
+ saveRP();alert('✅ Submitted! Status: Pending Review');
 }
 load();
 </script></body></html>
