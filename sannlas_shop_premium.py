@@ -122,7 +122,7 @@ function showFeature(title,btn){
  document.getElementById('productsSection').style.display='none';
  if(same){p.style.display='none';p.dataset.title='';return}
  p.dataset.title=title;p.style.display='block';
- p.innerHTML=title==='Premium Storefront'?storefrontHTML():title==='Marketing Centre'?marketingHTML():title==='Priority Visibility'?visibilityHTML():title==='Loyalty & Rewards'?loyaltyHTML():title==='Analytics & Forecasting'?analyticsHTML():title==='Customers'?customersHTML():title==='Bulk Catalogue'?bulkHTML():title==='Staff & Team'?staffHTML():title==='Reels Promotion'?reelsHTML():title==='Priority Support'?psHTML():title==='Subscription'?subscriptionHTML():'<h2 style="color:#FFCC02;margin:0">'+title+'</h2>';
+ p.innerHTML=title==='Premium Storefront'?storefrontHTML():title==='Marketing Centre'?marketingHTML():title==='Priority Visibility'?visibilityHTML():title==='Loyalty & Rewards'?loyaltyHTML():title==='Analytics & Forecasting'?analyticsHTML():title==='Customers'?customersHTML():title==='Bulk Catalogue'?bulkHTML():title==='Staff & Team'?staffHTML():title==='Reels Promotion'?reelsHTML():title==='Priority Support'?psHTML():title==='Subscription'?subscriptionHTML():title==='Security & Settings'?securityHTML():'<h2 style="color:#FFCC02;margin:0">'+title+'</h2>';
  btn.classList.add('active');
 }
 let sf=JSON.parse(localStorage.getItem('sf_'+slug)||'{"tpl":"Gold","color":"#FFCC02","secs":["Banner","Collections","Products","Brand Story"]}');
@@ -573,6 +573,27 @@ function subscriptionHTML(){
  <p><small>${sb.autoRenewAds?'⚠️ Ads will auto-charge on renewal.':'✅ No unauthorised continued ad charges. Ads stop at end date.'}</small></p>`)}
  ${sfBox('6. Additional Charges',`<p><small>Separate charges may apply, confirmed before launch:<br>• Paid promotions / Reels advertising<br>• Messaging services<br>• Transaction services<br>• External integrations</small></p>`)}
  ${sfBox('7. Requests & Verification',sb.requests.length?sb.requests.map((r,i)=>`<p><b>${r.type}</b><br><small>${r.date} • <span style="color:#FFCC02">${r.status}</span></small> <button onclick="sb.requests.splice(${i},1);saveSB()">🗑️</button></p>`).join(''):'No requests yet')}`;
+}
+let sec=JSON.parse(localStorage.getItem('sec_'+slug)||'{"vacation":false,"notifyOrders":true,"notifySupport":true,"notifyLowStock":true,"showPhone":true,"showLocation":true,"marketingConsent":true}');
+function saveSEC(){localStorage.setItem('sec_'+slug,JSON.stringify(sec));document.getElementById('panel').innerHTML=securityHTML()}
+function securityHTML(){
+ let me={};try{me=JSON.parse(localStorage.getItem('sannlas_user')||'{}');if(me.user)me=me.user}catch(e){}
+ let checks=[['Logged in (Authentication)',!!me.email],['Shop ownership email matches',!!me.email&&(me.email===(shop.owner_email||shop.email))],['Shop logo added',!!(shop.logo||shop.logo_url)],['Phone number added',!!shop.phone],['Staff roles configured',st.staff.length>0],['Approval workflows ON',Object.values(st.req).some(v=>v)],['Audit log active',st.logs.length>0],['Products within 300 limit',prods.length<=300]];
+ let score=Math.round(checks.filter(c=>c[1]).length/checks.length*100);
+ let toggle=(k,label)=>`<label style="display:block;padding:9px 0"><input type="checkbox" ${sec[k]?'checked':''} onchange="sec['${k}']=this.checked;saveSEC()"> ${label}</label>`;
+ return `<h2 style="color:#FFCC02;margin:0">🛡️ Security & Settings</h2>
+ ${sfBox('1. Security Score',`<b style="font-size:34px;color:${score>=75?'#4ade80':score>=50?'#FFCC02':'#f87171'}">${score}%</b>
+ <div style="background:#000;border-radius:20px;height:14px;overflow:hidden;margin:8px 0"><div style="height:100%;width:${score}%;background:${score>=75?'#4ade80':'#FFCC02'}"></div></div>
+ ${checks.map(c=>`<p>${c[1]?'✅':'❌'} ${c[0]}</p>`).join('')}`)}
+ ${sfBox('2. Account & Ownership',`<p>👤 Logged in as: <b>${me.email||'Not logged in (TEST MODE)'}</b><br>🏪 Shop: <b>${shopName.innerText}</b> (@${slug})<br>📧 Owner email: ${shop.owner_email||shop.email||'-'}<br>📱 Phone: ${shop.phone||'-'}</p>
+ <p style="background:#7f1d1d;padding:10px;border-radius:9px">⚠️ TEST MODE is ON in code (<b>isOwner=true</b>). Lock this before launch so only the real owner sees this dashboard.</p>`)}
+ ${sfBox('3. Platform Protections (Server-Side)',`<p><small>🔐 API authentication • 👑 Server entitlement verification (browser cannot unlock Premium)<br>🏪 Shop ownership checks • 📁 File/upload validation (50MB, MP4/MOV)<br>✏️ Input validation • 🚦 Rate limiting • 📄 Pagination<br>💳 Payment verification server-side • 🔁 Idempotency (no duplicate loyalty points)<br>💾 Backups • 📡 Monitoring • ♻️ Recovery testing • 🔑 Secret protection<br><b>These must be enforced on backend, this page only displays status.</b></small></p>`)}
+ ${sfBox('4. Audit Log',st.logs.length?st.logs.slice(0,15).map(l=>`<p><small>${l.date}</small> <b style="color:#FFCC02">[${l.type}]</b> ${l.msg}</p>`).join(''):'No activity recorded yet. Actions in Staff & Team appear here.')}
+ ${sfBox('5. Shop Settings',toggle('vacation','🏖️ Vacation mode (pause new orders)')+toggle('showPhone','📱 Show phone number to customers')+toggle('showLocation','📍 Show shop location'))}
+ ${sfBox('6. Notification Settings',toggle('notifyOrders','🛒 New order alerts')+toggle('notifySupport','🎧 Support ticket updates')+toggle('notifyLowStock','📦 Low stock alerts'))}
+ ${sfBox('7. Privacy & Consent',toggle('marketingConsent','📣 Only message customers who consented')+'<p><small>Customer data: only buyers/loyalty members you are authorised to use. Respect opt-outs and quiet hours.</small></p>')}
+ ${sfBox('8. Your Data',`<button onclick="exportProducts()" style="width:100%;padding:12px;border:none;border-radius:10px;background:#FFCC02;font-weight:900">⬇️ Export My Products (Backup)</button>
+ <button onclick="if(confirm('Clear local Premium settings on this device? Shop data on server is NOT deleted.')){['sf_','mk_','pv_','ly_','cs_','bk_','st_','rp_','ps_','sb_','sec_'].forEach(k=>localStorage.removeItem(k+slug));alert('Cleared. Reload page.')}" style="width:100%;padding:12px;border:none;border-radius:10px;background:#ef4444;color:#fff;font-weight:900;margin-top:8px">🗑️ Clear Local Settings</button>`)}`;
 }
 load();
 </script></body></html>
