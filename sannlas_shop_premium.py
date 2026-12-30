@@ -111,7 +111,7 @@ function share(){navigator.share?navigator.share({title:shopName.innerText,url:l
 async function tab(t){
  tp.classList.toggle('active',t==='p');tr.classList.toggle('active',t==='r');
  grid.style.display=t==='p'?'grid':'none';reels.style.display=t==='r'?'grid':'none';
- if(t==='r'&&!reels.innerHTML){let r=await fetch('/api/sannlas/reels/feed?shop='+slug).then(r=>r.json()).catch(()=>[]);
+ if(t==='r'&&!reels.innerHTML){let r=await fetch('/api/sannlas/reels/user/'+slug).then(r=>r.json()).catch(()=>[]);
  reels.innerHTML=r.length?r.map(x=>`<div class="card"><video src="${x.video_url}" muted style="width:100%;height:260px;object-fit:cover"></video></div>`).join(''):'<p>No reels yet</p>';}
 }
 function showProducts(){let s=document.getElementById('productsSection');let open=s.style.display==='block';s.style.display=open?'none':'block';document.getElementById('productsBtn').classList.toggle('active',!open)}
@@ -122,7 +122,7 @@ function showFeature(title,btn){
  document.getElementById('productsSection').style.display='none';
  if(same){p.style.display='none';p.dataset.title='';return}
  p.dataset.title=title;p.style.display='block';
- p.innerHTML=title==='Premium Storefront'?storefrontHTML():title==='Marketing Centre'?marketingHTML():title==='Priority Visibility'?visibilityHTML():title==='Loyalty & Rewards'?loyaltyHTML():title==='Analytics & Forecasting'?analyticsHTML():title==='Customers'?customersHTML():title==='Bulk Catalogue'?bulkHTML():title==='Staff & Team'?staffHTML():title==='Reels Promotion'?reelsHTML():'<h2 style="color:#FFCC02;margin:0">'+title+'</h2>';
+ p.innerHTML=title==='Premium Storefront'?storefrontHTML():title==='Marketing Centre'?marketingHTML():title==='Priority Visibility'?visibilityHTML():title==='Loyalty & Rewards'?loyaltyHTML():title==='Analytics & Forecasting'?analyticsHTML():title==='Customers'?customersHTML():title==='Bulk Catalogue'?bulkHTML():title==='Staff & Team'?staffHTML():title==='Reels Promotion'?reelsHTML():title==='Priority Support'?psHTML():'<h2 style="color:#FFCC02;margin:0">'+title+'</h2>';
  btn.classList.add('active');
 }
 let sf=JSON.parse(localStorage.getItem('sf_'+slug)||'{"tpl":"Gold","color":"#FFCC02","secs":["Banner","Collections","Products","Brand Story"]}');
@@ -492,6 +492,31 @@ async function uploadReelPremium(){
  if(!d.success)return alert('❌ '+(d.error||'Upload failed'));
  alert('✅ Reel uploaded! Status: '+d.status);
  loadMyReels();
+}
+let ps=JSON.parse(localStorage.getItem('ps_'+slug)||'{"tickets":[]}');
+function savePS(){localStorage.setItem('ps_'+slug,JSON.stringify(ps));document.getElementById('panel').innerHTML=psHTML()}
+function submitTicket(){
+ let cat=document.getElementById('psCat').value,msg=document.getElementById('psMsg').value.trim();
+ if(!msg)return alert('Describe the problem Boss!');
+ let critical=['Account access','Checkout / payments'].includes(cat);
+ ps.tickets.unshift({id:'PS-'+Date.now().toString().slice(-6),cat,msg,critical,status:critical?'🚨 Escalated':'⏳ In Priority Queue',date:new Date().toLocaleString()});
+ localStorage.setItem('ps_'+slug,JSON.stringify(ps));
+ alert('✅ Ticket submitted to Priority Queue');savePS();
+}
+function psHTML(){
+ let health=[['Products uploaded',prods.length>0],['Shop name set',!!shopName.innerText],['Reel published',(rp.reels||[]).some(r=>r.status==='published')],['No rejected reels waiting',!(rp.reels||[]).some(r=>r.status==='rejected')]];
+ return `<div style="background:#111;border:2px solid #FFCC02;border-radius:14px;padding:16px;margin:14px 0">
+ <h2 style="color:#FFCC02">⭐ 11. Priority Customer Support</h2>
+ <p>Premium priority queue. Support hours: <b style="color:#FFCC02">Mon-Sat, 8am-8pm EAT</b>. Priority depends on capacity, no guaranteed response time.</p>
+ ${sfBox('1. Submit Priority Ticket',`
+ <select id="psCat" style="width:100%;padding:11px;border-radius:9px"><option>Account access</option><option>Checkout / payments</option><option>Products</option><option>Reels</option><option>Orders / delivery</option><option>Other</option></select>
+ <textarea id="psMsg" placeholder="Describe problem clearly..." style="width:100%;padding:11px;border-radius:9px;margin:8px 0;min-height:80px"></textarea>
+ <p><small>🚨 Account access + checkout problems are auto-escalated as critical.</small></p>
+ <button onclick="submitTicket()" style="width:100%;padding:13px;border:none;border-radius:10px;background:#FFCC02;font-weight:900">⭐ Submit to Priority Queue</button>`)}
+ ${sfBox('2. My Support Tickets',ps.tickets.length?ps.tickets.map(t=>`<div style="background:#000;border:1px solid #FFCC02;border-radius:10px;padding:12px;margin:10px 0"><b>${t.id}</b> • ${t.cat}<br><small>${t.date}</small><p>${t.msg}</p><b style="color:#FFCC02">${t.status}</b></div>`).join(''):'<p>No tickets yet.</p>')}
+ ${sfBox('3. Shop Health Checklist',health.map(h=>`<p>${h[1]?'✅':'❌'} ${h[0]}</p>`).join(''))}
+ ${sfBox('4. Help Resources',`<p>📦 Upload products from My Shop<br>🎬 Upload reels in Reels Promotion above<br>💰 Check price + stock before promoting<br>🚨 Locked out / checkout broken? Submit critical ticket above</p>`)}
+ </div>`;
 }
 function reelsHTML(){
  return `<h2 style="color:#FFCC02;margin:0">🎬 Reels Promotion</h2>
