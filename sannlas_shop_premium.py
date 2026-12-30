@@ -122,7 +122,7 @@ function showFeature(title,btn){
  document.getElementById('productsSection').style.display='none';
  if(same){p.style.display='none';p.dataset.title='';return}
  p.dataset.title=title;p.style.display='block';
- p.innerHTML=title==='Premium Storefront'?storefrontHTML():title==='Marketing Centre'?marketingHTML():title==='Priority Visibility'?visibilityHTML():title==='Loyalty & Rewards'?loyaltyHTML():title==='Analytics & Forecasting'?analyticsHTML():title==='Customers'?customersHTML():title==='Bulk Catalogue'?bulkHTML():title==='Staff & Team'?staffHTML():title==='Reels Promotion'?reelsHTML():title==='Priority Support'?psHTML():'<h2 style="color:#FFCC02;margin:0">'+title+'</h2>';
+ p.innerHTML=title==='Premium Storefront'?storefrontHTML():title==='Marketing Centre'?marketingHTML():title==='Priority Visibility'?visibilityHTML():title==='Loyalty & Rewards'?loyaltyHTML():title==='Analytics & Forecasting'?analyticsHTML():title==='Customers'?customersHTML():title==='Bulk Catalogue'?bulkHTML():title==='Staff & Team'?staffHTML():title==='Reels Promotion'?reelsHTML():title==='Priority Support'?psHTML():title==='Subscription'?subscriptionHTML():'<h2 style="color:#FFCC02;margin:0">'+title+'</h2>';
  btn.classList.add('active');
 }
 let sf=JSON.parse(localStorage.getItem('sf_'+slug)||'{"tpl":"Gold","color":"#FFCC02","secs":["Banner","Collections","Products","Brand Story"]}');
@@ -544,6 +544,35 @@ function submitReel(i){
  let d=new Date();d.setDate(d.getDate()+days);
  rp.apps.unshift({id:String(r.id||r._id||i),title:r.caption||r.title||'Reel '+(i+1),days,total,status:'Pending Review',date:new Date().toISOString().slice(0,10),until:d.toISOString().slice(0,10)});
  saveRP();alert('✅ Submitted! Status: Pending Review');
+}
+let sb=JSON.parse(localStorage.getItem('sb_'+slug)||'{"plan":"Premium","status":"Active","expiry":"","locations":1,"staffLimit":10,"autoRenewAds":false,"requests":[]}');
+if(!sb.expiry){let d=new Date();d.setDate(d.getDate()+30);sb.expiry=d.toISOString().slice(0,10)}
+function saveSB(){localStorage.setItem('sb_'+slug,JSON.stringify(sb));document.getElementById('panel').innerHTML=subscriptionHTML()}
+function sbRequest(type){
+ sb.requests.unshift({type,date:new Date().toISOString().slice(0,10),status:'Pending Payment Verification'});
+ saveSB();alert('📨 '+type+' requested. Premium activates ONLY after server-verified payment.');
+}
+function subscriptionHTML(){
+ let days=Math.ceil((new Date(sb.expiry)-Date.now())/864e5);
+ let excess=Math.max(0,prods.length-300);
+ return `<h2 style="color:#FFCC02;margin:0">👑 Subscription</h2>
+ ${sfBox('1. Current Plan',`<p>Plan: <b style="color:#FFCC02">${sb.plan}</b> • UGX 50,000 / month<br>Status: <b>${sb.status}</b> • Expires: ${sb.expiry} (${days} days left)<br><small>Activation only after server-verified payment event. Frontend status is display only.</small></p>
+ <button onclick="sbRequest('Renew Premium - UGX 50,000')" style="width:100%;padding:13px;border:none;border-radius:10px;background:#FFCC02;font-weight:900">🔄 Renew / Pay UGX 50,000</button>`)}
+ ${sfBox('2. Product Limit',`<p><b style="color:#FFCC02">${prods.length} / 300</b> active products</p>
+ <div style="background:#000;border-radius:20px;height:14px;overflow:hidden"><div style="height:100%;width:${Math.min(100,prods.length/300*100)}%;background:#FFCC02"></div></div>
+ <p>${excess?'<b style="color:#f87171">❌ '+excess+' excess. Existing products preserved, but no new publishing until under limit.</b>':'✅ You can publish '+(300-prods.length)+' more. Limit enforced server-side.'}</p>`)}
+ ${sfBox('3. Locations & Staff Allowance',`<p>📍 Locations included: <b>${sb.locations}</b> (extra locations need separate entitlement)<br>👥 Staff allowance: <b>${sb.staffLimit}</b> incl. owner <small>(configurable, exact Premium number to confirm)</small><br>Current staff accounts: ${st.staff.length+1}</p>
+ <button onclick="sbRequest('Extra Location')" style="padding:11px;border:none;border-radius:9px;background:#FFCC02;font-weight:900">➕ Request Extra Location</button>`)}
+ ${sfBox('4. Upgrade / Downgrade',`
+ <select id="sbPlan" style="width:100%;padding:11px;border-radius:9px"><option>Premium - UGX 50,000/mo</option><option>Business</option><option>Free</option></select>
+ <p><small>✅ Business records, products and loyalty balances are preserved.<br>⏸️ Campaigns pause/end per disclosed terms on downgrade/expiry.<br>🚫 New publishing blocked until under lower plan limit.</small></p>
+ <button onclick="sbRequest('Change to '+document.getElementById('sbPlan').value)" style="width:100%;padding:12px;border:none;border-radius:10px;background:#fff;font-weight:900">📨 Request Plan Change</button>
+ <button onclick="mk.campaigns.forEach(c=>c.paused=true);localStorage.setItem('mk_'+slug,JSON.stringify(mk));alert('⏸️ All campaigns paused')" style="width:100%;padding:12px;border:none;border-radius:10px;background:#FFCC02;font-weight:900;margin-top:8px">⏸️ Pause Campaigns (Downgrade/Expiry)</button>`)}
+ ${sfBox('5. Loyalty & Advertising Protection',`<p>🎁 Loyalty balances preserved after expiry/downgrade: <b>${Object.keys(lyBalances()).length} customer(s)</b>, redeemable per disclosed rules, never deleted silently.</p>
+ <label><input type="checkbox" ${sb.autoRenewAds?'checked':''} onchange="sb.autoRenewAds=this.checked;saveSB()"> Auto-renew sponsored placements</label>
+ <p><small>${sb.autoRenewAds?'⚠️ Ads will auto-charge on renewal.':'✅ No unauthorised continued ad charges. Ads stop at end date.'}</small></p>`)}
+ ${sfBox('6. Additional Charges',`<p><small>Separate charges may apply, confirmed before launch:<br>• Paid promotions / Reels advertising<br>• Messaging services<br>• Transaction services<br>• External integrations</small></p>`)}
+ ${sfBox('7. Requests & Verification',sb.requests.length?sb.requests.map((r,i)=>`<p><b>${r.type}</b><br><small>${r.date} • <span style="color:#FFCC02">${r.status}</span></small> <button onclick="sb.requests.splice(${i},1);saveSB()">🗑️</button></p>`).join(''):'No requests yet')}`;
 }
 load();
 </script></body></html>
