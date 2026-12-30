@@ -2925,7 +2925,7 @@ document.addEventListener('DOMContentLoaded', function(){
       <h2 style="text-align:center;font-weight:900;margin:0 0 4px">👤 LOGIN</h2>
       <p style="text-align:center;color:#666;font-size:12px;margin:0 0 12px">Welcome back Boss!</p>
       <input id="gateLogEmail" type="email" placeholder="Email e.g. you@gmail.com" style="width:100%;padding:13px;margin:6px 0;border-radius:10px;border:1.5px solid #ddd">
-      <input id="gateLogPass" type="password" placeholder="Password" style="width:100%;padding:13px;margin:6px 0;border-radius:10px;border:1.5px solid #ddd">
+      <div style="position:relative"><input id="gateLogPass" type="password" placeholder="Password" style="width:100%;padding:13px 45px 13px 13px;margin:6px 0;border-radius:10px;border:1.5px solid #ddd;box-sizing:border-box"><span onclick="let i=document.getElementById('gateLogPass');i.type=i.type=='password'?'text':'password';this.innerText=i.type=='password'?'👁️':'🙈'" style="position:absolute;right:12px;top:50%;transform:translateY(-50%);cursor:pointer;font-size:19px">👁️</span></div>
       <button onclick="gateDoLogin()" style="width:100%;background:#000;color:#FFCC02;padding:14px;border:none;border-radius:10px;font-weight:900;margin-top:8px;cursor:pointer">🔓 LOGIN</button>
       <p onclick="showForgot()" style="text-align:center;color:#FF6A00;font-size:12px;font-weight:800;cursor:pointer;margin:10px 0 0">Forgot Password? Reset →</p>
       <p style="text-align:center;font-size:12px;margin:12px 0 0">No account? <b onclick="switchGate('register')" style="color:#FF6A00;cursor:pointer">Register FREE →</b></p>
@@ -2939,7 +2939,7 @@ document.addEventListener('DOMContentLoaded', function(){
       <input id="gateRegEmail" type="email" placeholder="Email" style="width:100%;padding:13px;margin:6px 0;border-radius:10px;border:1.5px solid #ddd">
       <input id="gateRegPhone" placeholder="Phone e.g. 0755..." style="width:100%;padding:13px;margin:6px 0;border-radius:10px;border:1.5px solid #ddd">
       <input id="gateRegBiz" placeholder="Business Name (optional)" style="width:100%;padding:13px;margin:6px 0;border-radius:10px;border:1.5px solid #ddd">
-      <input id="gateRegPass" type="password" placeholder="Password (min 4 chars)" style="width:100%;padding:13px;margin:6px 0;border-radius:10px;border:1.5px solid #ddd">
+      <div style="position:relative"><input id="gateRegPass" type="password" placeholder="Password (min 4 chars)" style="width:100%;padding:13px 45px 13px 13px;margin:6px 0;border-radius:10px;border:1.5px solid #ddd;box-sizing:border-box"><span onclick="let i=document.getElementById('gateRegPass');i.type=i.type=='password'?'text':'password';this.innerText=i.type=='password'?'👁️':'🙈'" style="position:absolute;right:12px;top:50%;transform:translateY(-50%);cursor:pointer;font-size:19px">👁️</span></div>
       <button onclick="gateDoRegister()" style="width:100%;background:#FFCC02;color:#000;padding:14px;border:none;border-radius:10px;font-weight:900;margin-top:8px;cursor:pointer">🚀 REGISTER</button>
       <p style="text-align:center;font-size:12px;margin:12px 0 0">Have account? <b onclick="switchGate('login')" style="color:#FF6A00;cursor:pointer">Login →</b></p>
       <button onclick="hideGate()" style="width:100%;background:#eee;padding:10px;border:none;border-radius:10px;margin-top:10px;cursor:pointer">Close ✕</button>
