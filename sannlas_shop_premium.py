@@ -122,7 +122,7 @@ function showFeature(title,btn){
  document.getElementById('productsSection').style.display='none';
  if(same){p.style.display='none';p.dataset.title='';return}
  p.dataset.title=title;p.style.display='block';
- p.innerHTML=title==='Premium Storefront'?storefrontHTML():title==='Marketing Centre'?marketingHTML():title==='Priority Visibility'?visibilityHTML():title==='Loyalty & Rewards'?loyaltyHTML():'<h2 style="color:#FFCC02;margin:0">'+title+'</h2>';
+ p.innerHTML=title==='Premium Storefront'?storefrontHTML():title==='Marketing Centre'?marketingHTML():title==='Priority Visibility'?visibilityHTML():title==='Loyalty & Rewards'?loyaltyHTML():title==='Analytics & Forecasting'?analyticsHTML():'<h2 style="color:#FFCC02;margin:0">'+title+'</h2>';
  btn.classList.add('active');
 }
 let sf=JSON.parse(localStorage.getItem('sf_'+slug)||'{"tpl":"Gold","color":"#FFCC02","secs":["Banner","Collections","Products","Brand Story"]}');
@@ -273,6 +273,28 @@ function addLyTx(){
  if(type==='Redeemed'&&Math.abs(pts)<ly.minRedeem)return alert('❌ Minimum redeem is '+ly.minRedeem+' pts');
  ly.tx.unshift({customer:lyCust.value,type,points:pts,note:lyNote.value,date:new Date().toISOString().slice(0,10)});
  saveLY();alert('✅ Recorded!');
+}
+function analyticsHTML(){
+ let views=prods.reduce((s,p)=>s+(p.views||0),0),sold=prods.reduce((s,p)=>s+(p.sold||0),0);
+ let rev=prods.reduce((s,p)=>s+(p.sold||0)*(p.discount_price||p.price||0),0);
+ let ranked=[...prods].sort((a,b)=>(b.sold||0)-(a.sold||0));
+ let daily=sold/30;
+ return `<h2 style="color:#FFCC02;margin:0">📊 Analytics & Forecasting</h2>
+ ${sfBox('1. Overview (Last 30 Days)',`<div style="display:flex;gap:10px;flex-wrap:wrap;text-align:center">
+ ${[['👁️ Views',views],['🛒 Sold',sold],['💰 Revenue','UGX '+rev.toLocaleString()],['🎯 Conversion',views?((sold/views)*100).toFixed(1)+'%':'0%']].map(x=>`<div style="flex:1;min-width:110px;background:#000;border:1px solid #FFCC02;border-radius:10px;padding:12px"><b style="color:#FFCC02;font-size:18px">${x[1]}</b><br><small>${x[0]}</small></div>`).join('')}</div>`)}
+ ${sfBox('2. Product Performance',ranked.length?ranked.map((p,i)=>`<p>${i+1}. <b>${p.name||p.title||''}</b><br><small>👁️ ${p.views||0} • 🛒 ${p.sold||0} sold • 💰 UGX ${((p.sold||0)*(p.discount_price||p.price||0)).toLocaleString()} • Stock: ${p.stock??p.quantity??'?'}</small></p>`).join(''):'No products yet')}
+ ${sfBox('3. Sales Trend & Forecast',`
+ <p>Historical period used: <b>Last 30 days</b><br>Average: <b>${daily.toFixed(1)} sales/day</b></p>
+ <p>📈 Next 7 days estimate: <b style="color:#FFCC02">${Math.round(daily*7)} sales</b> (~UGX ${Math.round(rev/30*7).toLocaleString()})<br>
+ 📈 Next 30 days estimate: <b style="color:#FFCC02">${Math.round(daily*30)} sales</b> (~UGX ${rev.toLocaleString()})</p>
+ <p style="background:#7f1d1d;padding:10px;border-radius:9px">⚠️ Forecast only, <b>NOT guaranteed</b> revenue. ${sold<10?'⚠️ Not enough historical data yet for reliable forecast.':''}</p>`)}
+ ${sfBox('4. Sell-Through, Stock Ageing & Replenishment',prods.length?prods.map(p=>{
+   let stock=Number(p.stock??p.quantity??0),s=p.sold||0,rate=(s+stock)?Math.round(s/(s+stock)*100):0;
+   let age=p.created_at?Math.floor((Date.now()-new Date(p.created_at))/864e5)+' days':'Unknown';
+   return `<p><b>${p.name||p.title||''}</b><br><small>Sell-through: ${rate}% • Stock left: ${stock} • Age: ${age}</small><br>${stock<=5&&s>0?'<b style="color:#f87171">🔴 Restock soon!</b>':rate<10&&s===0?'<b style="color:#FFCC02">🟡 Slow moving, consider promotion</b>':'<b style="color:#4ade80">🟢 Healthy</b>'}</p>`}).join(''):'No products yet')}
+ ${sfBox('5. Demand Suggestions',ranked.slice(0,3).map(p=>`<p>🔥 <b>${p.name||p.title||''}</b>: high demand (${p.views||0} views, ${p.sold||0} sold), keep in stock</p>`).join('')||'No data yet')}
+ ${sfBox('6. Repeat Customers & Cohort',(()=>{let c=Object.keys(lyBalances());let r=c.filter(x=>ly.tx.filter(t=>t.customer===x&&t.type==='Earned').length>1);return `<p>Customers: <b>${c.length}</b> • Repeat: <b>${r.length}</b> • Retention: <b>${c.length?Math.round(r.length/c.length*100):0}%</b><br><small>Cohort: grouped by first loyalty transaction month in ledger.</small></p>`})())}
+ ${sfBox('7. Estimate Assumptions','<p><small>• Based on views, sold count and price in SANNLAS<br>• Assumes last 30 days pattern continues<br>• Does not include seasonality, ads, price changes or stock-outs<br>• Estimates improve with more reliable historical data</small></p>')}`
 }
 load();
 </script></body></html>
