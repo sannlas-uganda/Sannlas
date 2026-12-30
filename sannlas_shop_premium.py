@@ -122,7 +122,7 @@ function showFeature(title,btn){
  document.getElementById('productsSection').style.display='none';
  if(same){p.style.display='none';p.dataset.title='';return}
  p.dataset.title=title;p.style.display='block';
- p.innerHTML=title==='Premium Storefront'?storefrontHTML():'<h2 style="color:#FFCC02;margin:0">'+title+'</h2>';
+ p.innerHTML=title==='Premium Storefront'?storefrontHTML():title==='Marketing Centre'?marketingHTML():'<h2 style="color:#FFCC02;margin:0">'+title+'</h2>';
  btn.classList.add('active');
 }
 let sf=JSON.parse(localStorage.getItem('sf_'+slug)||'{"tpl":"Gold","color":"#FFCC02","secs":["Banner","Collections","Products","Brand Story"]}');
@@ -153,6 +153,53 @@ function saveSF(alertMe){
 function previewSF(mode){
  saveSF();let w=mode==='mobile'?'320px':'100%';
  sfPreview.innerHTML=`<div style="width:${w};max-width:100%;margin:auto;background:#000;border:3px solid ${sf.color};border-radius:16px;overflow:hidden"><img src="${sf.banner||'/premium-banner.jpg'}" style="width:100%;height:130px;object-fit:cover"><div style="padding:14px;text-align:center"><h3 style="color:${sf.color};margin:0">${shopName.innerText}</h3><p>${sf.slogan||''}</p>${sf.promo?`<div style="background:${sf.color};color:#000;font-weight:900;padding:10px;border-radius:9px">${sf.promo}</div>`:''}<p><b>${sf.col||'Collection'}</b> • ${sf.seasonTitle||sf.season||''}</p><p>${sf.story||''}</p><small>${sf.hours||''}</small></div></div>`;
+}
+let mk=JSON.parse(localStorage.getItem('mk_'+slug)||'{"campaigns":[],"bundles":[],"sponsored":[]}');
+function saveMK(){localStorage.setItem('mk_'+slug,JSON.stringify(mk));document.getElementById('panel').innerHTML=marketingHTML()}
+function mkInput(id,ph,type){return `<input id="${id}" type="${type||'text'}" placeholder="${ph}" style="width:100%;padding:11px;border-radius:9px;margin:5px 0">`}
+function marketingHTML(){
+ return `<h2 style="color:#FFCC02;margin:0">📣 Marketing Centre</h2>
+ ${sfBox('1. Create Campaign',`
+ ${mkInput('mkName','Campaign name e.g. Weekend Sale')}
+ <select id="mkType" style="width:100%;padding:11px;border-radius:9px;margin:5px 0"><option>Discount</option><option>Coupon</option><option>Flash Sale</option><option>Free Delivery</option></select>
+ ${mkInput('mkOff','Discount % e.g. 20','number')}
+ ${mkInput('mkCoupon','Coupon code e.g. SAVE20')}
+ <label>Start</label>${mkInput('mkStart','','date')}
+ <label>End</label>${mkInput('mkEnd','','date')}
+ <select id="mkTarget" style="width:100%;padding:11px;border-radius:9px;margin:5px 0"><option>All Customers</option><option>Followers</option><option>Past Buyers</option><option>New Customers</option></select>
+ <label style="display:block;padding:8px 0"><input type="checkbox" id="mkConsent"> Only customers who consented to marketing</label>
+ <b>Select Products</b><div style="max-height:160px;overflow:auto">${prods.map(p=>`<label style="display:block;padding:7px 0"><input type="checkbox" class="mkProd" value="${p.id||p._id}"> ${p.name||p.title||''}</label>`).join('')||'No products yet'}</div>
+ <button onclick="createCampaign()" style="width:100%;padding:13px;border:none;border-radius:10px;background:#FFCC02;font-weight:900">🚀 Create Campaign</button>`)}
+ ${sfBox('2. Campaigns & Tracking',mk.campaigns.length?mk.campaigns.map((c,i)=>`<div style="background:#000;border:1px solid #FFCC02;border-radius:10px;padding:12px;margin:8px 0"><b style="color:#FFCC02">${c.name}</b> <span style="background:#FFCC02;color:#000;padding:2px 8px;border-radius:20px;font-size:12px;font-weight:900">${campaignStatus(c)}</span><br><small>${c.type} • ${c.off||0}% OFF • Code: ${c.coupon||'-'}<br>${c.start||''} to ${c.end||''} • Target: ${c.target}<br>👁️ Views ${c.views||0} • 🖱️ Clicks ${c.clicks||0} • 🎟️ Coupons ${c.couponUses||0} • 🛒 Orders ${c.orders||0}</small><br><button onclick="toggleCampaign(${i})" style="margin-top:8px;padding:8px 12px;border-radius:8px;font-weight:900">${c.paused?'▶️ Resume':'⏸️ Pause'}</button> <button onclick="deleteCampaign(${i})" style="padding:8px 12px;border-radius:8px;font-weight:900;background:#ef4444;color:#fff;border:none">🗑️ Delete</button></div>`).join(''):'No campaigns yet')}
+ ${sfBox('3. Product Bundles',`
+ ${mkInput('bdName','Bundle name e.g. Phone + Cover + Protector')}
+ ${mkInput('bdPrice','Bundle price UGX','number')}
+ <div style="max-height:140px;overflow:auto">${prods.map(p=>`<label style="display:block;padding:7px 0"><input type="checkbox" class="bdProd" value="${p.id||p._id}"> ${p.name||p.title||''} - UGX ${Number(p.price||0).toLocaleString()}</label>`).join('')}</div>
+ <button onclick="createBundle()" style="width:100%;padding:12px;border:none;border-radius:10px;background:#FFCC02;font-weight:900">📦 Create Bundle</button>
+ ${mk.bundles.map((b,i)=>`<p><b>${b.name}</b> - UGX ${Number(b.price).toLocaleString()} (${b.ids.length} products) <button onclick="mk.bundles.splice(${i},1);saveMK()">🗑️</button></p>`).join('')}`)}
+ ${sfBox('4. Sponsored Placement',`
+ <select id="spProd" style="width:100%;padding:11px;border-radius:9px;margin:5px 0">${prods.map(p=>`<option value="${p.id||p._id}">${p.name||p.title||''}</option>`).join('')}</select>
+ <select id="spDays" style="width:100%;padding:11px;border-radius:9px;margin:5px 0"><option value="1">1 Day - UGX 5,000</option><option value="3">3 Days - UGX 12,000</option><option value="7">7 Days - UGX 25,000</option><option value="30">30 Days - UGX 80,000</option></select>
+ <button onclick="createSponsored()" style="width:100%;padding:12px;border:none;border-radius:10px;background:#FFCC02;font-weight:900">⭐ Sponsor Product</button>
+ ${mk.sponsored.map((s,i)=>{let p=prods.find(x=>String(x.id||x._id)===String(s.id));return `<p><span style="background:#FFCC02;color:#000;padding:2px 7px;border-radius:6px;font-size:11px;font-weight:900">SPONSORED</span> <b>${p?p.name||p.title:'Product'}</b><br><small>${s.days} days • until ${s.until}</small> <button onclick="mk.sponsored.splice(${i},1);saveMK()">🗑️</button></p>`}).join('')}`)}`
+}
+function campaignStatus(c){if(c.paused)return 'Paused';let t=new Date().toISOString().slice(0,10);if(c.start&&t<c.start)return 'Scheduled';if(c.end&&t>c.end)return 'Completed';return 'Active'}
+function createCampaign(){
+ if(!mkName.value)return alert('Enter campaign name');
+ mk.campaigns.unshift({name:mkName.value,type:mkType.value,off:mkOff.value,coupon:mkCoupon.value.toUpperCase(),start:mkStart.value,end:mkEnd.value,target:mkTarget.value,consent:mkConsent.checked,ids:[...document.querySelectorAll('.mkProd:checked')].map(x=>x.value),views:0,clicks:0,couponUses:0,orders:0,paused:false});
+ saveMK();alert('✅ Campaign created!');
+}
+function toggleCampaign(i){mk.campaigns[i].paused=!mk.campaigns[i].paused;saveMK()}
+function deleteCampaign(i){if(confirm('Delete campaign?')){mk.campaigns.splice(i,1);saveMK()}}
+function createBundle(){
+ let ids=[...document.querySelectorAll('.bdProd:checked')].map(x=>x.value);
+ if(!bdName.value||ids.length<2)return alert('Enter name and select at least 2 products');
+ mk.bundles.unshift({name:bdName.value,price:bdPrice.value,ids});saveMK();alert('✅ Bundle created!');
+}
+function createSponsored(){
+ if(!spProd.value)return alert('No product selected');
+ let d=new Date();d.setDate(d.getDate()+Number(spDays.value));
+ mk.sponsored.unshift({id:spProd.value,days:spDays.value,until:d.toISOString().slice(0,10)});saveMK();alert('✅ Sponsored placement saved!');
 }
 load();
 </script></body></html>
