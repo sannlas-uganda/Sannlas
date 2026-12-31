@@ -84,8 +84,9 @@ def admin_about_us():
                         'mime':f.mimetype or 'application/octet-stream',
                         'data':base64.b64encode(raw).decode()})
         _save('about_docs.json',docs)
-        return redirect('/about-us')
-    saved=load_sections(); defaults=default_sections(); body=''
+        return redirect('/admin-about-us-editor?saved=1')
+    saved=load_sections(); defaults=default_sections()
+    body='<p style="background:#e8ffe8;color:#087008;padding:12px;border-radius:12px;font-weight:900;text-align:center">✅ Saved & Published</p>' if request.args.get('saved') else ''
     nav=''.join([f'<a href="#edit-{k}" style="background:#111;color:#FFCC02;padding:8px 12px;border-radius:18px;font-size:12px;font-weight:800;text-decoration:none">{t}</a>' for k,t in SECTIONS])
     for key,title in SECTIONS:
         val=saved.get(key) or defaults.get(key,'')
