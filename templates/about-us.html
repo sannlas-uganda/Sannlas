@@ -80,13 +80,13 @@ a{text-decoration:none;color:inherit}
 <main class="wrap">
 <section class="section searchable" id="overview">
 <span class="tag">OVERVIEW</span>
-<h2>Welcome to SANNLAS</h2>
-<p>SANNLAS.STORE is a Uganda-focused connected business platform designed to link businesses and customers through online shopping, digital shopfronts, product discovery, video-led commerce and related business services.</p>
+<h2 id="ovTitle">Welcome to SANNLAS</h2>
+<p id="ovIntro">SANNLAS.STORE is a Uganda-focused connected business platform designed to link businesses and customers through online shopping, digital shopfronts, product discovery, video-led commerce and related business services.</p>
 <div class="grid">
-<a class="card" href="#about"><h3>🏢 About SANNLAS</h3><p>Identity, purpose, vision, mission and values.</p></a>
-<a class="card" href="#services"><h3>🛍️ Services</h3><p>Marketplace, shops, reels, wants, delivery and more.</p></a>
-<a class="card" href="#documents"><h3>📄 Documents</h3><p>Guides, policies and official company documents.</p></a>
-<a class="card" href="#contact"><h3>📞 Contact</h3><p>Official contact channels and locations.</p></a>
+<a class="card" id="cardAbout" href="#about"><h3>🏢 About SANNLAS</h3><p>Identity, purpose, vision, mission and values.</p></a>
+<a class="card" id="cardServices" href="#services"><h3>🛍️ Services</h3><p>Marketplace, shops, reels, wants, delivery and more.</p></a>
+<a class="card" id="cardDocuments" href="#documents"><h3>📄 Documents</h3><p>Guides, policies and official company documents.</p></a>
+<a class="card" id="cardContact" href="#contact"><h3>📞 Contact</h3><p>Official contact channels and locations.</p></a>
 </div>
 </section>
 
@@ -292,6 +292,22 @@ function formatAbout(t){
  .split(/\n\s*\n/).map(function(p){return '<p style="margin:8px 0">'+p.replace(/\n/g,'<br>')+'</p>'}).join('');
 }
 fetch('/api/about-us').then(function(r){return r.json()}).then(function(data){
+ if(data.overview_title) document.getElementById('ovTitle').innerText=data.overview_title;
+ if(data.overview_intro) document.getElementById('ovIntro').innerText=data.overview_intro;
+ [['card_about','cardAbout'],['card_services','cardServices'],['card_documents','cardDocuments'],['card_contact','cardContact']].forEach(function(c){
+  if(!data[c[0]])return; var p=data[c[0]].split('|'); var el=document.getElementById(c[1]);
+  el.querySelector('h3').innerText=p[0].trim();
+  if(p[1]) el.querySelector('p').innerText=p[1].trim();
+ });
+ if(data._docs && data._docs.length){
+  var sec=document.getElementById('documents');
+  var dh=document.createElement('h3'); dh.innerText='📎 Downloadable Documents'; sec.appendChild(dh);
+  data._docs.forEach(function(d){
+   var a=document.createElement('p');
+   a.innerHTML='<a href="/about-docs/'+d.id+'" style="font-weight:900;color:#b8860b">📎 Download: '+d.name+'</a>';
+   sec.appendChild(a);
+  });
+ }
  Object.keys(ABOUT_MAP).forEach(function(sectionId){
   var section=document.getElementById(sectionId);
   if(!section) return;
