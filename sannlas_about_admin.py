@@ -86,28 +86,53 @@ def admin_about_us():
         _save('about_docs.json',docs)
         return redirect('/admin-about-us-editor?saved=1')
     saved=load_sections(); defaults=default_sections()
-    body='<p style="background:#e8ffe8;color:#087008;padding:12px;border-radius:12px;font-weight:900;text-align:center">✅ Saved & Published</p>' if request.args.get('saved') else ''
-    nav=''.join([f'<a href="#edit-{k}" style="background:#111;color:#FFCC02;padding:8px 12px;border-radius:18px;font-size:12px;font-weight:800;text-decoration:none">{t}</a>' for k,t in SECTIONS])
+    msg='<p style="background:#e8ffe8;color:#087008;padding:12px;border-radius:12px;font-weight:900;text-align:center">✅ Saved & Published</p>' if request.args.get('saved') else ''
+    body=msg
     for key,title in SECTIONS:
         val=saved.get(key) or defaults.get(key,'')
-        val=val.replace('&','&amp;').replace('<','&lt;')
-        body+=f'''<div id="edit-{key}" style="background:#fff;border-radius:18px;padding:20px;margin:18px 0;box-shadow:0 3px 14px rgba(0,0,0,.07);border-top:4px solid #FFCC02">
-        <h2 style="margin:0 0 6px">{title}</h2>
-        <p style="color:#666;font-size:12px;margin:0 0 10px">Edit the words. Do not delete &lt;tags&gt; like &lt;h2&gt; &lt;p&gt; &lt;div&gt;.</p>
-        <textarea name="sec_{key}" rows="14" style="width:100%;padding:12px;border:1.5px solid #ddd;border-radius:12px;font-family:monospace;font-size:12px;box-sizing:border-box">{val}</textarea>'''
+        cls='hero' if key=='hero' else 'footer' if key=='footer' else 'section'
+        body+=f'''
+        <div style="position:relative">
+          <button type="button" onclick="toggleEdit('{key}',this)" style="position:absolute;top:10px;right:10px;z-index:5;background:#FFCC02;border:2px solid #000;border-radius:50%;width:42px;height:42px;font-size:18px;cursor:pointer" title="Edit {title}">✏️</button>
+          <div id="view-{key}" class="{cls}">{val}</div>
+          <textarea name="sec_{key}" id="sec-{key}" style="display:none"></textarea>
+        </div>'''
         if key=='documents':
             docs_html=''.join([f'<p>📎 <a href="/about-docs/{d["id"]}">{d["name"]}</a> <label style="color:red"><input type="checkbox" name="delete_docs" value="{d["id"]}"> Delete</label></p>' for d in load_docs()])
-            body+=f'''<label style="font-weight:900;display:block;margin:16px 0 6px">📎 Upload PDF / Word (max 5MB each)</label>
-            <input type="file" name="documents_files" accept=".pdf,.doc,.docx" multiple style="width:100%;padding:12px;border:1.5px dashed #999;border-radius:12px;box-sizing:border-box">{docs_html}'''
-        body+='</div>'
-    return f'''<html><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>About Us Admin</title></head>
-    <body style="font-family:Arial;background:#f4f4f4;margin:0">
-    <div style="background:#000;color:#FFCC02;padding:16px;text-align:center"><h1 style="margin:0">ℹ️ ABOUT US ADMIN</h1><p style="color:#fff;font-size:12px">Same structure as visitor page, here editable</p></div>
-    <div style="display:flex;gap:8px;overflow-x:auto;padding:12px;background:#fff;position:sticky;top:0">{nav}</div>
-    <form method="POST" enctype="multipart/form-data" style="max-width:1050px;margin:auto;padding:14px">
-    {body}
-    <div style="background:#fff;border-radius:18px;padding:20px">
-    <label style="font-weight:900">Admin Password</label>
-    <input type="password" name="password" required style="width:100%;padding:13px;border:1.5px solid #ddd;border-radius:12px;box-sizing:border-box;margin-top:8px">
-    <button style="width:100%;background:#000;color:#FFCC02;padding:15px;border:none;border-radius:12px;font-weight:900;margin-top:14px">💾 SAVE & PUBLISH</button>
-    </div></form></body></html>'''
+            body+=f'''<div class="section"><label style="font-weight:900">📎 Upload PDF / Word (max 5MB each)</label>
+            <input type="file" name="documents_files" accept=".pdf,.doc,.docx" multiple style="width:100%;padding:12px;border:1.5px dashed #999;border-radius:12px;box-sizing:border-box;margin-top:8px">{docs_html}</div>'''
+    css=''
+    for path in ['templates/about-us.html','about-us.html']:
+        if os.path.exists(path):
+            m=re.search(r'<style>(.*?)</style>',open(path,encoding='utf-8').read(),re.S)
+            if m: css=m.group(1)
+            break
+    return f'''<html><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>About Us Admin</title>
+    <style>{css}
+    .editing{{outline:3px dashed #FFCC02;outline-offset:-3px}}
+    .editing h1,.editing h2,.editing h3,.editing p,.editing li,.editing .card{{outline:1px dashed #bbb;cursor:text}}
+    </style></head><body>
+    <div style="background:#000;color:#FFCC02;padding:14px;text-align:center;position:sticky;top:0;z-index:50">
+      <b>ℹ️ ABOUT US ADMIN — tap ✏️ then tap text to edit</b>
+    </div>
+    <form method="POST" enctype="multipart/form-data" onsubmit="syncSections()">
+    <main class="wrap">{body}
+    <div class="section">
+      <label style="font-weight:900">Admin Password</label>
+      <input type="password" name="password" required style="width:100%;padding:13px;border:1.5px solid #ddd;border-radius:12px;box-sizing:border-box;margin-top:8px">
+      <button style="width:100%;background:#000;color:#FFCC02;padding:15px;border:none;border-radius:12px;font-weight:900;margin-top:14px">💾 SAVE & PUBLISH</button>
+    </div></main></form>
+    <script>
+    function toggleEdit(key,btn){{
+      var el=document.getElementById('view-'+key);
+      var on=el.contentEditable!='true';
+      el.contentEditable=on;
+      el.classList.toggle('editing',on);
+      btn.innerText=on?'✅':'✏️';
+      if(on) el.focus();
+    }}
+    function syncSections(){{
+      {''.join([f"document.getElementById('sec-{k}').value=document.getElementById('view-{k}').innerHTML;" for k,_ in SECTIONS])}
+    }}
+    document.querySelectorAll('a').forEach(function(a){{a.addEventListener('click',function(e){{if(a.closest('.editing'))e.preventDefault();}});}});
+    </script></body></html>'''
