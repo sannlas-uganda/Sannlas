@@ -271,6 +271,39 @@ function searchAbout(){
     s.style.display=(!q || s.innerText.toLowerCase().includes(q)) ? 'block' : 'none';
   });
 }
+var ABOUT_MAP={
+ overview:[['company_name','Official Name'],['short_description','About Sannlas'],['last_updated','Last Updated'],['version','Version']],
+ about:[['legal_name','Legal Entity'],['registration','Registration'],['origin','Our Origin'],['purpose','Our Purpose'],['vision','Vision'],['mission','Mission'],['values','Core Values'],['brand_promise','Brand Promise'],['business_model','Business Model'],['target_audience','Who We Serve'],['geographic_focus','Geographic Focus'],['company_structure','Company Structure'],['long_description','Company Profile']],
+ leadership:[['founders','Founders'],['leadership','Leadership Team'],['governance','Governance']],
+ ecosystem:[['ecosystem','Ecosystem Details']],
+ services:[['service_marketplace','Marketplace'],['service_shops','Shops & Packages'],['service_reels','Reels'],['service_wants','Wants'],['service_ai','Sannlas AI'],['service_tv_live','TV & Live'],['service_delivery','Delivery & Transport'],['service_agency','Agency & Invite'],['service_advertising','Promotions & Advertising']],
+ advertising:[['advertising','Campaigns'],['brand_assets','Brand Assets'],['testimonials','Testimonials']],
+ documents:[['documents','Documents'],['customer_policies','Customer Policies'],['seller_policies','Seller Policies']],
+ news:[['news','Latest News'],['timeline','Company Timeline']],
+ contact:[['office_address','Office Address'],['service_areas','Service Areas'],['phone_whatsapp','Phone & WhatsApp'],['email','Email'],['operating_hours','Operating Hours'],['social_links','Social Media'],['map_link','Map']],
+ partnerships:[['partnerships','Partnership Details']],
+ media:[['media','Media Information']],
+ help:[['faqs_buyers','Buyer FAQs'],['faqs_sellers','Seller FAQs'],['faqs_general','General FAQs']],
+ ai:[['ai_knowledge','AI Knowledge'],['content_status','Content Status'],['content_owner','Content Owner & Approver'],['review_date','Next Review Date']]
+};
+function escAbout(t){return t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
+function formatAbout(t){
+ return escAbout(t).replace(/(https?:\/\/[^\s]+)/g,'<a href="$1" target="_blank" style="font-weight:900;color:#b8860b;word-break:break-all">$1</a>')
+ .split(/\n\s*\n/).map(function(p){return '<p style="margin:8px 0">'+p.replace(/\n/g,'<br>')+'</p>'}).join('');
+}
+fetch('/api/about-us').then(function(r){return r.json()}).then(function(data){
+ Object.keys(ABOUT_MAP).forEach(function(sectionId){
+  var section=document.getElementById(sectionId);
+  if(!section) return;
+  ABOUT_MAP[sectionId].forEach(function(item){
+   var val=(data[item[0]]||'').trim();
+   if(!val) return;
+   var div=document.createElement('div');
+   div.innerHTML='<h3>'+item[1]+'</h3>'+formatAbout(val);
+   section.appendChild(div);
+  });
+ });
+}).catch(function(){});
 </script>
 </body>
 </html>
