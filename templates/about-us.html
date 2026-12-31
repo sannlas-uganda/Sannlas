@@ -273,10 +273,12 @@ function searchAbout(){
 }
 fetch('/api/about-us').then(function(r){return r.json()}).then(function(data){
  var s=data._sections||{};
+ if(s.top) document.querySelector('.top').innerHTML=s.top;
+ if(s.nav) document.querySelector('.nav').innerHTML=s.nav;
  if(s.hero) document.querySelector('.hero').innerHTML=s.hero;
  if(s.footer) document.querySelector('.footer').innerHTML=s.footer;
  Object.keys(s).forEach(function(id){
-  if(id=='hero'||id=='footer')return;
+  if(id=='top'||id=='nav'||id=='hero'||id=='footer')return;
   var el=document.getElementById(id);
   if(el && s[id]) el.innerHTML=s[id];
  });
