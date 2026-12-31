@@ -1539,7 +1539,7 @@ ABOUT_FIELDS = [
 def api_about_us():
     return jsonify(load_db('about_us.json', {}))
 
-@app.route('/admin/about-us', methods=['GET','POST'])
+@app.route('/admin-about-us-editor', methods=['GET','POST'])
 def admin_about_us():
     if request.method == 'POST':
         if request.form.get('password','') != ADMIN_PASSWORD or not ADMIN_PASSWORD:
