@@ -1466,6 +1466,112 @@ try:
     ensure_tables()
     print("Tables ready")
 except: pass
+
+# ===== ABOUT US ADMIN EDITOR =====
+ABOUT_FIELDS = [
+    # Company profile
+    ('company_name','Official Company / Brand Name'),
+    ('legal_name','Legal Entity Name (if approved)'),
+    ('registration','Registration / Licensing Details (if approved)'),
+    ('origin','Origin & Background - When idea began, problem observed'),
+    ('purpose','Purpose - Why Sannlas was created'),
+    ('vision','Vision'),
+    ('mission','Mission'),
+    ('values','Core Values'),
+    ('brand_promise','Brand Promise / Slogan'),
+    ('business_model','Business Model'),
+    ('target_audience','Target Audiences'),
+    ('geographic_focus','Geographic Focus & Expansion Plans'),
+    ('company_structure','Company Structure & Departments'),
+    ('short_description','Short Description for Media / Google'),
+    ('long_description','Long Company Description'),
+    # Leadership - one person per block, separate with blank line
+    ('founders','Founders - Name | Role | Biography | Message | Photo URL'),
+    ('leadership','Leadership Team - Name | Role | Department | Biography'),
+    ('governance','Governance, Ethics & Accountability'),
+    # Ecosystem & services - Name | Status | How it works | Fees
+    ('ecosystem','Our Ecosystem'),
+    ('service_marketplace','Service: Marketplace'),
+    ('service_shops','Service: Shops & Shop Packages (prices/limits)'),
+    ('service_reels','Service: Reels'),
+    ('service_wants','Service: Wants'),
+    ('service_ai','Service: Sannlas AI'),
+    ('service_tv_live','Service: Sannlas TV & Live'),
+    ('service_delivery','Service: Delivery & Transport'),
+    ('service_agency','Service: Agency & Invite'),
+    ('service_advertising','Service: Promotions & Advertising (prices)'),
+    # Advertising & brand
+    ('advertising','Advertising Campaigns - Title | Date | Link'),
+    ('brand_assets','Brand Assets - Logo URL, Colours, Slogans, Rules'),
+    ('testimonials','Testimonials (only with permission)'),
+    # Documents - Title | Category | Version | Date | Download URL
+    ('documents','Company Documents & Policies'),
+    ('customer_policies','Customer Policies - Terms, Privacy, Returns, Complaints'),
+    ('seller_policies','Seller Policies - Listing Standards, Prohibited Products'),
+    # News
+    ('news','News & Announcements - Date | Headline | Summary'),
+    ('timeline','Company Timeline - Date | Milestone'),
+    # Contact
+    ('office_address','Verified Office Address'),
+    ('service_areas','Service Coverage Areas'),
+    ('phone_whatsapp','Public Phone & WhatsApp'),
+    ('email','Official Email'),
+    ('operating_hours','Operating Hours & Response Time'),
+    ('social_links','Official Social Media Links'),
+    ('map_link','Map Link'),
+    # Partnerships & media
+    ('partnerships','Partnership Opportunities & How to Apply'),
+    ('media','Media & Press - Fact Sheet, Press Contact, Interview Rules'),
+    # Help
+    ('faqs_buyers','FAQs: Buyers'),
+    ('faqs_sellers','FAQs: Sellers & Shops'),
+    ('faqs_general','FAQs: General, Advertising, Report Problem'),
+    # AI & governance
+    ('ai_knowledge','Sannlas AI Knowledge & Limitations'),
+    ('content_status','Content Status - Published/Verified, Under Review, etc.'),
+    ('content_owner','Content Owner & Approver'),
+    ('version','Version Number'),
+    ('last_updated','Last Updated Date'),
+    ('review_date','Next Review Date'),
+]
+
+@app.route('/api/about-us')
+def api_about_us():
+    return jsonify(load_db('about_us.json', {}))
+
+@app.route('/admin/about-us', methods=['GET','POST'])
+def admin_about_us():
+    if request.method == 'POST':
+        if request.form.get('password','') != ADMIN_PASSWORD or not ADMIN_PASSWORD:
+            return '<h3 style="font-family:Arial;text-align:center;margin-top:60px">Wrong admin password. <a href="/admin/about-us">Retry</a></h3>', 401
+        data = {}
+        for key, label in ABOUT_FIELDS:
+            data[key] = request.form.get(key,'').strip()
+        save_db('about_us.json', data)
+        return redirect('/about-us')
+    data = load_db('about_us.json', {})
+    fields_html = ''
+    for key, label in ABOUT_FIELDS:
+        val = data.get(key,'').replace('&','&amp;').replace('<','&lt;')
+        fields_html += f'''
+        <label style="font-weight:900;display:block;margin:18px 0 6px">{label}</label>
+        <textarea name="{key}" rows="6" placeholder="Write {label} information here. Leave empty to keep default page text." style="width:100%;padding:12px;border:1.5px solid #ddd;border-radius:12px;font-family:Arial">{val}</textarea>
+        '''
+    return f'''
+    <html><head><meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>About Us Admin | Sannlas</title></head>
+    <body style="font-family:Arial;background:#f4f4f4;padding:16px">
+    <form method="POST" style="max-width:850px;margin:auto;background:#fff;padding:22px;border-radius:18px">
+    <h1 style="margin:0">ℹ️ ABOUT US ADMIN</h1>
+    <p style="color:#666">Write information for visitors. Empty box = default text stays. New line = new paragraph on page.</p>
+    {fields_html}
+    <label style="font-weight:900;display:block;margin:20px 0 6px">Admin Password</label>
+    <input type="password" name="password" required style="width:100%;padding:13px;border:1.5px solid #ddd;border-radius:12px">
+    <button style="width:100%;background:#000;color:#FFCC02;padding:15px;border:none;border-radius:12px;font-weight:900;margin-top:16px;cursor:pointer">💾 SAVE & PUBLISH</button>
+    <p style="text-align:center"><a href="/about-us">View About Us page</a></p>
+    </form></body></html>
+    '''
+# ===== END ABOUT US ADMIN =====
 if __name__=='__main__':
     port = int(os.environ.get('PORT', 10000))
     app.run(debug=False, host='0.0.0.0', port=port)
