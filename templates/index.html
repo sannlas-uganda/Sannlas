@@ -1460,23 +1460,6 @@ window.toggleSideMenu = function(){
 <div class="popup" id="authPop" onclick="closePop('authPop')">
 <div class="popup-content" onclick="event.stopPropagation()" style="max-width:500px">
 <h2 style="text-align:center;font-weight:800">👤 My Account</h2>
-<div id="myProfileInfo" style="background:#111;color:#FFCC02;padding:12px;border-radius:12px;margin:12px 0;text-align:center"></div>
-<div style="background:#f8f9fb;border:2px solid #111;border-radius:14px;padding:14px;margin:10px 0">
-<h3 style="text-align:center;margin:0;font-weight:800">💰 My Balance Details</h3>
-<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0">
-<div style="background:#fff;padding:10px;border-radius:10px;text-align:center;border:1px solid #eee"><b id="accBought" style="font-size:18px">0</b><br><small>BOUGHT</small></div>
-<div style="background:#fff;padding:10px;border-radius:10px;text-align:center;border:1px solid #eee"><b id="accEarned" style="font-size:18px">0</b><br><small>EARNED</small></div>
-<div style="background:#fff;padding:10px;border-radius:10px;text-align:center;border:1px solid #eee"><b id="accSpent" style="font-size:18px">0</b><br><small>SPENT</small></div>
-<div style="background:#111;color:#FFCC02;padding:10px;border-radius:10px;text-align:center"><b id="accTotal" style="font-size:20px">0</b><br><small>TOTAL</small></div>
-</div>
-<div style="background:#fff;border:2px dashed #111;border-radius:12px;padding:12px;text-align:center">
-<b id="accWithdrawable" style="font-size:26px">0</b> coins withdrawable<br>
-<small id="accWithdrawableUgx" style="font-weight:800;font-size:16px">UGX 0</small><br>
-<small>Formula: Total - 10 free | Min: 50 = UGX 29,950</small>
-</div>
-<button onclick="location.href='/balance'" style="width:100%;background:#000;color:#FFCC02;padding:12px;border:none;border-radius:10px;font-weight:900;margin-top:12px">💰 Open Full Balance & Withdraw</button>
-</div>
-<button onclick="goToMyShop()" style="width:100%;background:#fff;color:#000;border:2px solid #000;padding:12px;border-radius:10px;font-weight:800">🏪 MY SHOP</button>
 <!-- LOGOUT WITH CANCEL -->
 <div id="logoutArea" style="margin-top:12px">
 <button id="mainLogoutBtn" onclick="showLogoutConfirm()" style="width:100%;background:#ff0000;color:#fff;padding:12px;border:none;border-radius:10px;font-weight:900">🚪 Logout</button>
