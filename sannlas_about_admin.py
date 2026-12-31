@@ -5,7 +5,7 @@ about_admin_bp = Blueprint('about_admin', __name__)
 
 # Same order as about-us.html
 SECTIONS = [
- ('hero','🎬 HERO'),('overview','📌 OVERVIEW'),('about','🏢 ABOUT'),
+ ('top','🔝 TOP HEADER'),('nav','🧭 NAV MENU'),('hero','🎬 HERO'),('overview','📌 OVERVIEW'),('about','🏢 ABOUT'),
  ('leadership','👥 LEADERSHIP'),('ecosystem','🌐 ECOSYSTEM'),
  ('services','🛍️ SERVICES'),('advertising','📣 ADVERTISING'),
  ('documents','📄 DOCUMENTS'),('news','📰 NEWS'),('contact','📞 CONTACT'),
@@ -45,10 +45,14 @@ def default_sections():
         if os.path.exists(path):
             html=open(path,encoding='utf-8').read();break
     out={}
+    m=re.search(r'<header class="top">(.*?)</header>',html,re.S)
+    if m: out['top']=m.group(1).strip()
+    m=re.search(r'<nav class="nav">(.*?)</nav>',html,re.S)
+    if m: out['nav']=m.group(1).strip()
     m=re.search(r'<section class="hero">(.*?)</section>',html,re.S)
     if m: out['hero']=m.group(1).strip()
     for key,_ in SECTIONS:
-        if key in ('hero','footer'): continue
+        if key in ('top','nav','hero','footer'): continue
         m=re.search(r'<section[^>]*id="'+key+r'"[^>]*>(.*?)</section>',html,re.S)
         if m: out[key]=m.group(1).strip()
     m=re.search(r'<footer class="footer">(.*?)</footer>',html,re.S)
@@ -90,7 +94,7 @@ def admin_about_us():
     body=msg
     for key,title in SECTIONS:
         val=saved.get(key) or defaults.get(key,'')
-        cls='hero' if key=='hero' else 'footer' if key=='footer' else 'section'
+        cls={'hero':'hero','footer':'footer','top':'top','nav':'nav'}.get(key,'section')
         body+=f'''
         <div style="position:relative">
           <button type="button" onclick="toggleEdit('{key}',this)" style="position:absolute;top:10px;right:10px;z-index:5;background:#FFCC02;border:2px solid #000;border-radius:50%;width:42px;height:42px;font-size:18px;cursor:pointer" title="Edit {title}">✏️</button>
@@ -132,7 +136,21 @@ def admin_about_us():
       if(on) el.focus();
     }}
     function syncSections(){{
-      {''.join([f"document.getElementById('sec-{k}').value=document.getElementById('view-{k}').innerHTML;" for k,_ in SECTIONS])}
+      document.querySelectorAll('[id^="view-"]').forEach(function(el){{
+        var clone=el.cloneNode(true);
+        clone.querySelectorAll('.feature-pencil').forEach(function(p){{p.remove();}});
+        clone.querySelectorAll('[contenteditable]').forEach(function(x){{x.removeAttribute('contenteditable');x.classList.remove('editing');}});
+        document.getElementById('sec-'+el.id.replace('view-','')).value=clone.innerHTML;
+      }});
     }}
-    document.querySelectorAll('a').forEach(function(a){{a.addEventListener('click',function(e){{if(a.closest('.editing'))e.preventDefault();}});}});
+    document.querySelectorAll('.card,.quote').forEach(function(el){{
+      el.style.position='relative';
+      var b=document.createElement('button');
+      b.type='button';b.className='feature-pencil';b.innerText='✏️';
+      b.style.cssText='position:absolute;top:6px;right:6px;background:#FFCC02;border:1px solid #000;border-radius:50%;width:30px;height:30px;cursor:pointer;z-index:5';
+      b.onclick=function(e){{e.preventDefault();e.stopPropagation();
+        var on=el.contentEditable!='true';el.contentEditable=on;
+        el.classList.toggle('editing',on);b.innerText=on?'✅':'✏️';if(on)el.focus();}};
+      el.appendChild(b);
+    }});
     </script></body></html>'''
