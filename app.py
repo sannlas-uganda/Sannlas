@@ -1391,6 +1391,12 @@ def terms():
 def privacy():
     return render_template('privacy.html')
 
+@app.route('/about-us')
+@app.route('/about')
+@app.route('/knowledge-centre')
+def about_us():
+    return render_template('about-us.html')
+
 @app.route('/tiktoky8Zvp27QzEA3oH431COpUk2CDWWn4vxs.txt')
 def tiktok_verify_root():
     return "tiktok-developers-site-verification=y8Zvp27QzEA3oH431COpUk2CDWWn4vxs", 200, {'Content-Type': 'text/plain'}
