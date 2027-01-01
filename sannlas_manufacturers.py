@@ -411,6 +411,88 @@ def manufacturer_enquiry_view():
             return jsonify({'success':True,'enquiry':safe})
     return jsonify({'success':False,'message':'Enquiry not found. Check ID and phone.'}),404
 
+# ===== PHASE 4: REQUEST A MANUFACTURER =====
+@manufacturers_bp.route('/api/manufacturers/request/create',methods=['POST'])
+def manufacturer_request_create():
+    d=request.get_json() or {}
+    if not d.get('product') or not d.get('name') or not d.get('phone'):
+        return jsonify({'success':False,'message':'Product, name and phone required'}),400
+    req={'id':'MREQ-'+secrets.token_hex(4).upper(),'product':d['product'],'need':d['product'],
+      'description':d.get('description',''),'quantity':d.get('quantity',''),'qty':d.get('quantity',''),
+      'specs':d.get('specs',''),'category':d.get('category',''),'location':d.get('location',''),
+      'district':d.get('location',''),'budget':d.get('budget',''),'delivery_date':d.get('delivery_date',''),
+      'name':d['name'],'phone':d['phone'],'email':(d.get('email') or '').lower(),
+      'images':d.get('images',[])[:4],'status':'OPEN','quotations':[],'chosen_factory_id':'',
+      'created_at':datetime.now().isoformat(),'timestamp':int(time.time())}
+    reqs=get_requests(); reqs.insert(0,req); save_requests(reqs)
+    return jsonify({'success':True,'id':req['id'],'message':'Request posted to manufacturers'})
+
+def request_matches(req,factory):
+    f=norm_factory(factory)
+    if f.get('status')!='approved': return False
+    cat=(req.get('category') or '').lower()
+    if cat and cat in [c.lower() for c in f.get('categories',[])]: return True
+    text=(f.get('products_made','')+' '+f.get('description','')+' '+' '.join([p.get('name','') for p in f.get('products',[])])).lower()
+    words=[w for w in re.split(r'\W+',(req.get('product') or '').lower()) if len(w)>3]
+    if any(w in text for w in words): return True
+    loc=(req.get('location') or '').lower()
+    return bool(loc and loc in (f.get('district','')+' '+f.get('city','')).lower() and not cat)
+
+@manufacturers_bp.route('/api/manufacturers/requests/matching',methods=['POST'])
+def manufacturer_requests_matching():
+    d=request.get_json() or {}; f=owner_factory(d.get('email'))
+    if not f: return jsonify({'success':False,'message':'No factory for this email'}),404
+    mine=[r for r in get_requests() if r.get('status')=='OPEN' and request_matches(r,f)]
+    return jsonify({'success':True,'requests':mine})
+
+@manufacturers_bp.route('/api/manufacturers/request/quote',methods=['POST'])
+def manufacturer_request_quote():
+    d=request.get_json() or {}; f=owner_factory(d.get('email'))
+    if not f or not d.get('price'): return jsonify({'success':False,'message':'Factory and price required'}),400
+    reqs=get_requests()
+    for r in reqs:
+        if r.get('id')==d.get('request_id') and r.get('status')=='OPEN':
+            r.setdefault('quotations',[])
+            r['quotations']=[q for q in r['quotations'] if q.get('factory_id')!=f.get('id')]
+            r['quotations'].append({'factory_id':f['id'],'factory_name':f.get('name'),
+              'slug':norm_factory(f).get('slug'),'phone':f.get('phone'),'price':d['price'],
+              'unit':d.get('unit',''),'delivery_time':d.get('delivery_time',''),
+              'message':d.get('message',''),'timestamp':int(time.time())})
+            save_requests(reqs); return jsonify({'success':True})
+    return jsonify({'success':False,'message':'Request not open'}),404
+
+@manufacturers_bp.route('/api/manufacturers/request/view',methods=['POST'])
+def manufacturer_request_view():
+    d=request.get_json() or {}
+    for r in get_requests():
+        if r.get('id')==(d.get('id') or '').upper() and (r.get('phone')==d.get('phone') or r.get('email')==(d.get('email') or '').lower()):
+            return jsonify({'success':True,'request':r})
+    return jsonify({'success':False,'message':'Request not found. Check ID and phone.'}),404
+
+@manufacturers_bp.route('/api/manufacturers/request/choose',methods=['POST'])
+def manufacturer_request_choose():
+    d=request.get_json() or {}; reqs=get_requests()
+    for r in reqs:
+        if r.get('id')==(d.get('id') or '').upper() and r.get('phone')==d.get('phone'):
+            r['chosen_factory_id']=d.get('factory_id'); r['status']='CHOSEN'
+            save_requests(reqs); return jsonify({'success':True})
+    return jsonify({'success':False,'message':'Request not found'}),404
+
+@manufacturers_bp.route('/api/manufacturers/requests/admin',methods=['POST'])
+def manufacturer_requests_admin():
+    d=request.get_json() or {}
+    if not admin_ok(d.get('password')): return jsonify({'success':False,'message':'Wrong admin password'}),401
+    if d.get('action') and d.get('id'):
+        reqs=get_requests()
+        for r in reqs:
+            if r.get('id')==d['id']:
+                if d['action']=='close': r['status']='CLOSED'
+                elif d['action']=='open': r['status']='OPEN'
+                elif d['action']=='delete': reqs.remove(r)
+                break
+        save_requests(reqs)
+    return jsonify({'success':True,'requests':get_requests()})
+
 # ===== PAGE ROUTE =====
 @manufacturers_bp.route('/manufacturers')
 @manufacturers_bp.route('/manufacturers/explore')
@@ -419,6 +501,7 @@ def manufacturer_enquiry_view():
 @manufacturers_bp.route('/manufacturers/dashboard')
 @manufacturers_bp.route('/manufacturer/dashboard')
 @manufacturers_bp.route('/manufacturers/enquiry')
+@manufacturers_bp.route('/manufacturers/request')
 @manufacturers_bp.route('/manufacturers/category/<slug>')
 @manufacturers_bp.route('/manufacturers/profile/<slug>')
 def manufacturers_page(slug=None):
@@ -457,7 +540,7 @@ async function home(){
  <p>Find factories, manufacturing companies and locally produced products.</p>
  <a class="btn" href="/manufacturers/explore">Explore Manufacturers</a>
  <a class="btn" href="/manufacturers/register">Register Your Factory</a>
- <a class="btn" href="/manufacturers/explore">Find a Manufacturer</a>
+ <a class="btn" href="/manufacturers/request">Request a Manufacturer</a>
  <p><b>Discover. Connect. Manufacture. Grow.</b></p></section>
  <main class="wrap"><div class="grid">
  ${[['Manufacturers',s.total],['Verified',s.verified],['Categories',s.categories],['Products',s.products],['Countries',s.countries]].map(x=>`<div class="card stat"><b>${x[1]}</b>${x[0]}</div>`).join('')}
@@ -568,7 +651,7 @@ async function profile(){
 }
 async function adminPage(){
  document.getElementById('app').innerHTML=`<main class="wrap"><h1>Manufacturers Admin</h1>
- <input type="password" id="pwd" placeholder="Admin password"><button class="btn" onclick="loadAdmin()">Open</button><div id="list"></div></main>`;
+ <input type="password" id="pwd" placeholder="Admin password"> <button class="btn" onclick="loadAdmin()">Open</button><div id="list"></div><h2>Manufacturing Requests</h2><div id="reqlist"></div></main>`;
 }
 async function loadAdmin(){
  let pwd=document.getElementById('pwd').value;
@@ -578,6 +661,19 @@ async function loadAdmin(){
  <p>${esc(f.status)} ${f.verified?'✅':''} ${f.featured?'⭐':''} • ${esc(f.district||f.location)} • ${esc(f.reference||'')}</p>
  ${['approve','reject','suspend','restore','feature','unverify','delete'].map(a=>`<button class="btn dark" onclick="act('${f.id}','${a}')">${a}</button>`).join('')}</div>`).join('');
 }
+ loadAdminRequests();
+}
+async function loadAdminRequests(){
+ let res=await (await fetch('/api/manufacturers/requests/admin',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:document.getElementById('pwd').value})})).json();
+ if(!res.success)return;
+ document.getElementById('reqlist').innerHTML=(res.requests||[]).map(r=>`<div class="card">
+ <h3>${esc(r.product)}</h3><p>${esc(r.id)} • ${esc(r.status)} • Qty ${esc(r.quantity)} • ${esc(r.location)}</p>
+ <p>${esc(r.name)} 📞 ${esc(r.phone)} • Quotes: ${(r.quotations||[]).length}</p>
+ ${['open','close','delete'].map(a=>`<button class="btn dark" onclick="reqAdmin('${r.id}','${a}')">${a}</button>`).join('')}</div>`).join('')||'<p>No requests</p>';
+}
+async function reqAdmin(id,action){
+ await fetch('/api/manufacturers/requests/admin',{method:'POST',headers:{'Content-Type':'application/json'},
+ body:JSON.stringify({password:document.getElementById('pwd').value,id:id,action:action})});loadAdminRequests();
 async function act(id,action){
  if(action=='delete'&&!confirm('Delete?'))return;
  await fetch('/api/manufacturers/admin/action',{method:'POST',headers:{'Content-Type':'application/json'},
@@ -600,6 +696,7 @@ async function loadDash(){
  document.getElementById('dash').innerHTML=`
  <section class="section"><h2>${esc(f.name)} ${f.verified?'✅':''}</h2>
  <p>Status: <b>${esc(f.status)}</b> • Products: ${(f.products||[]).length} • <a href="/manufacturers/profile/${f.slug}">View Profile</a></p></section>
+ <section class="section"><h2>🎯 Matching Manufacturing Requests</h2><div id="matching">Loading...</div></section>
  <section class="section"><h2>📥 Enquiries Inbox</h2><div id="inbox">Loading...</div></section>
  <section class="section"><h2>Edit Profile</h2><form id="editf">
  ${['name','description','phone','alt_phone','website','socials','country','district','city','address','products_made','capacity','employees'].map(k=>`<label>${k}</label><input name="${k}" value="${esc(f[k]||'')}">`).join('')}
@@ -620,6 +717,7 @@ async function loadDash(){
  <button class="btn dark" onclick="delProduct('${p.id}')">🗑️ Delete</button></div>`).join('')||'<p>No products yet</p>'}
  </div></section>`;
   loadInbox();
+  loadMatching();
   document.getElementById('editf').onsubmit=async e=>{e.preventDefault();
   let d=Object.fromEntries(new FormData(e.target).entries());d.id=MY.id;d.email=MYEMAIL;
   d.categories=[...document.querySelectorAll('.dcat:checked')].map(x=>x.value);
@@ -688,6 +786,64 @@ async function trackEnquiry(){
  ${e.quotation?`<h3>💰 Quotation: ${esc(e.quotation.price)} ${esc(e.quotation.unit)}</h3>
  <p>Delivery: ${esc(e.quotation.delivery_time)}<br>${esc(e.quotation.message)}</p>`:'<p>Waiting for quotation...</p>'}</section>`;
 }
+async function loadMatching(){
+ let res=await (await fetch('/api/manufacturers/requests/matching',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:MYEMAIL})})).json();
+ let list=res.requests||[];
+ document.getElementById('matching').innerHTML=list.map(r=>`<div class="card">
+ <h3>${esc(r.product)}</h3><p><b>${esc(r.id)}</b> • ${esc(r.category)} • Qty ${esc(r.quantity)}</p>
+ <p>${esc(r.description)}<br>Specs: ${esc(r.specs)}<br>📍 ${esc(r.location)} • Budget: ${esc(r.budget)} • Needed: ${esc(r.delivery_date)}</p>
+ ${(r.images||[]).map(i=>`<img class="photo" src="${i}">`).join('')}
+ <input id="rq-p-${r.id}" placeholder="Your price e.g. UGX 12,000">
+ <input id="rq-u-${r.id}" placeholder="Unit e.g. per bottle">
+ <input id="rq-d-${r.id}" placeholder="Delivery time">
+ <input id="rq-m-${r.id}" placeholder="Message">
+ <button class="btn" onclick="quoteRequest('${r.id}')">Submit Quotation</button></div>`).join('')||'<p>No matching requests yet</p>';
+}
+async function quoteRequest(id){
+ let r=await (await fetch('/api/manufacturers/request/quote',{method:'POST',headers:{'Content-Type':'application/json'},
+ body:JSON.stringify({email:MYEMAIL,request_id:id,price:document.getElementById('rq-p-'+id).value,
+ unit:document.getElementById('rq-u-'+id).value,delivery_time:document.getElementById('rq-d-'+id).value,
+ message:document.getElementById('rq-m-'+id).value})})).json();
+ alert(r.success?'✅ Quotation submitted':r.message);
+}
+async function requestPage(){
+ DATA=await (await fetch('/api/manufacturers/home')).json();
+ document.getElementById('app').innerHTML=`<main class="wrap"><h1>🎯 Request a Manufacturer</h1>
+ <section class="section"><form id="reqf">
+ <label>Product Required*</label><input name="product" required>
+ <label>Description</label><textarea name="description"></textarea>
+ <label>Quantity</label><input name="quantity"><label>Specifications</label><input name="specs">
+ <label>Category</label><select name="category"><option value="">Any</option>${DATA.categories.map(c=>`<option>${c}</option>`).join('')}</select>
+ <label>Preferred Location</label><input name="location"><label>Budget</label><input name="budget">
+ <label>Required Delivery Date</label><input name="delivery_date" type="date">
+ <label>Your Name*</label><input name="name" required><label>Phone*</label><input name="phone" required>
+ <label>Email</label><input name="email" type="email">
+ <label>Images</label><input type="file" id="reqimgs" accept="image/*" multiple>
+ <button class="btn" style="width:100%">POST REQUEST</button><p id="reqmsg"></p></form></section>
+ <section class="section"><h2>Track My Request & Quotations</h2>
+ <input id="rid" placeholder="Request ID e.g. MREQ-XXXX"><input id="rphone" placeholder="Your phone">
+ <button class="btn" onclick="trackRequest()">Track</button><div id="rresult"></div></section></main>`;
+ document.getElementById('reqf').onsubmit=async e=>{e.preventDefault();
+  let d=Object.fromEntries(new FormData(e.target).entries());d.images=[];
+  for(let x of [...document.getElementById('reqimgs').files].slice(0,4))d.images.push(await file64(x));
+  let r=await (await fetch('/api/manufacturers/request/create',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(d)})).json();
+  document.getElementById('reqmsg').innerHTML=r.success?`✅ Posted! Request ID: <b>${r.id}</b>`:'❌ '+r.message;};
+}
+async function trackRequest(){
+ let id=document.getElementById('rid').value.trim(),phone=document.getElementById('rphone').value.trim();
+ let r=await (await fetch('/api/manufacturers/request/view',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:id,phone:phone})})).json();
+ if(!r.success)return alert(r.message);let q=r.request;
+ document.getElementById('rresult').innerHTML=`<h3>${esc(q.product)} • ${esc(q.status)}</h3>`+
+ ((q.quotations||[]).map(x=>`<div class="card"><h3>${esc(x.factory_name)} ${q.chosen_factory_id==x.factory_id?'✅ CHOSEN':''}</h3>
+ <p><b>${esc(x.price)} ${esc(x.unit)}</b><br>Delivery: ${esc(x.delivery_time)}<br>${esc(x.message)}</p>
+ <a class="btn" href="/manufacturers/profile/${x.slug}">View Factory</a>
+ <a class="btn dark" href="https://wa.me/${(x.phone||'').replace(/[^0-9]/g,'')}">WhatsApp</a>
+ <button class="btn" onclick="chooseQuote('${q.id}','${phone}','${x.factory_id}')">Choose This</button></div>`).join('')||'<p>Waiting for manufacturer quotations...</p>');
+}
+async function chooseQuote(id,phone,factory_id){
+ await fetch('/api/manufacturers/request/choose',{method:'POST',headers:{'Content-Type':'application/json'},
+ body:JSON.stringify({id:id,phone:phone,factory_id:factory_id})});trackRequest();
+}
 if(path=='/manufacturers')home();
 else if(path.includes('/explore')||path.includes('/category/'))explore();
 else if(path.includes('/register'))registerPage();
@@ -695,4 +851,5 @@ else if(path.includes('/profile/'))profile();
 else if(path.includes('/admin'))adminPage();
 else if(path.includes('/dashboard'))dashboardPage();
 else if(path.includes('/enquiry'))enquiryPage();
+else if(path.includes('/request'))requestPage();
 </script></body></html>"""
