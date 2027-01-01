@@ -190,143 +190,257 @@ def delete_factory(fid):
     save_factories(new_fact)
     return jsonify({"success": True})
 
+# ===== PHASE 1: DIRECTORY =====
+import re, secrets
+CATEGORIES=['Food & Beverages','Textiles & Clothing','Furniture & Wood Products','Construction Materials','Plastics & Packaging','Electronics & Electrical Products','Agriculture & Agricultural Processing','Cosmetics & Beauty Products','Automotive & Vehicle Parts','Pharmaceuticals & Medical Products','Paper & Printing','Metal & Machinery','Chemicals & Cleaning Products','Leather Products','Industrial Equipment','Building & Hardware Products','Mining & Mineral Processing','Other Manufacturing']
+def slugify(s):
+    s=re.sub(r'[^a-z0-9]+','-',(s or '').lower()).strip('-')
+    return s or 'manufacturer'
+def norm_factory(f):
+    f=dict(f)
+    f.setdefault('slug',slugify(f.get('name','')))
+    f.setdefault('categories',[f.get('category','Other Manufacturing')])
+    f.setdefault('country','Uganda'); f.setdefault('district',f.get('location',''))
+    f.setdefault('description',''); f.setdefault('logo',''); f.setdefault('photos',[])
+    f.setdefault('capabilities',[]); f.setdefault('featured',False)
+    if f.get('status')=='VERIFIED': f['status']='approved'; f['verified']=True
+    f.setdefault('status','approved')
+    return f
+def public_factory(f):
+    f=norm_factory(f)
+    for k in ['documents','owner_email']: f.pop(k,None)
+    return f
+def admin_ok(pwd):
+    return pwd and secrets.compare_digest(str(pwd),os.environ.get('ADMIN_PASSWORD',''))
+
+@manufacturers_bp.route('/api/manufacturers/home')
+def manufacturers_home():
+    fs=[norm_factory(f) for f in get_factories()]
+    approved=[f for f in fs if f.get('status')=='approved']
+    return jsonify({'success':True,'categories':CATEGORIES,
+      'stats':{'total':len(approved),'verified':len([f for f in approved if f.get('verified')]),
+      'categories':len(CATEGORIES),'products':sum(len(f.get('products',[])) for f in approved),
+      'countries':len(set(f.get('country','Uganda') for f in approved))},
+      'featured':[public_factory(f) for f in approved if f.get('featured')][:8],
+      'recent':[public_factory(f) for f in sorted(approved,key=lambda x:x.get('timestamp',0),reverse=True)][:8]})
+
+@manufacturers_bp.route('/api/manufacturers/register',methods=['POST'])
+def register_manufacturer():
+    d=request.get_json() or {}
+    if not d.get('name') or not d.get('email') or not d.get('phone'):
+        return jsonify({'success':False,'message':'Company name, email and phone required'}),400
+    if not d.get('terms'):
+        return jsonify({'success':False,'message':'Accept terms and declaration'}),400
+    fs=get_factories()
+    if any((f.get('owner_email','').lower()==d['email'].lower() and slugify(f.get('name',''))==slugify(d['name'])) for f in fs):
+        return jsonify({'success':False,'message':'This factory already registered'}),400
+    ref='SANN-MFG-'+secrets.token_hex(3).upper()
+    slug=slugify(d['name']); base=slug; n=2
+    while any(norm_factory(f).get('slug')==slug for f in fs): slug=f'{base}-{n}'; n+=1
+    factory={'id':'FACT-'+secrets.token_hex(4).upper(),'reference':ref,'slug':slug,
+      'owner_email':d['email'].lower().strip(),'name':d['name'],'factory_name':d['name'],
+      'reg_number':d.get('reg_number',''),'year':d.get('year',''),'description':d.get('description',''),
+      'logo':d.get('logo',''),'email':d.get('business_email') or d['email'],'phone':d['phone'],
+      'alt_phone':d.get('alt_phone',''),'website':d.get('website',''),'socials':d.get('socials',''),
+      'country':d.get('country','Uganda'),'region':d.get('region',''),'district':d.get('district',''),
+      'city':d.get('city',''),'location':d.get('district') or d.get('city',''),'address':d.get('address',''),
+      'gps':d.get('gps',''),'photos':d.get('photos',[])[:6],
+      'category':(d.get('categories') or ['Other Manufacturing'])[0],'categories':d.get('categories') or [],
+      'products_made':d.get('products_made',''),'raw_materials':d.get('raw_materials',''),
+      'processes':d.get('processes',''),'capacity':d.get('capacity',''),'employees':d.get('employees',''),
+      'equipment':d.get('equipment',''),'technology':d.get('technology',''),'products':[],
+      'capabilities':d.get('capabilities',[]),'status':'pending','verified':False,'featured':False,
+      'created_at':datetime.now().isoformat(),'timestamp':int(time.time())}
+    fs.append(factory); save_factories(fs)
+    docs=load_db('manufacturer_documents.json',[])
+    docs.append({'factory_id':factory['id'],'reference':ref,'documents':d.get('documents',[])[:5],'time':time.time()})
+    save_db('manufacturer_documents.json',docs)
+    return jsonify({'success':True,'reference':ref,'message':'Registration submitted, awaiting verification'})
+
+@manufacturers_bp.route('/api/manufacturers/profile/<slug>')
+def manufacturer_profile_api(slug):
+    for f in get_factories():
+        f=norm_factory(f)
+        if f.get('slug')==slug and f.get('status')=='approved':
+            return jsonify({'success':True,'factory':public_factory(f)})
+    return jsonify({'success':False,'message':'Manufacturer not found'}),404
+
+@manufacturers_bp.route('/api/manufacturers/admin/list',methods=['POST'])
+def manufacturers_admin_list():
+    d=request.get_json() or {}
+    if not admin_ok(d.get('password')): return jsonify({'success':False,'message':'Wrong admin password'}),401
+    return jsonify({'success':True,'factories':[norm_factory(f) for f in get_factories()]})
+
+@manufacturers_bp.route('/api/manufacturers/admin/action',methods=['POST'])
+def manufacturers_admin_action():
+    d=request.get_json() or {}
+    if not admin_ok(d.get('password')): return jsonify({'success':False,'message':'Wrong admin password'}),401
+    fs=get_factories(); action=d.get('action')
+    for f in fs:
+        if f.get('id')==d.get('id'):
+            if action=='approve': f['status']='approved'; f['verified']=True
+            elif action=='reject': f['status']='rejected'; f['verified']=False
+            elif action=='suspend': f['status']='suspended'
+            elif action=='restore': f['status']='approved'
+            elif action=='feature': f['featured']=not f.get('featured',False)
+            elif action=='unverify': f['verified']=False
+            elif action=='delete': fs.remove(f)
+            break
+    save_factories(fs)
+    return jsonify({'success':True})
+
 # ===== PAGE ROUTE =====
 @manufacturers_bp.route('/manufacturers')
-def manufacturers_page():
+@manufacturers_bp.route('/manufacturers/explore')
+@manufacturers_bp.route('/manufacturers/register')
+@manufacturers_bp.route('/manufacturers/admin')
+@manufacturers_bp.route('/manufacturers/category/<slug>')
+@manufacturers_bp.route('/manufacturers/profile/<slug>')
+def manufacturers_page(slug=None):
     return render_template_string(MANUFACTURERS_HTML)
 
-MANUFACTURERS_HTML = """<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+MANUFACTURERS_HTML = r"""<!DOCTYPE html><html><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Manufacturers - Sannlas</title>
-<script src="https://cdn.tailwindcss.com"></script>
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-<style>.tab-active{border-bottom:3px solid #FFCC02;color:#FFCC02}.no-scrollbar::-webkit-scrollbar{display:none}</style>
-</head>
-<body class="bg-black text-white min-h-screen">
-<div class="sticky top-0 z-10 bg-black/80 backdrop-blur p-4 flex items-center gap-3 border-b border-white/10">
-  <a href="/" class="text-xl"><i class="fas fa-arrow-left"></i></a>
-  <h1 class="font-bold text-lg">🏭 Manufacturers</h1>
-  <span class="ml-auto text-xs bg-[#FFCC02] text-black px-2 py-1 rounded-full font-black">UGANDA</span>
-</div>
-<div class="flex bg-zinc-900 sticky top-[57px] z-10">
-  <button id="btn-buyer" onclick="switchTab('buyer')" class="flex-1 py-4 font-bold text-sm tab-active"><i class="fas fa-shopping-cart mr-2"></i>I NEED FACTORY</button>
-  <button id="btn-factory" onclick="switchTab('factory')" class="flex-1 py-4 font-bold text-sm text-zinc-400"><i class="fas fa-industry mr-2"></i>MY FACTORY</button>
-</div>
-<div id="buyer-view" class="p-4">
-  <div class="flex gap-2 mb-5 overflow-x-auto no-scrollbar pb-2">
-    <button onclick="selCat(this,'Shoes')" class="type-btn bg-white text-black px-4 py-2 rounded-full font-bold text-xs">Shoes</button>
-    <button onclick="selCat(this,'Bags')" class="type-btn bg-zinc-800 px-4 py-2 rounded-full font-bold text-xs">Bags</button>
-    <button onclick="selCat(this,'Clothes')" class="type-btn bg-zinc-800 px-4 py-2 rounded-full font-bold text-xs">Clothes</button>
-    <button onclick="selCat(this,'Furniture')" class="type-btn bg-zinc-800 px-4 py-2 rounded-full font-bold text-xs">Furniture</button>
-    <button onclick="selCat(this,'Custom')" class="type-btn bg-zinc-800 px-4 py-2 rounded-full font-bold text-xs">Custom</button>
-  </div>
-  <div class="bg-zinc-900 rounded-2xl p-4 space-y-3">
-    <div><label class="text-xs text-zinc-400">WHAT PRODUCT TO MANUFACTURE?</label><input id="need" class="w-full bg-black p-3 rounded-xl text-sm mt-1 outline-none" placeholder="e.g. 500x School Bags, Leather"></div>
-    <div class="grid grid-cols-2 gap-3">
-      <div><label class="text-xs text-zinc-400">QUANTITY</label><input id="qty" class="w-full bg-black p-3 rounded-xl text-sm mt-1" placeholder="e.g. 1000 pcs"></div>
-      <div><label class="text-xs text-zinc-400">BUDGET (UGX)</label><input id="budget" class="w-full bg-black p-3 rounded-xl text-sm mt-1" placeholder="e.g. 5M"></div>
-    </div>
-    <div><label class="text-xs text-zinc-400">DELIVERY DISTRICT</label><input id="district" class="w-full bg-black p-3 rounded-xl text-sm mt-1" placeholder="Kampala, Jinja..."></div>
-    <div><label class="text-xs text-zinc-400">PHONE</label><input id="phone" class="w-full bg-black p-3 rounded-xl text-sm mt-1 border border-[#FFCC02]" placeholder="0755..."></div>
-    <button onclick="findFactory()" class="w-full bg-[#FFCC02] text-black font-black py-4 rounded-xl mt-2">FIND MANUFACTURER NOW</button>
-  </div>
-  <div id="buyer-results" class="mt-5 space-y-3"></div>
-</div>
-<div id="factory-view" class="p-4 hidden">
-  <div class="bg-zinc-900 rounded-2xl p-4">
-    <h3 class="font-bold mb-4">Register Your Factory / Workshop</h3>
-    <input id="f-name" class="w-full bg-black p-3 rounded-xl text-sm mb-3" placeholder="Factory Name e.g. Sannlas Shoes Ltd">
-    <div class="grid grid-cols-2 gap-3 mb-3">
-      <select id="f-cat" class="bg-black p-3 rounded-xl text-sm"><option>Shoes</option><option>Bags</option><option>Clothes</option><option>Furniture</option><option>Metal Work</option><option>Custom</option></select>
-      <input id="f-loc" class="w-full bg-black p-3 rounded-xl text-sm" placeholder="Location e.g. Namanve">
-    </div>
-    <input id="f-cap" class="w-full bg-black p-3 rounded-xl text-sm mb-3" placeholder="Capacity / Day e.g. 200 bags per day">
-    <input id="f-min" class="w-full bg-black p-3 rounded-xl text-sm mb-3" placeholder="Min Order e.g. 50 pcs">
-    <input id="f-price" class="w-full bg-black p-3 rounded-xl text-sm mb-3" placeholder="Price per pc (UGX) e.g. 15000">
-    <input id="f-phone" class="w-full bg-black p-3 rounded-xl text-sm mb-3 border border-[#FFCC02]" placeholder="Factory Phone (WhatsApp)">
-    <button onclick="addFactory()" class="w-full bg-white text-black font-bold py-3 rounded-xl">ADD FACTORY +</button>
-  </div>
-  <div class="mt-5"><h3 class="font-bold text-sm mb-3">MY FACTORIES <span id="f-count" class="bg-zinc-800 px-2 py-1 rounded-full text-xs">0</span></h3><div id="factory-list" class="space-y-3"><p class="text-center text-zinc-500 text-sm py-10">No factory yet.</p></div></div>
-</div>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:Arial;background:#f4f4f4;color:#111}
+.top{background:#000;color:#FFCC02;padding:15px;display:flex;justify-content:space-between;position:sticky;top:0;z-index:9}
+.top a{color:#FFCC02;text-decoration:none;font-weight:900}.hero{background:#000;color:#fff;text-align:center;padding:42px 16px}
+.hero h1{color:#FFCC02;margin:0 0 10px}.btn{display:inline-block;background:#FFCC02;color:#000;padding:12px 16px;border-radius:22px;font-weight:900;text-decoration:none;border:none;margin:5px;cursor:pointer}
+.btn.dark{background:#111;color:#FFCC02}.wrap{max-width:1050px;margin:auto;padding:16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:13px}
+.card,.section{background:#fff;border-radius:16px;padding:18px;box-shadow:0 3px 14px rgba(0,0,0,.07);margin:12px 0}
+.card img,.logo{width:70px;height:70px;object-fit:cover;border-radius:14px;background:#eee}
+input,select,textarea{width:100%;padding:12px;border:1.5px solid #ddd;border-radius:11px;margin:6px 0 12px}
+label{font-weight:800;font-size:13px}.tag{background:#FFCC02;padding:3px 9px;border-radius:12px;font-size:11px;font-weight:900}
+.stat{text-align:center}.stat b{font-size:26px;display:block}.check{display:block;font-weight:400}
+.check input{width:auto}.photo{width:100%;height:180px;object-fit:cover;border-radius:14px}
+</style></head><body>
+<header class="top"><a href="/">◆ SANNLAS</a><span>🏭 MANUFACTURERS</span><a href="/">HOME</a></header>
+<div id="app"><p style="text-align:center;padding:40px">Loading...</p></div>
 <script>
-let myUser=JSON.parse(localStorage.getItem('sannlas_user')||localStorage.getItem('user')||'{}');
-let myEmail=(myUser.email||'').toLowerCase();
-let selectedCat='Shoes';
-function switchTab(t){
-  document.getElementById('buyer-view').classList.toggle('hidden',t!=='buyer');
-  document.getElementById('factory-view').classList.toggle('hidden',t!=='factory');
-  document.getElementById('btn-buyer').className=t==='buyer'?'flex-1 py-4 font-bold text-sm tab-active':'flex-1 py-4 font-bold text-sm text-zinc-400';
-  document.getElementById('btn-factory').className=t==='factory'?'flex-1 py-4 font-bold text-sm tab-active':'flex-1 py-4 font-bold text-sm text-zinc-400';
-  if(t==='factory') loadMyFactories();
+let DATA=null,path=location.pathname;
+function esc(s){return String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+function card(f){return `<div class="card">${f.logo?`<img src="${f.logo}">`:'<div class="logo" style="display:flex;align-items:center;justify-content:center;font-size:32px">🏭</div>'}
+<h3>${esc(f.name)} ${f.verified?'✅':''}</h3><p>📍 ${esc(f.district||f.location)}, ${esc(f.country||'Uganda')}</p>
+<p><span class="tag">${esc((f.categories||[f.category])[0]||'')}</span></p><p>${esc((f.description||'').slice(0,110))}</p>
+<a class="btn dark" href="/manufacturers/profile/${f.slug}">View Profile</a></div>`}
+async function home(){
+ DATA=await (await fetch('/api/manufacturers/home')).json();let s=DATA.stats;
+ document.getElementById('app').innerHTML=`
+ <section class="hero"><h1>DISCOVER MANUFACTURERS.<br>CONNECT WITH PRODUCERS.</h1>
+ <p>Find factories, manufacturing companies and locally produced products.</p>
+ <a class="btn" href="/manufacturers/explore">Explore Manufacturers</a>
+ <a class="btn" href="/manufacturers/register">Register Your Factory</a>
+ <a class="btn" href="/manufacturers/explore">Find a Manufacturer</a>
+ <p><b>Discover. Connect. Manufacture. Grow.</b></p></section>
+ <main class="wrap"><div class="grid">
+ ${[['Manufacturers',s.total],['Verified',s.verified],['Categories',s.categories],['Products',s.products],['Countries',s.countries]].map(x=>`<div class="card stat"><b>${x[1]}</b>${x[0]}</div>`).join('')}
+ </div><h2>⭐ Featured Manufacturers</h2><div class="grid">${DATA.featured.map(card).join('')||'<p>None yet</p>'}</div>
+ <h2>🏭 Manufacturing Categories</h2><div class="grid">${DATA.categories.map(c=>`<a class="card" style="text-decoration:none;color:#111" href="/manufacturers/explore?category=${encodeURIComponent(c)}"><h3>${c}</h3></a>`).join('')}</div>
+ <h2>🆕 Recently Registered</h2><div class="grid">${DATA.recent.map(card).join('')||'<p>None yet</p>'}</div>
+ <section class="section" style="background:#000;color:#fff;text-align:center"><h2 style="color:#FFCC02">DO YOU OWN OR OPERATE A FACTORY?</h2>
+ <p>Register and connect with customers and business partners.</p><a class="btn" href="/manufacturers/register">REGISTER YOUR FACTORY</a></section></main>`;
 }
-function selCat(el,cat){
-  selectedCat=cat;
-  document.querySelectorAll('.type-btn').forEach(b=>b.className='type-btn bg-zinc-800 px-4 py-2 rounded-full font-bold text-xs');
-  el.className='type-btn bg-white text-black px-4 py-2 rounded-full font-bold text-xs';
+async function explore(){
+ DATA=await (await fetch('/api/manufacturers/home')).json();
+ let r=await (await fetch('/api/manufacturers/search')).json();let all=r.factories||[];
+ let qcat=new URLSearchParams(location.search).get('category')||'';
+ document.getElementById('app').innerHTML=`<main class="wrap"><h1>Explore Manufacturers</h1>
+ <input id="q" placeholder="Search name, product, district..." oninput="draw()">
+ <select id="cat" onchange="draw()"><option value="">All Categories</option>${DATA.categories.map(c=>`<option ${c==qcat?'selected':''}>${c}</option>`).join('')}</select>
+ <select id="filter" onchange="draw()"><option value="">All</option><option value="verified">Verified</option>
+ <option value="bulk">Bulk Suppliers</option><option value="export">Exporters</option>
+ <option value="private-label">Private-Label</option><option value="custom">Custom Manufacturers</option></select>
+ <div id="list" class="grid"></div></main>`;
+ window.ALL=all;draw();
 }
-async function findFactory(){
-  let need=document.getElementById('need').value||'';
-  let qty=document.getElementById('qty').value||'';
-  let budget=document.getElementById('budget').value||'';
-  let district=document.getElementById('district').value||'';
-  let phone=document.getElementById('phone').value||'';
-  let results=document.getElementById('buyer-results');
-  if(!need){ alert('Enter what to manufacture'); return; }
-  if(!phone){ alert('Enter phone'); return; }
-  results.innerHTML='<p class="text-center text-zinc-500 text-sm">Searching factories...</p>';
-  try{
-    let r=await fetch(`/api/manufacturers/search?category=${encodeURIComponent(selectedCat)}&q=${encodeURIComponent(need)}&district=${encodeURIComponent(district)}`);
-    let data=await r.json();
-    let factories=data.factories||[];
-    if(factories.length==0){
-      results.innerHTML=`<div class="bg-zinc-900 rounded-2xl p-6 text-center"><p class="text-zinc-400 text-sm">No ${selectedCat} factories for ${need} yet</p><p class="text-xs text-zinc-600 mt-2">Your request saved, factories will contact you!</p></div>`;
-      await fetch('/api/manufacturers/request',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({need:need,qty:qty,budget:budget,district:district,phone:phone,email:myEmail,category:selectedCat})});
-      return;
-    }
-    results.innerHTML=factories.map(f=>`
-      <div class="bg-zinc-900 rounded-2xl p-4 flex justify-between items-center">
-        <div><p class="font-bold text-sm">🏭 ${f.name}</p><p class="text-xs text-zinc-400">${f.category} • ${f.location} • ${f.price} UGX/pc</p><p class="text-xs text-[#00FF88]">● ${f.status} • Min: ${f.min_order||'50 pcs'}</p></div>
-        <button onclick="window.open('https://wa.me/${(f.phone||'').replace(/[^0-9]/g,'')}?text=Hi ${f.name}, I need ${need} qty ${qty}, Budget ${budget} - from Sannlas','_blank')" class="bg-[#FFCC02] text-black px-4 py-2 rounded-full font-bold text-xs">CHAT</button>
-      </div>`).join('');
-  }catch(e){ results.innerHTML='Error: '+e.message; }
+function draw(){
+ let q=document.getElementById('q').value.toLowerCase(),cat=document.getElementById('cat').value,fil=document.getElementById('filter').value;
+ let list=ALL.filter(f=>(!q||JSON.stringify(f).toLowerCase().includes(q))&&(!cat||(f.categories||[]).includes(cat)||f.category==cat)
+ &&(!fil||(fil=='verified'?f.verified:(f.capabilities||[]).includes(fil))));
+ document.getElementById('list').innerHTML=list.map(card).join('')||'<p>No manufacturers found</p>';
 }
-async function addFactory(){
-  if(!myEmail){ alert('Login first!'); return; }
-  let payload={
-    email:myEmail,
-    name:document.getElementById('f-name').value,
-    category:document.getElementById('f-cat').value,
-    location:document.getElementById('f-loc').value,
-    capacity:document.getElementById('f-cap').value,
-    min_order:document.getElementById('f-min').value,
-    price:document.getElementById('f-price').value,
-    phone:document.getElementById('f-phone').value
-  };
-  if(!payload.name){ alert('Add factory name'); return; }
-  let r=await fetch('/api/manufacturers/add',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+function file64(file){return new Promise(res=>{if(!file)return res('');let r=new FileReader();r.onload=()=>res(r.result);r.readAsDataURL(file)})}
+async function registerPage(){
+ DATA=await (await fetch('/api/manufacturers/home')).json();
+ let caps=[['wholesale','Supply wholesalers'],['retail','Supply retailers'],['bulk','Accept bulk orders'],['on-order','Manufacture on order'],['export','Export internationally'],['distributors','Accept distributors'],['private-label','Private-label manufacturing'],['custom','Custom manufacturing'],['delivery','Provide delivery']];
+ document.getElementById('app').innerHTML=`<main class="wrap"><h1>Register Your Factory</h1><form id="reg">
+ <section class="section"><h2>1. Company Information</h2>
+ <label>Company/Factory Name*</label><input name="name" required>
+ <label>Registration Number</label><input name="reg_number"><label>Year Established</label><input name="year">
+ <label>Description</label><textarea name="description"></textarea><label>Logo</label><input type="file" id="logo" accept="image/*">
+ <label>Your Login Email*</label><input name="email" type="email" required><label>Business Email</label><input name="business_email">
+ <label>Phone*</label><input name="phone" required><label>Alternative Phone</label><input name="alt_phone">
+ <label>Website</label><input name="website"><label>Social Links</label><input name="socials"></section>
+ <section class="section"><h2>2. Factory Location</h2>
+ <label>Country</label><input name="country" value="Uganda"><label>Region</label><input name="region">
+ <label>District</label><input name="district"><label>City/Town</label><input name="city">
+ <label>Physical Address</label><input name="address"><label>GPS</label><input name="gps">
+ <label>Factory Photos</label><input type="file" id="photos" accept="image/*" multiple></section>
+ <section class="section"><h2>3. Manufacturing Information</h2><label>Categories*</label>
+ ${DATA.categories.map(c=>`<label class="check"><input type="checkbox" class="catbox" value="${c}"> ${c}</label>`).join('')}
+ <label>Products Manufactured</label><textarea name="products_made"></textarea>
+ <label>Raw Materials</label><input name="raw_materials"><label>Processes</label><input name="processes">
+ <label>Production Capacity</label><input name="capacity"><label>Employees</label><input name="employees">
+ <label>Equipment</label><input name="equipment"><label>Technology</label><input name="technology"></section>
+ <section class="section"><h2>4. Products</h2><p>Add products later in dashboard, Phase 2.</p></section>
+ <section class="section"><h2>5. Business Operations</h2>
+ ${caps.map(c=>`<label class="check"><input type="checkbox" class="capbox" value="${c[0]}"> ${c[1]}</label>`).join('')}</section>
+ <section class="section"><h2>6. Documents & Verification</h2>
+ <label>Certificates/Licences (private, PDF/image)</label><input type="file" id="docs" multiple>
+ <label class="check"><input type="checkbox" id="terms" required> I accept Terms, Privacy and declare information is accurate*</label>
+ <button class="btn" style="width:100%">SUBMIT REGISTRATION</button><p id="msg"></p></section></form></main>`;
+ document.getElementById('reg').onsubmit=async e=>{e.preventDefault();
+  let d=Object.fromEntries(new FormData(e.target).entries());
+  d.categories=[...document.querySelectorAll('.catbox:checked')].map(x=>x.value);
+  d.capabilities=[...document.querySelectorAll('.capbox:checked')].map(x=>x.value);
+  d.terms=document.getElementById('terms').checked;
+  d.logo=await file64(document.getElementById('logo').files[0]);
+  d.photos=[];for(let f of [...document.getElementById('photos').files].slice(0,6))d.photos.push(await file64(f));
+  d.documents=[];for(let f of [...document.getElementById('docs').files].slice(0,5))d.documents.push({name:f.name,data:await file64(f)});
+  let r=await fetch('/api/manufacturers/register',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(d)});
   let res=await r.json();
-  if(res.success){ alert('✅ Factory Added!'); document.getElementById('f-name').value=''; loadMyFactories(); }
-  else alert(res.message);
+  document.getElementById('msg').innerHTML=res.success?`<b>✅ SUBMITTED SUCCESSFULLY<br>Reference: ${res.reference}<br>Awaiting SANNLAS verification.</b>`:'❌ '+res.message;
+ };
 }
-async function loadMyFactories(){
-  if(!myEmail) return;
-  let r=await fetch('/api/manufacturers/my?email='+encodeURIComponent(myEmail));
-  let data=await r.json();
-  let factories=data.factories||[];
-  document.getElementById('f-count').innerText=factories.length;
-  if(factories.length==0){ document.getElementById('factory-list').innerHTML='<p class="text-center text-zinc-500 text-sm py-10">No factory yet.</p>'; return; }
-  document.getElementById('factory-list').innerHTML=factories.map(x=>`
-    <div class="bg-zinc-900 rounded-2xl p-4 flex justify-between items-center"><div><p class="font-bold text-sm">${x.name}</p><p class="text-xs text-zinc-400">${x.category} • ${x.location} • ${x.price} UGX/pc • ${x.capacity}</p></div><div class="flex gap-2"><span class="text-[#FFCC02] text-xs font-bold">VERIFIED ●</span><button onclick="delFactory('${x.id}')" class="text-red-500 text-xs">🗑️</button></div></div>`).join('');
+async function profile(){
+ let slug=path.split('/').pop();
+ let res=await (await fetch('/api/manufacturers/profile/'+slug)).json();
+ if(!res.success){document.getElementById('app').innerHTML='<main class="wrap"><h1>Not found</h1></main>';return}
+ let f=res.factory,wa=(f.phone||'').replace(/[^0-9]/g,'');
+ document.getElementById('app').innerHTML=`<main class="wrap"><section class="section">
+ ${f.logo?`<img class="logo" src="${f.logo}">`:'🏭'}<h1>${esc(f.name)} ${f.verified?'✅ Verified':''}</h1>
+ <p>📍 ${esc(f.district||f.location)}, ${esc(f.country)} ${f.year?'• Since '+esc(f.year):''}</p>
+ <p>${(f.categories||[]).map(c=>`<span class="tag">${esc(c)}</span>`).join(' ')}</p>
+ <a class="btn" href="https://wa.me/${wa}">💬 Contact Manufacturer</a>
+ <a class="btn dark" href="https://wa.me/${wa}?text=${encodeURIComponent('Hi '+f.name+', I need a quotation from Sannlas')}">Request Quotation</a>
+ ${f.website?`<a class="btn dark" href="${esc(f.website)}">Visit Website</a>`:''}</section>
+ <section class="section"><h2>About</h2><p>${esc(f.description)}</p><p><b>Products:</b> ${esc(f.products_made)}</p></section>
+ <section class="section"><h2>Production Capabilities</h2><p>Capacity: ${esc(f.capacity)}</p><p>${(f.capabilities||[]).join(', ')}</p></section>
+ <section class="section"><h2>Factory Gallery</h2><div class="grid">${(f.photos||[]).map(p=>`<img class="photo" src="${p}">`).join('')||'No photos'}</div></section>
+ <section class="section"><h2>Contact</h2><p>📞 ${esc(f.phone)}<br>📧 ${esc(f.email)}<br>📍 ${esc(f.address||f.district)}</p></section></main>`;
 }
-async function delFactory(id){
-  if(!confirm('Delete factory?')) return;
-  await fetch('/api/manufacturers/delete/'+id,{method:'POST'});
-  loadMyFactories();
+async function adminPage(){
+ document.getElementById('app').innerHTML=`<main class="wrap"><h1>Manufacturers Admin</h1>
+ <input type="password" id="pwd" placeholder="Admin password"><button class="btn" onclick="loadAdmin()">Open</button><div id="list"></div></main>`;
 }
-loadMyFactories();
-</script>
-</body>
-</html>"""
+async function loadAdmin(){
+ let pwd=document.getElementById('pwd').value;
+ let res=await (await fetch('/api/manufacturers/admin/list',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:pwd})})).json();
+ if(!res.success)return alert(res.message);
+ document.getElementById('list').innerHTML=res.factories.map(f=>`<div class="card"><h3>${esc(f.name)}</h3>
+ <p>${esc(f.status)} ${f.verified?'✅':''} ${f.featured?'⭐':''} • ${esc(f.district||f.location)} • ${esc(f.reference||'')}</p>
+ ${['approve','reject','suspend','restore','feature','unverify','delete'].map(a=>`<button class="btn dark" onclick="act('${f.id}','${a}')">${a}</button>`).join('')}</div>`).join('');
+}
+async function act(id,action){
+ if(action=='delete'&&!confirm('Delete?'))return;
+ await fetch('/api/manufacturers/admin/action',{method:'POST',headers:{'Content-Type':'application/json'},
+ body:JSON.stringify({password:document.getElementById('pwd').value,id:id,action:action})});loadAdmin();
+}
+if(path=='/manufacturers')home();
+else if(path.includes('/explore')||path.includes('/category/'))explore();
+else if(path.includes('/register'))registerPage();
+else if(path.includes('/profile/'))profile();
+else if(path.includes('/admin'))adminPage();
+</script></body></html>"""
