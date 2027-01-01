@@ -289,11 +289,74 @@ def manufacturers_admin_action():
     save_factories(fs)
     return jsonify({'success':True})
 
+# ===== PHASE 2: DASHBOARD & PRODUCTS =====
+def owner_factory(email,fid=None):
+    email=(email or '').lower().strip()
+    for f in get_factories():
+        if f.get('owner_email','').lower()==email and (not fid or f.get('id')==fid):
+            return f
+    return None
+
+@manufacturers_bp.route('/api/manufacturers/dashboard',methods=['POST'])
+def manufacturer_dashboard():
+    d=request.get_json() or {}
+    f=owner_factory(d.get('email'))
+    if not f: return jsonify({'success':False,'message':'No factory for this email. Register first.'}),404
+    return jsonify({'success':True,'factory':norm_factory(f),'categories':CATEGORIES})
+
+@manufacturers_bp.route('/api/manufacturers/update',methods=['POST'])
+def manufacturer_update():
+    d=request.get_json() or {}
+    fs=get_factories()
+    for f in fs:
+        if f.get('id')==d.get('id') and f.get('owner_email','').lower()==(d.get('email') or '').lower():
+            for k in ['name','description','phone','alt_phone','website','socials','country','region','district','city','address','gps','products_made','raw_materials','processes','capacity','employees','equipment','technology','year']:
+                if k in d: f[k]=d[k]
+            if d.get('logo'): f['logo']=d['logo']
+            if d.get('photos'): f['photos']=(f.get('photos',[])+d['photos'])[:12]
+            if d.get('categories'): f['categories']=d['categories']; f['category']=d['categories'][0]
+            if 'capabilities' in d: f['capabilities']=d['capabilities']
+            f['location']=f.get('district') or f.get('city','')
+            save_factories(fs)
+            return jsonify({'success':True,'factory':norm_factory(f)})
+    return jsonify({'success':False,'message':'Owner check failed'}),403
+
+@manufacturers_bp.route('/api/manufacturers/product/save',methods=['POST'])
+def manufacturer_product_save():
+    d=request.get_json() or {}
+    if not d.get('name'): return jsonify({'success':False,'message':'Product name required'}),400
+    fs=get_factories()
+    for f in fs:
+        if f.get('id')==d.get('factory_id') and f.get('owner_email','').lower()==(d.get('email') or '').lower():
+            products=f.get('products',[])
+            product={'id':d.get('id') or 'MPROD-'+secrets.token_hex(4).upper(),
+              'name':d['name'],'images':d.get('images',[])[:5],'description':d.get('description',''),
+              'category':d.get('category',''),'specs':d.get('specs',''),'sizes':d.get('sizes',''),
+              'variations':d.get('variations',''),'moq':d.get('moq',''),'wholesale':d.get('wholesale',''),
+              'retail':d.get('retail',''),'availability':d.get('availability','Available'),
+              'customisation':bool(d.get('customisation')),'timestamp':int(time.time())}
+            products=[p for p in products if p.get('id')!=product['id']]
+            products.insert(0,product); f['products']=products
+            save_factories(fs)
+            return jsonify({'success':True,'product':product})
+    return jsonify({'success':False,'message':'Owner check failed'}),403
+
+@manufacturers_bp.route('/api/manufacturers/product/delete',methods=['POST'])
+def manufacturer_product_delete():
+    d=request.get_json() or {}; fs=get_factories()
+    for f in fs:
+        if f.get('id')==d.get('factory_id') and f.get('owner_email','').lower()==(d.get('email') or '').lower():
+            f['products']=[p for p in f.get('products',[]) if p.get('id')!=d.get('id')]
+            save_factories(fs); return jsonify({'success':True})
+    return jsonify({'success':False,'message':'Owner check failed'}),403
+
 # ===== PAGE ROUTE =====
 @manufacturers_bp.route('/manufacturers')
 @manufacturers_bp.route('/manufacturers/explore')
 @manufacturers_bp.route('/manufacturers/register')
 @manufacturers_bp.route('/manufacturers/admin')
+@manufacturers_bp.route('/manufacturers/dashboard')
+@manufacturers_bp.route('/manufacturer/dashboard')
 @manufacturers_bp.route('/manufacturers/category/<slug>')
 @manufacturers_bp.route('/manufacturers/profile/<slug>')
 def manufacturers_page(slug=None):
@@ -418,6 +481,13 @@ async function profile(){
  ${f.website?`<a class="btn dark" href="${esc(f.website)}">Visit Website</a>`:''}</section>
  <section class="section"><h2>About</h2><p>${esc(f.description)}</p><p><b>Products:</b> ${esc(f.products_made)}</p></section>
  <section class="section"><h2>Production Capabilities</h2><p>Capacity: ${esc(f.capacity)}</p><p>${(f.capabilities||[]).join(', ')}</p></section>
+  <section class="section"><h2>Manufactured Products</h2><div class="grid">
+ ${(f.products||[]).map(p=>`<div class="card">${p.images&&p.images[0]?`<img class="photo" src="${p.images[0]}">`:''}
+ <h3>${esc(p.name)}</h3><p>${esc(p.description)}</p>
+ <p><b>MOQ:</b> ${esc(p.moq)}<br><b>Wholesale:</b> ${esc(p.wholesale)}<br><b>Retail:</b> ${esc(p.retail)}</p>
+ <p>${esc(p.sizes)} ${esc(p.variations)}<br>${esc(p.availability)} ${p.customisation?'• Customisation ✅':''}</p>
+ <a class="btn" href="https://wa.me/${wa}?text=${encodeURIComponent('Hi '+f.name+', I need '+p.name+' from Sannlas')}">Enquire</a></div>`).join('')||'<p>No products yet</p>'}
+ </div></section>
  <section class="section"><h2>Factory Gallery</h2><div class="grid">${(f.photos||[]).map(p=>`<img class="photo" src="${p}">`).join('')||'No photos'}</div></section>
  <section class="section"><h2>Contact</h2><p>📞 ${esc(f.phone)}<br>📧 ${esc(f.email)}<br>📍 ${esc(f.address||f.district)}</p></section></main>`;
 }
@@ -438,9 +508,72 @@ async function act(id,action){
  await fetch('/api/manufacturers/admin/action',{method:'POST',headers:{'Content-Type':'application/json'},
  body:JSON.stringify({password:document.getElementById('pwd').value,id:id,action:action})});loadAdmin();
 }
+let MY=null,MYEMAIL='';
+async function dashboardPage(){
+ let u={};try{u=JSON.parse(localStorage.getItem('sannlas_user')||localStorage.getItem('user')||'{}')}catch(e){}
+ document.getElementById('app').innerHTML=`<main class="wrap"><h1>🏭 Manufacturer Dashboard</h1>
+ <input id="demail" type="email" placeholder="Owner email used in registration" value="${esc(u.email||'')}">
+ <button class="btn" onclick="loadDash()">Open Dashboard</button><div id="dash"></div></main>`;
+ if(u.email)loadDash();
+}
+async function loadDash(){
+ MYEMAIL=document.getElementById('demail').value.trim().toLowerCase();
+ let res=await (await fetch('/api/manufacturers/dashboard',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:MYEMAIL})})).json();
+ if(!res.success)return alert(res.message);
+ MY=res.factory;let f=MY;
+ let caps=[['wholesale','Wholesale'],['retail','Retail'],['bulk','Bulk'],['on-order','On order'],['export','Export'],['distributors','Distributors'],['private-label','Private-label'],['custom','Custom'],['delivery','Delivery']];
+ document.getElementById('dash').innerHTML=`
+ <section class="section"><h2>${esc(f.name)} ${f.verified?'✅':''}</h2>
+ <p>Status: <b>${esc(f.status)}</b> • Products: ${(f.products||[]).length} • <a href="/manufacturers/profile/${f.slug}">View Profile</a></p></section>
+ <section class="section"><h2>Edit Profile</h2><form id="editf">
+ ${['name','description','phone','alt_phone','website','socials','country','district','city','address','products_made','capacity','employees'].map(k=>`<label>${k}</label><input name="${k}" value="${esc(f[k]||'')}">`).join('')}
+ <label>Categories</label>${res.categories.map(c=>`<label class="check"><input type="checkbox" class="dcat" value="${c}" ${(f.categories||[]).includes(c)?'checked':''}> ${c}</label>`).join('')}
+ <label>Capabilities</label>${caps.map(c=>`<label class="check"><input type="checkbox" class="dcap" value="${c[0]}" ${(f.capabilities||[]).includes(c[0])?'checked':''}> ${c[1]}</label>`).join('')}
+ <label>New Logo</label><input type="file" id="dlogo" accept="image/*">
+ <label>Add Gallery Photos</label><input type="file" id="dphotos" accept="image/*" multiple>
+ <button class="btn" style="width:100%">SAVE PROFILE</button></form></section>
+ <section class="section"><h2>Add / Edit Product</h2><form id="prodf"><input type="hidden" name="id">
+ ${['name','category','description','specs','sizes','variations','moq','wholesale','retail','availability'].map(k=>`<label>${k}</label><input name="${k}">`).join('')}
+ <label>Product Images</label><input type="file" id="pimgs" accept="image/*" multiple>
+ <label class="check"><input type="checkbox" id="pcustom"> Customisation available</label>
+ <button class="btn" style="width:100%">SAVE PRODUCT</button></form></section>
+ <section class="section"><h2>My Products</h2><div class="grid">
+ ${(f.products||[]).map(p=>`<div class="card">${p.images&&p.images[0]?`<img class="photo" src="${p.images[0]}">`:''}
+ <h3>${esc(p.name)}</h3><p>MOQ ${esc(p.moq)} • Wholesale ${esc(p.wholesale)}</p>
+ <button class="btn dark" onclick='editProduct(${JSON.stringify(p).replace(/'/g,"&#39;")})'>✏️ Edit</button>
+ <button class="btn dark" onclick="delProduct('${p.id}')">🗑️ Delete</button></div>`).join('')||'<p>No products yet</p>'}
+ </div></section>`;
+ document.getElementById('editf').onsubmit=async e=>{e.preventDefault();
+  let d=Object.fromEntries(new FormData(e.target).entries());d.id=MY.id;d.email=MYEMAIL;
+  d.categories=[...document.querySelectorAll('.dcat:checked')].map(x=>x.value);
+  d.capabilities=[...document.querySelectorAll('.dcap:checked')].map(x=>x.value);
+  d.logo=await file64(document.getElementById('dlogo').files[0]);
+  d.photos=[];for(let x of document.getElementById('dphotos').files)d.photos.push(await file64(x));
+  let r=await (await fetch('/api/manufacturers/update',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(d)})).json();
+  alert(r.success?'✅ Profile saved':r.message);loadDash();};
+ document.getElementById('prodf').onsubmit=async e=>{e.preventDefault();
+  let d=Object.fromEntries(new FormData(e.target).entries());d.factory_id=MY.id;d.email=MYEMAIL;
+  d.customisation=document.getElementById('pcustom').checked;d.images=[];
+  for(let x of [...document.getElementById('pimgs').files].slice(0,5))d.images.push(await file64(x));
+  if(!d.images.length&&d.id){let old=(MY.products||[]).find(p=>p.id==d.id);if(old)d.images=old.images||[]}
+  let r=await (await fetch('/api/manufacturers/product/save',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(d)})).json();
+  alert(r.success?'✅ Product saved':r.message);loadDash();};
+}
+function editProduct(p){
+ let form=document.getElementById('prodf');
+ Object.keys(p).forEach(k=>{if(form.elements[k])form.elements[k].value=p[k]||''});
+ document.getElementById('pcustom').checked=!!p.customisation;
+ form.scrollIntoView({behavior:'smooth'});
+}
+async function delProduct(id){
+ if(!confirm('Delete product?'))return;
+ await fetch('/api/manufacturers/product/delete',{method:'POST',headers:{'Content-Type':'application/json'},
+ body:JSON.stringify({email:MYEMAIL,factory_id:MY.id,id:id})});loadDash();
+}
 if(path=='/manufacturers')home();
 else if(path.includes('/explore')||path.includes('/category/'))explore();
 else if(path.includes('/register'))registerPage();
 else if(path.includes('/profile/'))profile();
 else if(path.includes('/admin'))adminPage();
+else if(path.includes('/dashboard'))dashboardPage();
 </script></body></html>"""
