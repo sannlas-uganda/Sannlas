@@ -262,6 +262,12 @@ def manufacturer_profile_api(slug):
     for f in get_factories():
         f=norm_factory(f)
         if f.get('slug')==slug and f.get('status')=='approved':
+            fs=get_factories()
+            for x in fs:
+                if x.get('id')==f.get('id'):
+                    x['profile_views']=x.get('profile_views',0)+1
+                    x['product_views']=x.get('product_views',0)+len(x.get('products',[]))
+            save_factories(fs)
             return jsonify({'success':True,'factory':public_factory(f)})
     return jsonify({'success':False,'message':'Manufacturer not found'}),404
 
@@ -329,6 +335,9 @@ def manufacturer_product_save():
     for f in fs:
         if f.get('id')==d.get('factory_id') and f.get('owner_email','').lower()==(d.get('email') or '').lower():
             products=f.get('products',[])
+            plan=factory_plan(f)
+            if not d.get('id') and len(products)>=plan['product_limit']:
+                return jsonify({'success':False,'message':f"Product limit reached ({plan['product_limit']}). Upgrade plan."}),403
             product={'id':d.get('id') or 'MPROD-'+secrets.token_hex(4).upper(),
               'name':d['name'],'images':d.get('images',[])[:5],'description':d.get('description',''),
               'category':d.get('category',''),'specs':d.get('specs',''),'sizes':d.get('sizes',''),
@@ -493,6 +502,79 @@ def manufacturer_requests_admin():
         save_requests(reqs)
     return jsonify({'success':True,'requests':get_requests()})
 
+# ===== PHASE 5: SUBSCRIPTIONS & ANALYTICS =====
+DEFAULT_PLANS=[
+ {'id':'free','name':'Free','price':0,'days':3650,'product_limit':3,'photo_limit':6,'featured':False,'analytics':False},
+ {'id':'business','name':'Business','price':50000,'days':30,'product_limit':20,'photo_limit':20,'featured':False,'analytics':True},
+ {'id':'enterprise','name':'Enterprise','price':150000,'days':30,'product_limit':999,'photo_limit':50,'featured':True,'analytics':True}]
+def get_plans(): return load_db('manufacturer_plans.json',DEFAULT_PLANS)
+def factory_plan(f):
+    plan_id=f.get('plan','free')
+    if f.get('plan_expiry') and f['plan_expiry']<int(time.time()): plan_id='free'
+    return next((p for p in get_plans() if p['id']==plan_id),DEFAULT_PLANS[0])
+
+@manufacturers_bp.route('/api/manufacturers/plans')
+def manufacturer_plans():
+    return jsonify({'success':True,'plans':get_plans()})
+
+@manufacturers_bp.route('/api/manufacturers/plans/admin',methods=['POST'])
+def manufacturer_plans_admin():
+    d=request.get_json() or {}
+    if not admin_ok(d.get('password')): return jsonify({'success':False,'message':'Wrong admin password'}),401
+    if d.get('plans'): save_db('manufacturer_plans.json',d['plans'])
+    return jsonify({'success':True,'plans':get_plans()})
+
+@manufacturers_bp.route('/api/manufacturers/subscription/upgrade',methods=['POST'])
+def manufacturer_subscription_upgrade():
+    d=request.get_json() or {}; fs=get_factories()
+    plan=next((p for p in get_plans() if p['id']==d.get('plan')),None)
+    if not plan: return jsonify({'success':False,'message':'Invalid plan'}),400
+    for f in fs:
+        if f.get('owner_email','').lower()==(d.get('email') or '').lower():
+            payment={'id':'PAY-'+secrets.token_hex(4).upper(),'plan':plan['id'],'amount':plan['price'],
+              'method':d.get('method','Mobile Money'),'reference':d.get('reference',''),
+              'status':'pending','timestamp':int(time.time())}
+            f.setdefault('payments',[]).insert(0,payment)
+            save_factories(fs)
+            return jsonify({'success':True,'payment':payment,'message':'Payment submitted, awaiting admin approval'})
+    return jsonify({'success':False,'message':'No factory for this email'}),404
+
+@manufacturers_bp.route('/api/manufacturers/subscription/admin',methods=['POST'])
+def manufacturer_subscription_admin():
+    d=request.get_json() or {}
+    if not admin_ok(d.get('password')): return jsonify({'success':False,'message':'Wrong admin password'}),401
+    fs=get_factories()
+    for f in fs:
+        if f.get('id')==d.get('factory_id'):
+            for p in f.get('payments',[]):
+                if p.get('id')==d.get('payment_id'):
+                    if d.get('action')=='approve':
+                        plan=next((x for x in get_plans() if x['id']==p['plan']),DEFAULT_PLANS[0])
+                        p['status']='approved'; f['plan']=plan['id']
+                        f['plan_expiry']=int(time.time())+plan['days']*86400
+                        if plan.get('featured'): f['featured']=True
+                    elif d.get('action')=='reject': p['status']='rejected'
+            save_factories(fs); return jsonify({'success':True})
+    return jsonify({'success':False,'message':'Factory not found'}),404
+
+@manufacturers_bp.route('/api/manufacturers/analytics',methods=['POST'])
+def manufacturer_analytics():
+    d=request.get_json() or {}; f=owner_factory(d.get('email'))
+    if not f: return jsonify({'success':False,'message':'No factory for this email'}),404
+    email=f.get('owner_email','').lower()
+    enqs=[e for e in get_enquiries() if e.get('owner_email','').lower()==email]
+    quotes=len([e for e in enqs if e.get('quotation')])
+    req_quotes=sum(1 for r in get_requests() for q in r.get('quotations',[]) if q.get('factory_id')==f.get('id'))
+    chosen=len([r for r in get_requests() if r.get('chosen_factory_id')==f.get('id')])
+    views=f.get('profile_views',0)
+    return jsonify({'success':True,'plan':factory_plan(f),'plan_expiry':f.get('plan_expiry',0),
+      'payments':f.get('payments',[]),
+      'analytics':{'profile_views':views,'product_views':f.get('product_views',0),
+      'products':len(f.get('products',[])),'enquiries':len(enqs),'quotations_sent':quotes,
+      'request_quotations':req_quotes,'chosen':chosen,
+      'conversion':round((quotes/len(enqs)*100) if enqs else 0,1),
+      'view_to_enquiry':round((len(enqs)/views*100) if views else 0,1)}})
+
 # ===== PAGE ROUTE =====
 @manufacturers_bp.route('/manufacturers')
 @manufacturers_bp.route('/manufacturers/explore')
@@ -651,7 +733,7 @@ async function profile(){
 }
 async function adminPage(){
  document.getElementById('app').innerHTML=`<main class="wrap"><h1>Manufacturers Admin</h1>
- <input type="password" id="pwd" placeholder="Admin password"> <button class="btn" onclick="loadAdmin()">Open</button><div id="list"></div><h2>Manufacturing Requests</h2><div id="reqlist"></div></main>`;
+ <input type="password" id="pwd" placeholder="Admin password"> <button class="btn" onclick="loadAdmin()">Open</button><div id="list"></div><h2>Manufacturing Requests</h2><div id="reqlist"></div><h2>Subscription Plans & Payments</h2><div id="planlist"></div><div id="paylist"></div></main>`;
 }
 async function loadAdmin(){
  let pwd=document.getElementById('pwd').value;
@@ -661,6 +743,7 @@ async function loadAdmin(){
  <p>${esc(f.status)} ${f.verified?'✅':''} ${f.featured?'⭐':''} • ${esc(f.district||f.location)} • ${esc(f.reference||'')}</p>
  ${['approve','reject','suspend','restore','feature','unverify','delete'].map(a=>`<button class="btn dark" onclick="act('${f.id}','${a}')">${a}</button>`).join('')}</div>`).join('');
  loadAdminRequests();
+ loadPlansAdmin(res.factories);
 }
 async function loadAdminRequests(){
  let res=await (await fetch('/api/manufacturers/requests/admin',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:document.getElementById('pwd').value})})).json();
@@ -696,6 +779,7 @@ async function loadDash(){
  document.getElementById('dash').innerHTML=`
  <section class="section"><h2>${esc(f.name)} ${f.verified?'✅':''}</h2>
  <p>Status: <b>${esc(f.status)}</b> • Products: ${(f.products||[]).length} • <a href="/manufacturers/profile/${f.slug}">View Profile</a></p></section>
+ <section class="section"><h2>💎 Subscription & Analytics</h2><div id="subbox">Loading...</div></section>
  <section class="section"><h2>🎯 Matching Manufacturing Requests</h2><div id="matching">Loading...</div></section>
  <section class="section"><h2>📥 Enquiries Inbox</h2><div id="inbox">Loading...</div></section>
  <section class="section"><h2>Edit Profile</h2><form id="editf">
@@ -718,6 +802,7 @@ async function loadDash(){
  </div></section>`;
   loadInbox();
   loadMatching();
+  loadSubscription();
   document.getElementById('editf').onsubmit=async e=>{e.preventDefault();
   let d=Object.fromEntries(new FormData(e.target).entries());d.id=MY.id;d.email=MYEMAIL;
   d.categories=[...document.querySelectorAll('.dcat:checked')].map(x=>x.value);
@@ -843,6 +928,56 @@ async function trackRequest(){
 async function chooseQuote(id,phone,factory_id){
  await fetch('/api/manufacturers/request/choose',{method:'POST',headers:{'Content-Type':'application/json'},
  body:JSON.stringify({id:id,phone:phone,factory_id:factory_id})});trackRequest();
+}
+async function loadSubscription(){
+ let r=await (await fetch('/api/manufacturers/analytics',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:MYEMAIL})})).json();
+ let plans=(await (await fetch('/api/manufacturers/plans')).json()).plans;let a=r.analytics;
+ document.getElementById('subbox').innerHTML=`
+ <p>Current: <b>${esc(r.plan.name)}</b> ${r.plan_expiry?'• Expires '+new Date(r.plan_expiry*1000).toLocaleDateString():''}
+ • Product limit ${r.plan.product_limit}</p>
+ <div class="grid">${[['Profile Views',a.profile_views],['Product Views',a.product_views],['Products',a.products],
+ ['Enquiries',a.enquiries],['Quotations Sent',a.quotations_sent],['Request Quotes',a.request_quotations],
+ ['Chosen',a.chosen],['Conversion %',a.conversion],['View→Enquiry %',a.view_to_enquiry]]
+ .map(x=>`<div class="card stat"><b>${x[1]}</b>${x[0]}</div>`).join('')}</div>
+ <h3>Upgrade</h3><div class="grid">${plans.map(p=>`<div class="card"><h3>${esc(p.name)}</h3>
+ <p><b>UGX ${Number(p.price).toLocaleString()}</b> / ${p.days} days<br>${p.product_limit} products<br>${p.photo_limit} photos<br>
+ Analytics ${p.analytics?'✅':'❌'} Featured ${p.featured?'✅':'❌'}</p>
+ <button class="btn" onclick="upgradePlan('${p.id}')">Choose ${esc(p.name)}</button></div>`).join('')}</div>
+ <input id="paymethod" placeholder="Payment method e.g. MTN MoMo">
+ <input id="payref" placeholder="Payment reference / transaction ID">
+ <h3>Payment History</h3>${(r.payments||[]).map(p=>`<p>${esc(p.id)} • ${esc(p.plan)} • UGX ${Number(p.amount).toLocaleString()} • <b>${esc(p.status)}</b> • ${esc(p.reference)}</p>`).join('')||'<p>No payments</p>'}`;
+}
+async function upgradePlan(plan){
+ let r=await (await fetch('/api/manufacturers/subscription/upgrade',{method:'POST',headers:{'Content-Type':'application/json'},
+ body:JSON.stringify({email:MYEMAIL,plan:plan,method:document.getElementById('paymethod').value,
+ reference:document.getElementById('payref').value})})).json();
+ alert(r.success?'✅ '+r.message:r.message);loadSubscription();
+}
+async function loadPlansAdmin(factories){
+ let plans=(await (await fetch('/api/manufacturers/plans')).json()).plans;
+ document.getElementById('planlist').innerHTML=plans.map((p,i)=>`<div class="card"><h3>${esc(p.name)}</h3>
+ <label>Price UGX</label><input id="plan-price-${i}" type="number" value="${p.price}">
+ <label>Days</label><input id="plan-days-${i}" type="number" value="${p.days}">
+ <label>Product Limit</label><input id="plan-limit-${i}" type="number" value="${p.product_limit}">
+ </div>`).join('')+`<button class="btn" onclick='savePlans(${JSON.stringify(plans)})'>Save Plans</button>`;
+ let pays=[];
+ (factories||[]).forEach(f=>(f.payments||[]).forEach(p=>pays.push({f:f,p:p})));
+ document.getElementById('paylist').innerHTML='<h3>Payments</h3>'+(pays.map(x=>`<div class="card">
+ <p><b>${esc(x.f.name)}</b> • ${esc(x.p.plan)} • UGX ${Number(x.p.amount).toLocaleString()} • ${esc(x.p.status)}<br>
+ ${esc(x.p.method)} Ref: ${esc(x.p.reference)}</p>
+ <button class="btn" onclick="payAdmin('${x.f.id}','${x.p.id}','approve')">Approve</button>
+ <button class="btn dark" onclick="payAdmin('${x.f.id}','${x.p.id}','reject')">Reject</button></div>`).join('')||'<p>No payments</p>');
+}
+async function savePlans(plans){
+ plans.forEach((p,i)=>{p.price=+document.getElementById('plan-price-'+i).value;
+ p.days=+document.getElementById('plan-days-'+i).value;p.product_limit=+document.getElementById('plan-limit-'+i).value});
+ await fetch('/api/manufacturers/plans/admin',{method:'POST',headers:{'Content-Type':'application/json'},
+ body:JSON.stringify({password:document.getElementById('pwd').value,plans:plans})});alert('✅ Plans saved');
+}
+async function payAdmin(factory_id,payment_id,action){
+ await fetch('/api/manufacturers/subscription/admin',{method:'POST',headers:{'Content-Type':'application/json'},
+ body:JSON.stringify({password:document.getElementById('pwd').value,factory_id:factory_id,payment_id:payment_id,action:action})});
+ loadAdmin();
 }
 if(path=='/manufacturers')home();
 else if(path.includes('/explore')||path.includes('/category/'))explore();
