@@ -208,7 +208,7 @@ def norm_factory(f):
     return f
 def public_factory(f):
     f=norm_factory(f)
-    for k in ['documents','owner_email']: f.pop(k,None)
+    for k in ['documents','owner_email','payments','plan_expiry']: f.pop(k,None)
     return f
 def admin_ok(pwd):
     return pwd and secrets.compare_digest(str(pwd),os.environ.get('ADMIN_PASSWORD',''))
@@ -231,6 +231,8 @@ def register_manufacturer():
         return jsonify({'success':False,'message':'Company name, email and phone required'}),400
     if not d.get('terms'):
         return jsonify({'success':False,'message':'Accept terms and declaration'}),400
+    if not valid_uploads(d.get('photos')) or not valid_uploads(d.get('documents'),5):
+        return jsonify({'success':False,'message':'Upload too large or invalid'}),400
     fs=get_factories()
     if any((f.get('owner_email','').lower()==d['email'].lower() and slugify(f.get('name',''))==slugify(d['name'])) for f in fs):
         return jsonify({'success':False,'message':'This factory already registered'}),400
@@ -316,7 +318,7 @@ def manufacturer_update():
     fs=get_factories()
     for f in fs:
         if f.get('id')==d.get('id') and f.get('owner_email','').lower()==(d.get('email') or '').lower():
-            for k in ['name','description','phone','alt_phone','website','socials','country','region','district','city','address','gps','products_made','raw_materials','processes','capacity','employees','equipment','technology','year']:
+            for k in ['name','description','phone','alt_phone','website','socials','country','region','district','city','address','gps','products_made','raw_materials','processes','capacity','employees','equipment','technology','year','marketplace_url','reels_url','transport_url']:
                 if k in d: f[k]=d[k]
             if d.get('logo'): f['logo']=d['logo']
             if d.get('photos'): f['photos']=(f.get('photos',[])+d['photos'])[:12]
@@ -575,9 +577,63 @@ def manufacturer_analytics():
       'conversion':round((quotes/len(enqs)*100) if enqs else 0,1),
       'view_to_enquiry':round((len(enqs)/views*100) if views else 0,1)}})
 
+# ===== PHASE 6+7: ECOSYSTEM, ADMIN, SECURITY =====
+def get_log(): return load_db('manufacturer_activity.json',[])
+def log_activity(action,detail=''):
+    try:
+        logs=get_log(); logs.insert(0,{'action':action,'detail':str(detail)[:200],'time':int(time.time())})
+        save_db('manufacturer_activity.json',logs[:300])
+    except: pass
+def valid_uploads(items,max_mb=3):
+    for x in items or []:
+        data=x.get('data','') if isinstance(x,dict) else x
+        if data and (len(data)>max_mb*1400000 or not str(data).startswith('data:')): return False
+    return True
+
+@manufacturers_bp.route('/api/manufacturers/ai',methods=['POST'])
+def manufacturers_ai():
+    d=request.get_json() or {}; q=(d.get('question') or '').lower()
+    words=[w for w in re.split(r'\W+',q) if len(w)>2]
+    matches=[]
+    for f in get_factories():
+        f=norm_factory(f)
+        if f.get('status')!='approved': continue
+        text=json.dumps(public_factory(f)).lower()
+        score=sum(1 for w in words if w in text)
+        if score: matches.append((score,public_factory(f)))
+    matches=[m[1] for m in sorted(matches,key=lambda x:-x[0])[:5]]
+    if not matches:
+        return jsonify({'success':True,'answer':'No approved manufacturer found for that yet. Post a Request a Manufacturer and factories will quote you.','matches':[]})
+    lines=[f"• {m['name']} ({m.get('district','')}) - {', '.join(m.get('categories',[]))} - Products: {m.get('products_made','')} - {m.get('phone','')} - /manufacturers/profile/{m.get('slug')}" for m in matches]
+    return jsonify({'success':True,'answer':'Approved manufacturers matching:\n'+'\n'.join(lines),'matches':matches})
+
+@manufacturers_bp.route('/api/manufacturers/admin/reports',methods=['POST'])
+def manufacturers_admin_reports():
+    d=request.get_json() or {}
+    if not admin_ok(d.get('password')): return jsonify({'success':False,'message':'Wrong admin password'}),401
+    if d.get('action')=='delete_enquiry':
+        save_enquiries([e for e in get_enquiries() if e.get('id')!=d.get('id')]); log_activity('delete_enquiry',d.get('id'))
+    if d.get('action')=='delete_product':
+        fs=get_factories()
+        for f in fs: f['products']=[p for p in f.get('products',[]) if p.get('id')!=d.get('id')]
+        save_factories(fs); log_activity('delete_product',d.get('id'))
+    fs=[norm_factory(f) for f in get_factories()]
+    cats={}
+    for f in fs:
+        for c in f.get('categories',[]): cats[c]=cats.get(c,0)+1
+    products=[{'factory':f['name'],'id':p.get('id'),'name':p.get('name')} for f in fs for p in f.get('products',[])]
+    return jsonify({'success':True,'reports':{
+      'factories':len(fs),'approved':len([f for f in fs if f['status']=='approved']),
+      'pending':len([f for f in fs if f['status']=='pending']),'products':len(products),
+      'enquiries':len(get_enquiries()),'requests':len(get_requests()),
+      'payments':sum(len(f.get('payments',[])) for f in fs),
+      'revenue':sum(p.get('amount',0) for f in fs for p in f.get('payments',[]) if p.get('status')=='approved')},
+      'categories':cats,'products_list':products,'enquiries':get_enquiries()[:50],'activity':get_log()[:50]})
+
 # ===== PAGE ROUTE =====
 @manufacturers_bp.route('/manufacturers')
 @manufacturers_bp.route('/manufacturers/explore')
+@manufacturers_bp.route('/manufacturers/ai')
 @manufacturers_bp.route('/manufacturers/register')
 @manufacturers_bp.route('/manufacturers/admin')
 @manufacturers_bp.route('/manufacturers/dashboard')
