@@ -350,6 +350,67 @@ def manufacturer_product_delete():
             save_factories(fs); return jsonify({'success':True})
     return jsonify({'success':False,'message':'Owner check failed'}),403
 
+# ===== PHASE 3: ENQUIRIES & QUOTATIONS =====
+def get_enquiries(): return load_db('manufacturer_enquiries.json',[])
+def save_enquiries(d): save_db('manufacturer_enquiries.json',d)
+
+@manufacturers_bp.route('/api/manufacturers/enquiry',methods=['POST'])
+def manufacturer_enquiry():
+    d=request.get_json() or {}
+    if not d.get('factory_id') or not d.get('name') or not d.get('phone') or not d.get('product'):
+        return jsonify({'success':False,'message':'Name, phone and product required'}),400
+    factory=next((norm_factory(f) for f in get_factories() if f.get('id')==d['factory_id'] and norm_factory(f).get('status')=='approved'),None)
+    if not factory: return jsonify({'success':False,'message':'Manufacturer not found'}),404
+    enq={'id':'ENQ-'+secrets.token_hex(4).upper(),'factory_id':factory['id'],'factory_name':factory['name'],
+      'owner_email':factory.get('owner_email',''),'type':d.get('type','Quotation'),
+      'name':d['name'],'company':d.get('company',''),'email':(d.get('email') or '').lower(),
+      'phone':d['phone'],'product':d['product'],'quantity':d.get('quantity',''),
+      'message':d.get('message',''),'attachment':d.get('attachment',''),
+      'status':'New','quotation':None,'created_at':datetime.now().isoformat(),'timestamp':int(time.time())}
+    enqs=get_enquiries(); enqs.insert(0,enq); save_enquiries(enqs)
+    return jsonify({'success':True,'id':enq['id'],'message':'Enquiry sent to manufacturer'})
+
+@manufacturers_bp.route('/api/manufacturers/enquiries/my',methods=['POST'])
+def manufacturer_enquiries_my():
+    d=request.get_json() or {}; email=(d.get('email') or '').lower()
+    mine=[e for e in get_enquiries() if e.get('owner_email','').lower()==email]
+    return jsonify({'success':True,'enquiries':mine,
+      'pending':len([e for e in mine if e.get('status') in ('New','Viewed')])})
+
+@manufacturers_bp.route('/api/manufacturers/enquiry/status',methods=['POST'])
+def manufacturer_enquiry_status():
+    d=request.get_json() or {}; email=(d.get('email') or '').lower()
+    if d.get('status') not in ('New','Viewed','Responded','Quotation Sent','Negotiation','Completed','Closed'):
+        return jsonify({'success':False,'message':'Invalid status'}),400
+    enqs=get_enquiries()
+    for e in enqs:
+        if e.get('id')==d.get('id') and e.get('owner_email','').lower()==email:
+            e['status']=d['status']; save_enquiries(enqs); return jsonify({'success':True})
+    return jsonify({'success':False,'message':'Owner check failed'}),403
+
+@manufacturers_bp.route('/api/manufacturers/quotation/send',methods=['POST'])
+def manufacturer_quotation_send():
+    d=request.get_json() or {}; email=(d.get('email') or '').lower()
+    if not d.get('price'): return jsonify({'success':False,'message':'Quotation price required'}),400
+    enqs=get_enquiries()
+    for e in enqs:
+        if e.get('id')==d.get('id') and e.get('owner_email','').lower()==email:
+            e['quotation']={'price':d['price'],'unit':d.get('unit',''),'moq':d.get('moq',''),
+              'delivery_time':d.get('delivery_time',''),'terms':d.get('terms',''),
+              'message':d.get('message',''),'sent_at':datetime.now().isoformat()}
+            e['status']='Quotation Sent'; save_enquiries(enqs)
+            return jsonify({'success':True,'enquiry':e})
+    return jsonify({'success':False,'message':'Owner check failed'}),403
+
+@manufacturers_bp.route('/api/manufacturers/enquiry/view',methods=['POST'])
+def manufacturer_enquiry_view():
+    d=request.get_json() or {}
+    for e in get_enquiries():
+        if e.get('id')==(d.get('id') or '').upper() and (e.get('phone')==d.get('phone') or e.get('email')==(d.get('email') or '').lower()):
+            safe=dict(e); safe.pop('owner_email',None)
+            return jsonify({'success':True,'enquiry':safe})
+    return jsonify({'success':False,'message':'Enquiry not found. Check ID and phone.'}),404
+
 # ===== PAGE ROUTE =====
 @manufacturers_bp.route('/manufacturers')
 @manufacturers_bp.route('/manufacturers/explore')
@@ -357,6 +418,7 @@ def manufacturer_product_delete():
 @manufacturers_bp.route('/manufacturers/admin')
 @manufacturers_bp.route('/manufacturers/dashboard')
 @manufacturers_bp.route('/manufacturer/dashboard')
+@manufacturers_bp.route('/manufacturers/enquiry')
 @manufacturers_bp.route('/manufacturers/category/<slug>')
 @manufacturers_bp.route('/manufacturers/profile/<slug>')
 def manufacturers_page(slug=None):
@@ -479,6 +541,14 @@ async function profile(){
  <a class="btn" href="https://wa.me/${wa}">💬 Contact Manufacturer</a>
  <a class="btn dark" href="https://wa.me/${wa}?text=${encodeURIComponent('Hi '+f.name+', I need a quotation from Sannlas')}">Request Quotation</a>
  ${f.website?`<a class="btn dark" href="${esc(f.website)}">Visit Website</a>`:''}</section>
+ <section class="section"><h2>📩 Send Enquiry</h2><form id="enqf">
+ <label>Type</label><select name="type"><option>Quotation</option><option>Contact</option><option>Bulk Supply</option></select>
+ <label>Your Name*</label><input name="name" required><label>Company</label><input name="company">
+ <label>Email</label><input name="email" type="email"><label>Phone*</label><input name="phone" required>
+ <label>Product Required*</label><input name="product" required><label>Quantity</label><input name="quantity">
+ <label>Message</label><textarea name="message"></textarea>
+ <label>Attachment</label><input type="file" id="enqfile">
+ <button class="btn" style="width:100%">SEND ENQUIRY</button><p id="enqmsg"></p></form></section>
  <section class="section"><h2>About</h2><p>${esc(f.description)}</p><p><b>Products:</b> ${esc(f.products_made)}</p></section>
  <section class="section"><h2>Production Capabilities</h2><p>Capacity: ${esc(f.capacity)}</p><p>${(f.capabilities||[]).join(', ')}</p></section>
   <section class="section"><h2>Manufactured Products</h2><div class="grid">
@@ -490,6 +560,11 @@ async function profile(){
  </div></section>
  <section class="section"><h2>Factory Gallery</h2><div class="grid">${(f.photos||[]).map(p=>`<img class="photo" src="${p}">`).join('')||'No photos'}</div></section>
  <section class="section"><h2>Contact</h2><p>📞 ${esc(f.phone)}<br>📧 ${esc(f.email)}<br>📍 ${esc(f.address||f.district)}</p></section></main>`;
+  document.getElementById('enqf').onsubmit=async e=>{e.preventDefault();
+  let d=Object.fromEntries(new FormData(e.target).entries());d.factory_id=f.id;
+  d.attachment=await file64(document.getElementById('enqfile').files[0]);
+  let r=await (await fetch('/api/manufacturers/enquiry',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(d)})).json();
+  document.getElementById('enqmsg').innerHTML=r.success?`✅ Sent! Enquiry ID: <b>${r.id}</b><br><a href="/manufacturers/enquiry">Track quotation here</a>`:'❌ '+r.message;};
 }
 async function adminPage(){
  document.getElementById('app').innerHTML=`<main class="wrap"><h1>Manufacturers Admin</h1>
@@ -525,6 +600,7 @@ async function loadDash(){
  document.getElementById('dash').innerHTML=`
  <section class="section"><h2>${esc(f.name)} ${f.verified?'✅':''}</h2>
  <p>Status: <b>${esc(f.status)}</b> • Products: ${(f.products||[]).length} • <a href="/manufacturers/profile/${f.slug}">View Profile</a></p></section>
+ <section class="section"><h2>📥 Enquiries Inbox</h2><div id="inbox">Loading...</div></section>
  <section class="section"><h2>Edit Profile</h2><form id="editf">
  ${['name','description','phone','alt_phone','website','socials','country','district','city','address','products_made','capacity','employees'].map(k=>`<label>${k}</label><input name="${k}" value="${esc(f[k]||'')}">`).join('')}
  <label>Categories</label>${res.categories.map(c=>`<label class="check"><input type="checkbox" class="dcat" value="${c}" ${(f.categories||[]).includes(c)?'checked':''}> ${c}</label>`).join('')}
@@ -543,7 +619,8 @@ async function loadDash(){
  <button class="btn dark" onclick='editProduct(${JSON.stringify(p).replace(/'/g,"&#39;")})'>✏️ Edit</button>
  <button class="btn dark" onclick="delProduct('${p.id}')">🗑️ Delete</button></div>`).join('')||'<p>No products yet</p>'}
  </div></section>`;
- document.getElementById('editf').onsubmit=async e=>{e.preventDefault();
+  loadInbox();
+  document.getElementById('editf').onsubmit=async e=>{e.preventDefault();
   let d=Object.fromEntries(new FormData(e.target).entries());d.id=MY.id;d.email=MYEMAIL;
   d.categories=[...document.querySelectorAll('.dcat:checked')].map(x=>x.value);
   d.capabilities=[...document.querySelectorAll('.dcap:checked')].map(x=>x.value);
@@ -570,10 +647,52 @@ async function delProduct(id){
  await fetch('/api/manufacturers/product/delete',{method:'POST',headers:{'Content-Type':'application/json'},
  body:JSON.stringify({email:MYEMAIL,factory_id:MY.id,id:id})});loadDash();
 }
+async function loadInbox(){
+ let res=await (await fetch('/api/manufacturers/enquiries/my',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:MYEMAIL})})).json();
+ let list=res.enquiries||[];
+ document.getElementById('inbox').innerHTML=list.map(e=>`<div class="card">
+ <h3>${esc(e.type)}: ${esc(e.product)}</h3><p><b>${esc(e.id)}</b> • ${esc(e.status)}</p>
+ <p>${esc(e.name)} ${esc(e.company)}<br>📞 ${esc(e.phone)} 📧 ${esc(e.email)}<br>Qty: ${esc(e.quantity)}<br>${esc(e.message)}</p>
+ ${e.attachment?`<a href="${e.attachment}" download>📎 Attachment</a>`:''}
+ ${e.quotation?`<p><b>Quotation:</b> ${esc(e.quotation.price)} ${esc(e.quotation.unit)}</p>`:''}
+ <select id="st-${e.id}">${['New','Viewed','Responded','Quotation Sent','Negotiation','Completed','Closed'].map(s=>`<option ${s==e.status?'selected':''}>${s}</option>`).join('')}</select>
+ <button class="btn dark" onclick="setStatus('${e.id}')">Update Status</button>
+ <input id="qp-${e.id}" placeholder="Quotation price e.g. UGX 15,000">
+ <input id="qu-${e.id}" placeholder="Unit e.g. per piece">
+ <input id="qd-${e.id}" placeholder="Delivery time e.g. 7 days">
+ <input id="qm-${e.id}" placeholder="Quotation message/terms">
+ <button class="btn" onclick="sendQuote('${e.id}')">Send Quotation</button></div>`).join('')||'<p>No enquiries yet</p>';
+}
+async function setStatus(id){
+ await fetch('/api/manufacturers/enquiry/status',{method:'POST',headers:{'Content-Type':'application/json'},
+ body:JSON.stringify({email:MYEMAIL,id:id,status:document.getElementById('st-'+id).value})});loadInbox();
+}
+async function sendQuote(id){
+ let r=await (await fetch('/api/manufacturers/quotation/send',{method:'POST',headers:{'Content-Type':'application/json'},
+ body:JSON.stringify({email:MYEMAIL,id:id,price:document.getElementById('qp-'+id).value,
+ unit:document.getElementById('qu-'+id).value,delivery_time:document.getElementById('qd-'+id).value,
+ message:document.getElementById('qm-'+id).value})})).json();
+ alert(r.success?'✅ Quotation sent':r.message);loadInbox();
+}
+function enquiryPage(){
+ document.getElementById('app').innerHTML=`<main class="wrap"><h1>Track Enquiry / Quotation</h1>
+ <input id="eid" placeholder="Enquiry ID e.g. ENQ-XXXX"><input id="ephone" placeholder="Your phone used">
+ <button class="btn" onclick="trackEnquiry()">Track</button><div id="eresult"></div></main>`;
+}
+async function trackEnquiry(){
+ let r=await (await fetch('/api/manufacturers/enquiry/view',{method:'POST',headers:{'Content-Type':'application/json'},
+ body:JSON.stringify({id:document.getElementById('eid').value.trim(),phone:document.getElementById('ephone').value.trim()})})).json();
+ if(!r.success)return alert(r.message);let e=r.enquiry;
+ document.getElementById('eresult').innerHTML=`<section class="section"><h2>${esc(e.factory_name)}</h2>
+ <p>Product: ${esc(e.product)}<br>Status: <b>${esc(e.status)}</b></p>
+ ${e.quotation?`<h3>💰 Quotation: ${esc(e.quotation.price)} ${esc(e.quotation.unit)}</h3>
+ <p>Delivery: ${esc(e.quotation.delivery_time)}<br>${esc(e.quotation.message)}</p>`:'<p>Waiting for quotation...</p>'}</section>`;
+}
 if(path=='/manufacturers')home();
 else if(path.includes('/explore')||path.includes('/category/'))explore();
 else if(path.includes('/register'))registerPage();
 else if(path.includes('/profile/'))profile();
 else if(path.includes('/admin'))adminPage();
 else if(path.includes('/dashboard'))dashboardPage();
+else if(path.includes('/enquiry'))enquiryPage();
 </script></body></html>"""
