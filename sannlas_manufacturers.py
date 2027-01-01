@@ -931,6 +931,7 @@ async function chooseQuote(id,phone,factory_id){
 }
 async function loadSubscription(){
  let r=await (await fetch('/api/manufacturers/analytics',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:MYEMAIL})})).json();
+ if(!r.success){document.getElementById('subbox').innerHTML='❌ '+JSON.stringify(r);return}
  let plans=(await (await fetch('/api/manufacturers/plans')).json()).plans;let a=r.analytics;
  document.getElementById('subbox').innerHTML=`
  <p>Current: <b>${esc(r.plan.name)}</b> ${r.plan_expiry?'• Expires '+new Date(r.plan_expiry*1000).toLocaleDateString():''}
