@@ -377,7 +377,7 @@ MANUFACTURERS_HTML = r"""<!DOCTYPE html><html><head><meta charset="UTF-8">
 input,select,textarea{width:100%;padding:12px;border:1.5px solid #ddd;border-radius:11px;margin:6px 0 12px}
 label{font-weight:800;font-size:13px}.tag{background:#FFCC02;padding:3px 9px;border-radius:12px;font-size:11px;font-weight:900}
 .stat{text-align:center}.stat b{font-size:26px;display:block}.check{display:block;font-weight:400}
-.check input{width:auto}.photo{width:100%;height:180px;object-fit:cover;border-radius:14px}
+.check input{width:auto}.card img.photo,.photo{width:100%;height:180px;object-fit:cover;border-radius:14px}
 </style></head><body>
 <header class="top"><a href="/">◆ SANNLAS</a><span>🏭 MANUFACTURERS</span><a href="/">HOME</a></header>
 <div id="app"><p style="text-align:center;padding:40px">Loading...</p></div>
