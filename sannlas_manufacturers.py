@@ -660,7 +660,6 @@ async function loadAdmin(){
  document.getElementById('list').innerHTML=res.factories.map(f=>`<div class="card"><h3>${esc(f.name)}</h3>
  <p>${esc(f.status)} ${f.verified?'✅':''} ${f.featured?'⭐':''} • ${esc(f.district||f.location)} • ${esc(f.reference||'')}</p>
  ${['approve','reject','suspend','restore','feature','unverify','delete'].map(a=>`<button class="btn dark" onclick="act('${f.id}','${a}')">${a}</button>`).join('')}</div>`).join('');
-}
  loadAdminRequests();
 }
 async function loadAdminRequests(){
@@ -674,6 +673,7 @@ async function loadAdminRequests(){
 async function reqAdmin(id,action){
  await fetch('/api/manufacturers/requests/admin',{method:'POST',headers:{'Content-Type':'application/json'},
  body:JSON.stringify({password:document.getElementById('pwd').value,id:id,action:action})});loadAdminRequests();
+}
 async function act(id,action){
  if(action=='delete'&&!confirm('Delete?'))return;
  await fetch('/api/manufacturers/admin/action',{method:'POST',headers:{'Content-Type':'application/json'},
